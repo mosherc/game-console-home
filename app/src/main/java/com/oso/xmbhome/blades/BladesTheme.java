@@ -56,6 +56,17 @@ public final class BladesTheme implements Theme {
     private static final int MEDIA = Color.rgb(37, 150, 220);
     // lighter than DashX360's (144, 91, 212): renders as the real System blade's lavender
     private static final int SYSTEM = Color.rgb(177, 140, 248);
+    /**
+     * Each band's lit colours (header top, middle, bottom; footer top, middle, bottom), measured from
+     * captures of the console: every blade's background gradient differs, so its bands do too. Their
+     * bodies' base colours are set from the same captures (the median over the open body).
+     */
+    private static final int[] LIVE_BANDS = {Color.rgb(149, 116, 87), Color.rgb(204, 149, 94), Color.rgb(216, 146, 70),
+            Color.rgb(255, 194, 77), Color.rgb(254, 186, 86), Color.rgb(203, 149, 79)};
+    private static final int[] GAMES_BANDS = {Color.rgb(110, 151, 110), Color.rgb(96, 149, 91), Color.rgb(76, 149, 67),
+            Color.rgb(66, 150, 56), Color.rgb(89, 163, 75), Color.rgb(103, 166, 88)};
+    private static final int[] SYSTEM_BANDS = {Color.rgb(159, 133, 189), Color.rgb(150, 122, 186), Color.rgb(147, 112, 192),
+            Color.rgb(113, 95, 145), Color.rgb(124, 111, 149), Color.rgb(129, 122, 144)};
     /** The video dissolves into the closed shutters over this long, then they open. */
     private static final long DISSOLVE_MS = 450;
 
@@ -149,6 +160,8 @@ public final class BladesTheme implements Theme {
         blades.add(market);
 
         Blade live = new Blade("live", "xbox live", "Xbox LIVE", LIVE);
+        live.bandTones = LIVE_BANDS;
+        live.bodyColor = Color.rgb(224, 174, 68);
         live.card = gamerCard();
         live.selected = -1;
         live.logo = Blade.Logo.LIVE;
@@ -159,6 +172,8 @@ public final class BladesTheme implements Theme {
         blades.add(live);
 
         Blade games = new Blade("games", "games", "Games", GAMES);
+        games.bandTones = GAMES_BANDS;
+        games.bodyColor = Color.rgb(77, 176, 68);
         games.card = gamerCard();
         games.selected = -1;
         games.logo = Blade.Logo.XBOX360;
@@ -237,6 +252,8 @@ public final class BladesTheme implements Theme {
 
     private Blade systemBlade(Catalog cat) {
         Blade s = new Blade("system", "system", "System", SYSTEM);
+        s.bandTones = SYSTEM_BANDS;
+        s.bodyColor = Color.rgb(165, 127, 236);
         Blade.Row console = new Blade.Row("Console Settings", "sys_console.png",
                 "Edit your TV's system settings, including:\n\n• Display\n• Audio\n• Language\n• Clock\n• and more");
         console.children = new ArrayList<>();

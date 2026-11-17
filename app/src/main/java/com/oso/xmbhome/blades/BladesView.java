@@ -62,7 +62,7 @@ final class BladesView extends View {
     /** The Open Tray bar's centre line, and the top of the Xbox LIVE tile (the reference video's). */
     private static final float TRAY_Y = 549, LIVE_TILE_Y = 405;
     private static final int DARK_INK = Color.rgb(34, 34, 34);
-    private static final int BACKDROP = Color.rgb(184, 188, 192);
+    private static final int BACKDROP = Color.rgb(182, 182, 182);
     /** DashX360's startup: 1.167 s from the shutters parting to the text being in. */
     static final long OPEN_MS = 1167;
     /** A switch: the tab slides for 0.2 s; the next can start after a third of a second. */
@@ -472,7 +472,7 @@ final class BladesView extends View {
         }
         int a = Math.round(alpha * 255);
         rect.set(l, 0, r, BladeArt.H);
-        art.drawAmbient(canvas, rect, img, color, now, a);
+        art.drawAmbient(canvas, rect, img, bodyColorOf(state, color), now, a);
         fill.setShader(bodyShade);
         fill.setAlpha(a);
         canvas.drawRect(rect, fill);
@@ -482,36 +482,65 @@ final class BladesView extends View {
         // the header and footer: glass in the blade's own colour, as on the console (measured from captures):
         // the header pale and greyed at its top, deepening to the full colour at its lower edge; the footer
         // the other way round
-        bandShaders(color);
+        bandShaders(color, bladeTones(state));
         drawBand(canvas, BladeArt.ORDER[state] + "/top", headerFill, alpha, d, true);
         drawBand(canvas, BladeArt.ORDER[state] + "/bottom", footerFill, alpha, d, false);
         if (clip) canvas.restore();
     }
 
     private int bandColor;
-    private Shader headerFill, footerFill;
+    private Shader headerFill, footerFill, headerLit, footerLit;
 
-    /** The bands' vertical gradients for this blade colour, unit-sized; kept until the colour changes. */
-    private void bandShaders(int c) {
+    /**
+     * The bands' vertical gradients for this blade colour, unit-sized; kept until the colour changes.
+     * Each band's lit part (inside the console's glass) is the blade colour mixed with grey in measured
+     * amounts (fitted across captures of three blades): the header greyer at its top, richer at its
+     * lower edge; the footer the other way. Its ends, outside the glass, are deeper and more saturated.
+     */
+    private void bandShaders(int c, int[] tones) {
         if (headerFill != null && c == bandColor) return;
         bandColor = c;
         // both bands are darkest in a fine line right at their inner edge, under a light rim
         int edge = blend(c, Color.BLACK, 0.55f);
-        // the header itself is the blade's colour deep (about 57% of it, as measured where the console's
-        // sheen doesn't reach); the sheen drawn over it supplies the lighter glass
-        int deepTone = blend(c, Color.BLACK, 0.43f);
-        headerFill = new LinearGradient(0, 0, 0, 1, new int[] {deepTone, deepTone, blend(c, Color.BLACK, 0.46f), edge},
-                new float[] {0, 0.5f, 0.96f, 1}, Shader.TileMode.CLAMP);
-        // the footer is deeper than the body above it (its ends, outside the sheen, about 70% of the body
-        // in a capture), lightening a little toward the bottom; the sheen supplies the rest
+        int deep = blend(c, Color.BLACK, 0.43f);
+        int[] t = tones != null ? tones : new int[] {tone(c, 0.335f, 85.7f), tone(c, 0.49f, 67.6f), tone(c, 0.648f, 37.5f),
+                tone(c, 0.457f, 40.5f), tone(c, 0.377f, 65.9f), tone(c, 0.291f, 84.7f)};
+        int hTop = t[0], hMid = t[1], hBot = t[2], fTop = t[3], fMid = t[4], fBot = t[5];
+        float[] hStops = {0, 0.5f, 0.96f, 1}, fStops = {0, 0.04f, 0.4f, 1};
+        headerLit = new LinearGradient(0, 0, 0, 1, new int[] {hTop, hMid, hBot, edge}, hStops, Shader.TileMode.CLAMP);
+        headerFill = new LinearGradient(0, 0, 0, 1,
+                new int[] {blend(hTop, deep, 0.8f), blend(hMid, deep, 0.8f), blend(hBot, deep, 0.8f), edge},
+                hStops, Shader.TileMode.CLAMP);
+        footerLit = new LinearGradient(0, 0, 0, 1, new int[] {edge, fTop, fMid, fBot}, fStops, Shader.TileMode.CLAMP);
         footerFill = new LinearGradient(0, 0, 0, 1,
-                new int[] {edge, blend(c, Color.BLACK, 0.4f), blend(c, Color.BLACK, 0.36f), blend(c, Color.BLACK, 0.3f)},
-                new float[] {0, 0.04f, 0.35f, 1}, Shader.TileMode.CLAMP);
+                new int[] {edge, blend(fTop, deep, 0.45f), blend(fMid, deep, 0.45f), blend(fBot, deep, 0.45f)},
+                fStops, Shader.TileMode.CLAMP);
     }
 
+    /** The body's base colour for the blade shown in a state: as measured where a capture showed it. */
+    private int bodyColorOf(int state, int color) {
+        String id = BladeArt.ORDER[state];
+        for (Blade b : blades) if (b.id.equals(id) && b.bodyColor != 0) return b.bodyColor;
+        return color;
+    }
+
+    /** The measured band colours of the blade shown in a state, if it has them. */
+    private int[] bladeTones(int state) {
+        String id = BladeArt.ORDER[state];
+        for (Blade b : blades) if (b.id.equals(id)) return b.bandTones;
+        return null;
+    }
+
+    /** a times the colour plus a grey of g, per channel. */
+    private static int tone(int c, float a, float g) {
+        return Color.rgb(clampByte(Color.red(c) * a + g), clampByte(Color.green(c) * a + g), clampByte(Color.blue(c) * a + g));
+    }
+
+    private static int clampByte(float v) { return Math.max(0, Math.min(255, Math.round(v))); }
+
     /**
-     * One band, through its mask: the glass, its ends lit where it curves round, and on the header a white
-     * sheen along its top; a thin light rim runs just outside its inner edge.
+     * One band, through its mask: its deeper ends, then its lit glass between them (stopping in hard,
+     * slanted edges short of each end); a thin light rim runs just outside its inner edge.
      */
     private void drawBand(Canvas canvas, String key, Shader glass, float alpha, float d, boolean header) {
         BladeArt.Layer m = art.layer(key);
@@ -530,7 +559,7 @@ final class BladesView extends View {
         local.setScale(1, h);
         glass.setLocalMatrix(local);
         mask.setShader(glass);
-        mask.setAlpha(a * (header ? 0xF4 : 0xD4) / 255);
+        mask.setAlpha(a * 0xF8 / 255);
         canvas.drawBitmap(m.bitmap, 0, 0, mask);
         mask.setShader(null);
         canvas.restore();
@@ -539,14 +568,13 @@ final class BladesView extends View {
         int sheenAlpha = Math.round(a * (1 - d));
         if (sheenAlpha <= 0) return;
         android.graphics.Path sheen = panel.glass(header);
-        sheen.computeBounds(sheenBox, false);
         int layer = canvas.saveLayer(m.x - 40, m.y, m.x + w + 40, m.y + h, null);
-        local.setScale(1, sheenBox.height());
-        local.postTranslate(0, sheenBox.top);
-        Shader shade = header ? headerSheen : footerSheen;
+        local.setScale(1, h);
+        local.postTranslate(0, m.y);
+        Shader shade = header ? headerLit : footerLit;
         shade.setLocalMatrix(local);
         fill.setShader(shade);
-        fill.setAlpha(sheenAlpha);
+        fill.setAlpha(sheenAlpha * 0xF8 / 255);
         canvas.drawPath(sheen, fill);
         fill.setShader(null);
         fill.setAlpha(255);
@@ -561,18 +589,8 @@ final class BladesView extends View {
         canvas.restoreToCount(layer);
     }
 
-    private final RectF sheenBox = new RectF();
     private static final android.graphics.PorterDuffXfermode DST_IN =
             new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN);
-    /**
-     * glass_top: white over the header, measured from a console capture at about 40% and nearly even
-     * from top to bottom (a touch stronger at the top).
-     */
-    private final Shader headerSheen = new LinearGradient(0, 0, 0, 1, new int[] {0x70EBEBEB, 0x60EBEBEB},
-            new float[] {0, 1}, Shader.TileMode.CLAMP);
-    /** glass_bottom: white over the footer, measured at about 20%, a little stronger toward the bottom. */
-    private final Shader footerSheen = new LinearGradient(0, 0, 0, 1, new int[] {0x2CEBEBEB, 0x3CEBEBEB},
-            new float[] {0, 1}, Shader.TileMode.CLAMP);
 
     /**
      * The runners and every blade's tab, for an open blade. In a switch, each layer slides from its place

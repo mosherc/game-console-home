@@ -123,6 +123,10 @@ final class BladeArt {
                 l.bitmap = b;
                 int side = bodySide(key);
                 if (b != null && side != 0) castShadow(l, side > 0);
+                if (b != null && b.getConfig() != Bitmap.Config.ALPHA_8) {
+                    boolean runner = !key.startsWith("boot/") && (key.endsWith("/left") || key.endsWith("/right"));
+                    retone(b, runner, key.endsWith("/right"));
+                }
             } catch (IOException e) {
                 Log.w("BladeArt", "missing " + l.file, e);
                 layers.remove(key);
@@ -190,6 +194,47 @@ final class BladeArt {
         shadow.setPixels(out, 0, w + reach, 0, 0, w + reach, h);
         l.shadow = shadow;
         l.shadowX = -ox;
+    }
+
+    /**
+     * The tabs' and runners' tones as on the console (DashX360's artwork is contrastier): a curve fitted
+     * from the artwork's tones to a capture's (blacks lifted to dark grey, so the labels read grey;
+     * highlights eased; mid-tones unchanged). On a runner, the flat, slightly blue grey behind it becomes
+     * the console's neutral grey: lighter on the right than the left, darkening toward the bottom.
+     */
+    private static void retone(Bitmap b, boolean runner, boolean right) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] row = new int[w];
+        float top = right ? 224 : 189, bottom = right ? 207 : 175;
+        for (int y = 0; y < h; y++) {
+            b.getPixels(row, 0, w, 0, y, w, 1);
+            int v = Math.round(top + (bottom - top) * y / (float) (h - 1));
+            int grey = 0xFF000000 | (v << 16) | (v << 8) | v;
+            for (int x = 0; x < w; x++) {
+                int p = row[x], a = p >>> 24;
+                if (a == 0) continue;
+                if (runner && a == 255 && Math.abs(((p >> 16) & 255) - 185) <= 2
+                        && Math.abs(((p >> 8) & 255) - 190) <= 2 && Math.abs((p & 255) - 194) <= 2) {
+                    row[x] = grey;
+                } else {
+                    row[x] = (a << 24) | (TONE[(p >> 16) & 255] << 16) | (TONE[(p >> 8) & 255] << 8) | TONE[p & 255];
+                }
+            }
+            b.setPixels(row, 0, w, 0, y, w, 1);
+        }
+    }
+
+    /** The tone curve: artwork level to console level, through measured points. */
+    private static final int[] TONE = new int[256];
+
+    static {
+        int[][] pts = {{0, 78}, {72, 85}, {98, 112}, {150, 148}, {183, 183}, {217, 205}, {233, 219}, {250, 234}, {255, 237}};
+        for (int i = 0; i < 256; i++) {
+            int k = 1;
+            while (k < pts.length - 1 && i > pts[k][0]) k++;
+            float t = (i - pts[k - 1][0]) / (float) (pts[k][0] - pts[k - 1][0]);
+            TONE[i] = Math.round(pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * Math.max(0, Math.min(1, t)));
+        }
     }
 
     private static boolean black(int argb) {

@@ -47,6 +47,13 @@ final class Blade {
     Row tray;
     /** Drawn at the top right when the selected row has no art of its own. */
     Logo logo = Logo.NONE;
+    /**
+     * The header's and footer's colours where the console's glass lights them, measured from a capture:
+     * header top, middle, bottom, then footer top, middle, bottom. Null to derive them from the colour.
+     */
+    int[] bandTones;
+    /** The body's base colour, where a capture shows it differs from the blade's colour; else 0. */
+    int bodyColor;
     /** What the blade says when it has no rows. */
     String empty;
     /** The selected row; -1 means the gamer card, rows.size() the Open Tray bar. */

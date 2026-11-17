@@ -45,7 +45,9 @@ final class BladePanel {
      * edge that is further in toward the body.
      */
     private static final float[] HEADER_INSET = {12, 24, 18, 36};
-    private static final float[] FOOTER_INSET = {14, 32, 16, 34};
+    private static final float[] FOOTER_INSET = {14, 24, 16, 30};
+    /** The radius where the glass turns round a band's inner corners, as the band's own corners do. */
+    private static final float CORNER = 28;
     private final Path outline = new Path(), placed = new Path(), glass = new Path();
     private final Matrix matrix = new Matrix(), unit = new Matrix(), local = new Matrix();
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -122,12 +124,17 @@ final class BladePanel {
         if (state < 0) return glass;
         float[] in = header ? HEADER_INSET : FOOTER_INSET;
         float l = header ? topL : botL, r = header ? topR : botR;
-        // outer edge (the screen's) first, then the inner edge (toward the body)
-        float outer = header ? topT - 10 : botB + 10, inner = header ? topB + 2 : botT - 2;
+        // outer edge (the screen's) first, then the inner edge (toward the body), where the glass turns
+        // round the band's rounded corners
+        float outer = header ? topT - 10 : botB + 10, inner = header ? topB : botT;
+        float turn = header ? -CORNER : CORNER;
+        float li = l + in[1], ri = r - in[3];
         glass.moveTo(l + in[0], outer);
         glass.lineTo(r - in[2], outer);
-        glass.lineTo(r - in[3], inner);
-        glass.lineTo(l + in[1], inner);
+        glass.lineTo(ri, inner + turn);
+        glass.quadTo(ri, inner, ri - CORNER, inner);
+        glass.lineTo(li + CORNER, inner);
+        glass.quadTo(li, inner, li, inner + turn);
         glass.close();
         return glass;
     }
