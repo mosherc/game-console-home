@@ -1,0 +1,26 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.oso.xmbhome'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.oso.xmbhome'
+        minSdk 31        // Sony BRAVIA VH1 runs Android 12 (upstream was 34)
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    androidResources {
+        noCompress 'flac', 'ogg', 'm4a', 'webm'   // SoundPool opens res/raw sounds as file descriptors, which needs them stored uncompressed
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // ContextCompat.registerReceiver: the RECEIVER_(NOT_)EXPORTED flags exist from Android 13; on Android 12
+    // this makes a "not exported" receiver really private (through a signature permission of this app).
+    implementation 'androidx.core:core:1.13.1'
+}
