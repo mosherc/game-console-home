@@ -65,6 +65,11 @@ public final class BladesTheme implements Theme {
             Color.rgb(255, 194, 77), Color.rgb(254, 186, 86), Color.rgb(203, 149, 79)};
     private static final int[] GAMES_BANDS = {Color.rgb(110, 151, 110), Color.rgb(96, 149, 91), Color.rgb(76, 149, 67),
             Color.rgb(66, 150, 56), Color.rgb(89, 163, 75), Color.rgb(103, 166, 88)};
+    /** Marketplace and Media: measured from the colour swatches in the Xbox 360 Design Style Guide (pp. 26, 27). */
+    private static final int[] MARKETPLACE_BANDS = {Color.rgb(183, 132, 102), Color.rgb(182, 124, 86), Color.rgb(181, 113, 67),
+            Color.rgb(191, 98, 65), Color.rgb(205, 106, 78), Color.rgb(210, 105, 83)};
+    private static final int[] MEDIA_BANDS = {Color.rgb(106, 120, 158), Color.rgb(93, 116, 158), Color.rgb(79, 116, 165),
+            Color.rgb(78, 137, 206), Color.rgb(84, 129, 195), Color.rgb(91, 126, 197)};
     private static final int[] SYSTEM_BANDS = {Color.rgb(159, 133, 189), Color.rgb(150, 122, 186), Color.rgb(147, 112, 192),
             Color.rgb(113, 95, 145), Color.rgb(124, 111, 149), Color.rgb(129, 122, 144)};
     /** The video dissolves into the closed shutters over this long, then they open. */
@@ -147,6 +152,8 @@ public final class BladesTheme implements Theme {
         List<Blade> blades = new ArrayList<>();
 
         Blade market = new Blade("marketplace", "marketplace", "Marketplace", MARKETPLACE);
+        market.bandTones = MARKETPLACE_BANDS;
+        market.bodyColor = Color.rgb(226, 140, 74);
         market.logo = Blade.Logo.MARKETPLACE;
         Intent store = cat.launchIntentFor("com.android.vending");
         if (store != null) {
@@ -179,6 +186,8 @@ public final class BladesTheme implements Theme {
         games.logo = Blade.Logo.XBOX360;
         games.empty = "Consoles and games you add show up here.";
         Blade media = new Blade("media", "media", "Media", MEDIA);
+        media.bandTones = MEDIA_BANDS;
+        media.bodyColor = Color.rgb(84, 140, 210);
         if (cat.liveTv != null) {
             Intent tv = cat.liveTv;
             String fb = cat.liveTvFallbackPkg;

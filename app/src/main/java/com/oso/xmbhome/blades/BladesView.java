@@ -1111,7 +1111,7 @@ final class BladesView extends View {
         text.setColor(withAlpha(0xFF101010, a));
         float base = y + 44 + 20;
         drawSharp(canvas, "Rep", tx, base);
-        for (int i = 0; i < 5; i++) drawStar(canvas, right - 24 * (4 - i) - 12, base - 9, i < rep, a);
+        for (int i = 0; i < 5; i++) drawStar(canvas, right - 35 * (4 - i) - 14, base - 9, i < rep, a);
         Bitmap g = asset("icons/gscore.png");
         float gx = tx;
         if (g != null) {
@@ -1132,8 +1132,10 @@ final class BladesView extends View {
     private final Shader cardSheen = new LinearGradient(0, 0, 1, 0,
             new int[] {0x6EFFFFFF, 0x7EFFFFFF, 0x9CFFFFFF, 0xBAFFFFFF, 0xAEFFFFFF, 0x8AFFFFFF, 0x5AFFFFFF, 0x26FFFFFF, 0x10FFFFFF},
             new float[] {0, 0.21f, 0.34f, 0.46f, 0.56f, 0.67f, 0.8f, 0.9f, 1}, Shader.TileMode.CLAMP);
-    private final Shader cardHeader = new LinearGradient(0, 0, 1, 0, new int[] {0x30000000, 0x14000000, 0x00000000},
-            new float[] {0, 0.3f, 0.65f}, Shader.TileMode.CLAMP);
+    /** The card's header: a gold tint over the glass (style guide, Live blade), a touch deeper at its ends. */
+    private final Shader cardHeader = new LinearGradient(0, 0, 1, 0,
+            new int[] {0x78E0A830, 0x60F0C860, 0x58F5D070, 0x60F0C860, 0x78E0A830},
+            new float[] {0, 0.12f, 0.5f, 0.88f, 1}, Shader.TileMode.CLAMP);
     private final Paint cardShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final android.graphics.Path cardPath = new android.graphics.Path();
 
@@ -1148,7 +1150,7 @@ final class BladesView extends View {
      */
     private void drawStar(Canvas canvas, float cx, float cy, boolean earned, int a) {
         star.reset();
-        float outer = 11, inner = outer * 0.4f;
+        float outer = 13.5f, inner = outer * 0.42f;
         for (int p = 0; p < 10; p++) {
             double ang = Math.PI / 2 + p * Math.PI / 5;
             float r = p % 2 == 0 ? outer : inner;
@@ -1156,14 +1158,24 @@ final class BladesView extends View {
             if (p == 0) star.moveTo(x, y); else star.lineTo(x, y);
         }
         star.close();
-        int k = earned ? a : a * 60 / 255;
-        canvas.save();
-        canvas.translate(1, 1);
-        fill.setColor(scaleAlpha(earned ? 0xCC645727 : 0x50645727, k));
-        canvas.drawPath(star, fill);
-        canvas.restore();
-        fill.setColor(scaleAlpha(0xFFD2BD29, k));
-        canvas.drawPath(star, fill);
+        if (earned) {
+            canvas.save();
+            canvas.translate(1, 1);
+            fill.setColor(scaleAlpha(0xCC645727, a));
+            canvas.drawPath(star, fill);
+            canvas.restore();
+            fill.setColor(scaleAlpha(0xFFD2BD29, a));
+            canvas.drawPath(star, fill);
+        } else {
+            // an unearned star is clear glass with a darker outline (style guide, Live blade)
+            fill.setColor(scaleAlpha(0x26FFFFFF, a));
+            canvas.drawPath(star, fill);
+            line.setStrokeWidth(1.6f);
+            line.setStrokeJoin(Paint.Join.ROUND);
+            line.setColor(scaleAlpha(0xB0806E52, a));
+            canvas.drawPath(star, line);
+            line.setStrokeJoin(Paint.Join.MITER);
+        }
     }
 
     /**
@@ -1424,12 +1436,17 @@ final class BladesView extends View {
     private static final long N_ICON = 120, N_ICON_POP = 300, N_ICON_SETTLE = 415, N_PILL = 470, N_PILL_END = 735,
             N_TEXT = 790, N_TEXT_END = 975, N_HOLD_END = 3425, N_TEXT_OUT = 3610, N_FOLD = 3760, N_FOLD_END = 4080,
             N_END = 4160;
-    private final Shader noticeFill = new LinearGradient(0, 0, 0, 64, new int[] {0xEA5A5D5D, 0xF0444646, 0xF02C2E2E},
-            new float[] {0, 0.42f, 1}, Shader.TileMode.CLAMP);
+    /** The notification's lozenge: dark grey to black (style guide, Notification). */
+    private final Shader noticeFill = new LinearGradient(0, 0, 0, NOTICE_H, new int[] {0xF23A3A38, 0xF4272725, 0xF61B1B1A},
+            new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP);
+    /** Its height and text, measured against the screen in the style guide's screenshot. */
+    private static final float NOTICE_H = 51, NOTICE_TEXT = 17.5f;
 
     private void drawNotice(Canvas canvas, long t) {
-        // where it sits: centred near the bottom, in DashX360's place
-        float ox = 479.33f + 8.67f, oy = 581.33f + 7.33f;
+        // where it sits: centred near the bottom, between the legends; as long as its text needs
+        text.setTextSize(NOTICE_TEXT);
+        float textW = Math.min(300, Math.max(text.measureText(notice[0]), text.measureText(notice[1])));
+        float h = NOTICE_H, pw = h + 8 + textW + 22, ox = 640 - pw / 2, oy = 621 - h / 2;
         float all = t < N_FOLD_END ? 1 : 1 - clamp01((t - N_FOLD_END) / (float) (N_END - N_FOLD_END));
         float pill, pillA, iconS, iconA, textA;
         if (t < N_FOLD) {
@@ -1451,25 +1468,26 @@ final class BladesView extends View {
         if (pill > 0.001f) {
             canvas.save();
             canvas.scale(pill, 1, ox, oy);
-            // a soft shadow, then the glass pill
+            // a soft shadow, then the lozenge with a faint light rim along its top
             fill.setColor(Color.argb(Math.round(110 * pillA * all), 0, 0, 0));
-            rect.set(ox, oy + 3, ox + 302, oy + 67);
-            canvas.drawRoundRect(rect, 32, 32, fill);
+            rect.set(ox, oy + 3, ox + pw, oy + h + 3);
+            canvas.drawRoundRect(rect, h / 2, h / 2, fill);
             canvas.translate(ox, oy);
             fill.setShader(noticeFill);
             fill.setAlpha(Math.round(255 * pillA * all));
-            rect.set(0, 0, 302, 64);
-            canvas.drawRoundRect(rect, 32, 32, fill);
+            rect.set(0, 0, pw, h);
+            canvas.drawRoundRect(rect, h / 2, h / 2, fill);
             fill.setShader(null);
             fill.setAlpha(255);
-            line.setStrokeWidth(1);
-            line.setColor(Color.argb(Math.round(0x72 * 0.34f * pillA * all), 255, 255, 255));
-            canvas.drawRoundRect(rect, 32, 32, line);
+            line.setStrokeWidth(1.2f);
+            line.setColor(Color.argb(Math.round(0x48 * pillA * all), 255, 255, 255));
+            rect.inset(0.8f, 0.8f);
+            canvas.drawRoundRect(rect, h / 2, h / 2, line);
             canvas.restore();
         }
         Bitmap icon = asset("icons/" + notice[2] + ".png");
         if (icon != null && iconA > 0.001f) {
-            float cx = ox + 32, cy = oy + 32, r = 32 * iconS;
+            float cx = ox + h / 2, cy = oy + h / 2, r = h / 2 * iconS;
             img.setAlpha(Math.round(255 * clamp01(iconA) * all));
             rect.set(cx - r, cy - r, cx + r, cy + r);
             canvas.drawBitmap(icon, null, rect, img);
@@ -1477,11 +1495,11 @@ final class BladesView extends View {
         }
         if (textA > 0.001f) {
             text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(20);
+            text.setTextSize(NOTICE_TEXT);
             text.setColor(Color.argb(Math.round(248 * textA * all), 255, 255, 255));
-            float tx = ox + 70, ty = oy + 5.33f + 20;
-            drawSharp(canvas, ellipsize(notice[0], 226), tx, ty);
-            drawSharp(canvas, ellipsize(notice[1], 226), tx, ty + 23.33f);
+            float tx = ox + h + 8, ty = oy + h / 2 - 3;
+            drawSharp(canvas, ellipsize(notice[0], textW), tx, ty);
+            drawSharp(canvas, ellipsize(notice[1], textW), tx, ty + 20);
         }
     }
 
