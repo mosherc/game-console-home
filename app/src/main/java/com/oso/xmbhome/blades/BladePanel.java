@@ -8,10 +8,12 @@ import android.graphics.RadialGradient;
 import android.graphics.Shader;
 
 /**
- * The open blade's content panel, from the original dashboard's skin (BladeSkin's "content_panel",
- * Main_Panel): a sheet of glass over the body whose outline wraps round the ends of the header and
- * footer in S-curves, clear in the middle and greyer toward the bands, with a fine light edge. It is
- * placed per blade so its notches meet our header and footer artwork exactly.
+ * Shapes from the original dashboard (its BladeSkin and dashmain scenes), placed over an open blade:
+ * the content panel (content_panel / Main_Panel), a sheet of glass over the body whose outline wraps
+ * round the ends of the header and footer, clear in the middle and greyer toward the bands; and the
+ * header's and footer's glass sheens (white_shine_panel / glass_top, glass_bottom), which stop short of
+ * every band end in a hard, slanted edge, leaving the ends darker (placed from console captures). The
+ * panel is fitted per blade so its notches meet our header and footer artwork.
  */
 final class BladePanel {
     /** Main_Panel's outline in its own units (1027 x 617.6): per point, the point and two controls. */
@@ -36,53 +38,97 @@ final class BladePanel {
     private static final float W = 1027, H = 617.6f;
     /** Where the header's notch begins and ends across, and the bands' inner edges, in panel units. */
     private static final float NOTCH_L = 112.7f, NOTCH_R = 928.9f, TOP = 85.3f, BOTTOM = 552.4f;
-
-    private final Path outline = new Path(), placed = new Path();
+    /**
+     * How far in from each end of a band its glass sheen stops (px, measured on a console capture), at
+     * the band's outer edge (the screen's) and its inner edge (the body's): {left outer, left inner,
+     * right outer, right inner}. Every end of both bands stays darker, behind a hard, slightly slanted
+     * edge that is further in toward the body.
+     */
+    private static final float[] HEADER_INSET = {12, 24, 18, 36};
+    private static final float[] FOOTER_INSET = {14, 32, 16, 34};
+    private final Path outline = new Path(), placed = new Path(), glass = new Path();
     private final Matrix matrix = new Matrix(), unit = new Matrix(), local = new Matrix();
-    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Shader glass;
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Shader panelFill;
+    private int state = -1;
+    private float topL, topR, topT, topB, botL, botR, botT, botB;
 
     BladePanel() {
-        float[] first = OUTLINE[0];
-        outline.moveTo(first[0], first[1]);
-        for (int i = 0; i < OUTLINE.length; i++) {
-            float[] p = OUTLINE[i], next = OUTLINE[(i + 1) % OUTLINE.length];
-            outline.cubicTo(p[2], p[3], p[4], p[5], next[0], next[1]);
-        }
-        outline.close();
+        trace(outline, OUTLINE, 1, 0, 1, 0);
         // the skin's radial fill: 0x0f969696 to 0x50b4b4b4 between 0.486 and 0.855 of its radius, the
         // ellipse scaled (0.3, 1.2) and nudged up 2%: nearly clear across the middle, greyer near the bands
-        glass = new RadialGradient(0, 0, 1,
+        panelFill = new RadialGradient(0, 0, 1,
                 new int[] {0x0F969696, 0x0F969696, 0x50B4B4B4, 0x50B4B4B4},
                 new float[] {0, 0.486f, 0.855f, 1}, Shader.TileMode.CLAMP);
         unit.setScale(W * 0.5f / 0.3f, H * 0.5f / 1.2f);
         unit.postTranslate(W / 2, H * 0.48f);
-        glass.setLocalMatrix(unit);
-        fill.setShader(glass);
-        edge.setStyle(Paint.Style.STROKE);
-        edge.setColor(0x50FFFFFF);
+        fill.setShader(panelFill);
+    }
+
+    /** Appends an outline to a path, its x and y mapped by scale then offset. */
+    private static void trace(Path path, float[][] pts, float sx, float ox, float sy, float oy) {
+        path.moveTo(ox + pts[0][0] * sx, oy + pts[0][1] * sy);
+        for (int i = 0; i < pts.length; i++) {
+            float[] p = pts[i], next = pts[(i + 1) % pts.length];
+            path.cubicTo(ox + p[2] * sx, oy + p[3] * sy, ox + p[4] * sx, oy + p[5] * sy,
+                    ox + next[0] * sx, oy + next[1] * sy);
+        }
+        path.close();
     }
 
     /**
-     * Draws the panel for an open blade, its notches fitted to that blade's header and footer: across,
-     * to the header's span; down, between the header's lower edge and the footer's upper edge.
+     * Fits everything to one blade (an index into {@link BladeArt#ORDER}): across, the header's notch to
+     * that blade's header; down, the bands' inner edges to its header's and footer's. False if the
+     * artwork is missing.
      */
-    void draw(Canvas canvas, BladeArt art, String state, int alpha) {
-        BladeArt.Layer top = art.layer(state + "/top"), bottom = art.layer(state + "/bottom");
-        if (top == null || bottom == null || alpha <= 0) return;
+    boolean place(BladeArt art, int s) {
+        String name = BladeArt.ORDER[s];
+        BladeArt.Layer top = art.layer(name + "/top"), bottom = art.layer(name + "/bottom");
+        if (top == null || bottom == null) return false;
+        if (s == state) return true;
         float l = top.x, r = top.x + top.bitmap.getWidth();
         float t = top.y + top.bitmap.getHeight(), b = bottom.y;
+        topL = l;
+        topR = r;
+        topT = top.y;
+        topB = t;
+        botL = bottom.x;
+        botR = bottom.x + bottom.bitmap.getWidth();
+        botT = b;
+        botB = b + bottom.bitmap.getHeight();
         float sx = (r - l) / (NOTCH_R - NOTCH_L), sy = (b - t) / (BOTTOM - TOP);
         matrix.setScale(sx, sy);
         matrix.postTranslate(l - NOTCH_L * sx, t - TOP * sy);
         outline.transform(matrix, placed);
         local.set(unit);
         local.postConcat(matrix);
-        glass.setLocalMatrix(local);
+        panelFill.setLocalMatrix(local);
+        state = s;
+        return true;
+    }
+
+    void drawPanel(Canvas canvas, int alpha) {
+        if (state < 0 || alpha <= 0) return;
         fill.setAlpha(alpha);
         canvas.drawPath(placed, fill);
-        edge.setStrokeWidth(1.7f);
-        edge.setAlpha(alpha * 0x50 / 255);
-        canvas.drawPath(placed, edge);
+    }
+
+    /**
+     * The header's (or footer's) glass sheen for the placed blade, in screen artwork space: the band's
+     * span less its ends, the cut slanted as on the console (glass_top / glass_bottom).
+     */
+    Path glass(boolean header) {
+        glass.reset();
+        if (state < 0) return glass;
+        float[] in = header ? HEADER_INSET : FOOTER_INSET;
+        float l = header ? topL : botL, r = header ? topR : botR;
+        // outer edge (the screen's) first, then the inner edge (toward the body)
+        float outer = header ? topT - 10 : botB + 10, inner = header ? topB + 2 : botT - 2;
+        glass.moveTo(l + in[0], outer);
+        glass.lineTo(r - in[2], outer);
+        glass.lineTo(r - in[3], inner);
+        glass.lineTo(l + in[1], inner);
+        glass.close();
+        return glass;
     }
 }

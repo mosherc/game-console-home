@@ -39,6 +39,12 @@ final class BladeArt {
         final String file;
         final int x, y;
         Bitmap bitmap;
+        /**
+         * For the tabs either side of an open blade's body: the shadow each casts on the body, as an
+         * alpha mask placed at (x + shadowX, y); null for other layers.
+         */
+        Bitmap shadow;
+        int shadowX;
 
         Layer(String file, JSONArray box) {
             this.file = file;
@@ -106,13 +112,17 @@ final class BladeArt {
         if (l == null) return null;
         if (l.bitmap == null) {
             try (InputStream in = context.getAssets().open("blades/art/" + l.file + ".webp")) {
-                Bitmap b = BitmapFactory.decodeStream(in);
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inMutable = true;
+                Bitmap b = BitmapFactory.decodeStream(in, null, opts);
                 if (b != null && (key.endsWith("/top") || key.endsWith("/bottom"))) {
                     Bitmap mask = b.extractAlpha();
                     b.recycle();
                     b = mask;
                 }
                 l.bitmap = b;
+                int side = bodySide(key);
+                if (b != null && side != 0) castShadow(l, side > 0);
             } catch (IOException e) {
                 Log.w("BladeArt", "missing " + l.file, e);
                 layers.remove(key);
@@ -120,6 +130,70 @@ final class BladeArt {
             }
         }
         return l.bitmap != null ? l : null;
+    }
+
+    /**
+     * Whether a layer is a tab beside an open blade's body: 1 for the open blade's own tab (body to its
+     * right), -1 for the next tab or the right runner (body to its left), else 0.
+     */
+    private static int bodySide(String key) {
+        int slash = key.indexOf('/');
+        if (slash < 0) return 0;
+        String state = key.substring(0, slash), k = key.substring(slash + 1);
+        int s = index(state);
+        if (!ORDER[s].equals(state)) return 0;
+        if (k.equals(state)) return 1;
+        boolean last = s == ORDER.length - 1;
+        return (!last && k.equals(ORDER[s + 1])) || (last && k.equals("right")) ? -1 : 0;
+    }
+
+    /**
+     * Replaces the artwork's own black shadow on a tab's body side (a heavy one, from DashX360) with one
+     * matched to a console capture, following the tab's edge row by row: from the open blade's tab a thin
+     * dark line; from the next tab a longer, softer falloff.
+     */
+    private static void castShadow(Layer l, boolean toRight) {
+        Bitmap b = l.bitmap;
+        int w = b.getWidth(), h = b.getHeight(), reach = toRight ? 14 : 24;
+        int[] row = new int[w];
+        int[] edge = new int[h];
+        for (int y = 0; y < h; y++) {
+            b.getPixels(row, 0, w, 0, y, w, 1);
+            int e = -1;
+            if (toRight) {
+                for (int x = w - 1; x >= 0; x--) {
+                    if ((row[x] >>> 24) > 24 && !black(row[x])) { e = x; break; }
+                }
+                for (int x = e + 1; x < w; x++) row[x] = 0;
+            } else {
+                for (int x = 0; x < w; x++) {
+                    if ((row[x] >>> 24) > 24 && !black(row[x])) { e = x; break; }
+                }
+                for (int x = 0; x < e; x++) row[x] = 0;
+            }
+            b.setPixels(row, 0, w, 0, y, w, 1);
+            edge[y] = e;
+        }
+        int[] out = new int[(w + reach) * h];
+        int ox = toRight ? 0 : reach;
+        for (int y = 0; y < h; y++) {
+            if (edge[y] < 0) continue;
+            for (int d = 1; d <= reach; d++) {
+                // measured: beside the open tab about 60% black, halving every 4 px; beside the next tab
+                // about 75% black at the edge, fading over some 20 px
+                double a = toRight ? 0.62 * Math.exp(-(d - 1) / 5.5) : Math.min(0.8, 0.75 * Math.exp(-0.15 * (d - 3)));
+                int x = ox + edge[y] + (toRight ? d : -d);
+                if (x >= 0 && x < w + reach) out[y * (w + reach) + x] = ((int) Math.round(a * 255)) << 24;
+            }
+        }
+        Bitmap shadow = Bitmap.createBitmap(w + reach, h, Bitmap.Config.ALPHA_8);
+        shadow.setPixels(out, 0, w + reach, 0, 0, w + reach, h);
+        l.shadow = shadow;
+        l.shadowX = -ox;
+    }
+
+    private static boolean black(int argb) {
+        return ((argb >> 16) & 255) < 12 && ((argb >> 8) & 255) < 12 && (argb & 255) < 12;
     }
 
     static float bodyLeft(int state) { return BODY[state][0]; }

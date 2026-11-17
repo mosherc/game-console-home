@@ -478,7 +478,7 @@ final class BladesView extends View {
         canvas.drawRect(rect, fill);
         fill.setShader(null);
         fill.setAlpha(255);
-        panel.draw(canvas, art, BladeArt.ORDER[state], Math.round(a * (1 - d)));
+        if (panel.place(art, state)) panel.drawPanel(canvas, Math.round(a * (1 - d)));
         // the header and footer: glass in the blade's own colour, as on the console (measured from captures):
         // the header pale and greyed at its top, deepening to the full colour at its lower edge; the footer
         // the other way round
@@ -495,15 +495,17 @@ final class BladesView extends View {
     private void bandShaders(int c) {
         if (headerFill != null && c == bandColor) return;
         bandColor = c;
-        int lum = Math.round(Color.red(c) * 0.3f + Color.green(c) * 0.59f + Color.blue(c) * 0.11f);
-        int pale = blend(blend(c, Color.WHITE, 0.24f), Color.rgb(lum, lum, lum), 0.12f);
         // both bands are darkest in a fine line right at their inner edge, under a light rim
-        int edge = blend(c, Color.BLACK, 0.28f);
-        headerFill = new LinearGradient(0, 0, 0, 1, new int[] {pale, blend(c, Color.WHITE, 0.12f), c, edge},
-                new float[] {0, 0.5f, 0.95f, 1}, Shader.TileMode.CLAMP);
-        // the footer stays deeper than the body above it, lightening only a little toward the bottom
+        int edge = blend(c, Color.BLACK, 0.55f);
+        // the header itself is the blade's colour deep (about 57% of it, as measured where the console's
+        // sheen doesn't reach); the sheen drawn over it supplies the lighter glass
+        int deepTone = blend(c, Color.BLACK, 0.43f);
+        headerFill = new LinearGradient(0, 0, 0, 1, new int[] {deepTone, deepTone, blend(c, Color.BLACK, 0.46f), edge},
+                new float[] {0, 0.5f, 0.96f, 1}, Shader.TileMode.CLAMP);
+        // the footer is deeper than the body above it (its ends, outside the sheen, about 70% of the body
+        // in a capture), lightening a little toward the bottom; the sheen supplies the rest
         footerFill = new LinearGradient(0, 0, 0, 1,
-                new int[] {blend(c, Color.BLACK, 0.42f), blend(c, Color.BLACK, 0.2f), blend(c, Color.BLACK, 0.14f), blend(c, Color.BLACK, 0.04f)},
+                new int[] {edge, blend(c, Color.BLACK, 0.4f), blend(c, Color.BLACK, 0.36f), blend(c, Color.BLACK, 0.3f)},
                 new float[] {0, 0.04f, 0.35f, 1}, Shader.TileMode.CLAMP);
     }
 
@@ -528,64 +530,49 @@ final class BladesView extends View {
         local.setScale(1, h);
         glass.setLocalMatrix(local);
         mask.setShader(glass);
-        mask.setAlpha(a * 0xD4 / 255);
+        mask.setAlpha(a * (header ? 0xF4 : 0xD4) / 255);
         canvas.drawBitmap(m.bitmap, 0, 0, mask);
-        Shader ends = header ? headerEnds : footerEnds;
-        local.setScale(w, 1);
-        ends.setLocalMatrix(local);
-        mask.setShader(ends);
-        mask.setAlpha(a);
-        canvas.drawBitmap(m.bitmap, 0, 0, mask);
-        mask.setShader(null);
-        endRims(canvas, m.bitmap, a);
-        if (header) {
-            local.setScale(1, h);
-            bandGloss.setLocalMatrix(local);
-            mask.setShader(bandGloss);
-            canvas.drawBitmap(m.bitmap, 0, 0, mask);
-        }
         mask.setShader(null);
         canvas.restore();
-    }
-
-    /**
-     * The thin bright line just inside each end of a band, following the end's curve, as on the glass
-     * rods of the console's bands: the mask nudged inward 5 px, less the mask nudged 8 px, kept inside it.
-     */
-    private void endRims(Canvas canvas, Bitmap m, int a) {
-        int layer = canvas.saveLayer(-10, 0, m.getWidth() + 10, m.getHeight(), null);
-        for (int dir = -1; dir <= 1; dir += 2) {
-            rimPaint.setAlpha(a * 0x58 / 255);
-            rimPaint.setXfermode(null);
-            canvas.drawBitmap(m, dir * 5, 0, rimPaint);
-            rimPaint.setAlpha(255);
-            rimPaint.setXfermode(DST_OUT);
-            canvas.drawBitmap(m, dir * 8, 0, rimPaint);
-        }
-        rimPaint.setXfermode(DST_IN);
-        canvas.drawBitmap(m, 0, 0, rimPaint);
-        rimPaint.setXfermode(null);
+        // the dashboard's own sheen over the band, kept inside it; its slanted ends leave the band's
+        // ends darker, with a hard edge between
+        int sheenAlpha = Math.round(a * (1 - d));
+        if (sheenAlpha <= 0) return;
+        android.graphics.Path sheen = panel.glass(header);
+        sheen.computeBounds(sheenBox, false);
+        int layer = canvas.saveLayer(m.x - 40, m.y, m.x + w + 40, m.y + h, null);
+        local.setScale(1, sheenBox.height());
+        local.postTranslate(0, sheenBox.top);
+        Shader shade = header ? headerSheen : footerSheen;
+        shade.setLocalMatrix(local);
+        fill.setShader(shade);
+        fill.setAlpha(sheenAlpha);
+        canvas.drawPath(sheen, fill);
+        fill.setShader(null);
+        fill.setAlpha(255);
+        mask.setXfermode(DST_IN);
+        mask.setAlpha(255);
+        canvas.save();
+        canvas.translate(l, m.y);
+        canvas.scale((r - l) / w, 1);
+        canvas.drawBitmap(m.bitmap, 0, 0, mask);
+        canvas.restore();
+        mask.setXfermode(null);
         canvas.restoreToCount(layer);
     }
 
-    private static final android.graphics.PorterDuffXfermode DST_OUT =
-            new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT);
+    private final RectF sheenBox = new RectF();
     private static final android.graphics.PorterDuffXfermode DST_IN =
             new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN);
-    private final Paint rimPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
-
-    {
-        rimPaint.setColor(Color.WHITE);
-    }
-
-    /** White, strongest at the header's top edge and gone by its middle. */
-    private final Shader bandGloss = new LinearGradient(0, 0, 0, 1, new int[] {0x28FFFFFF, 0x0AFFFFFF, 0x00FFFFFF},
-            new float[] {0, 0.3f, 0.6f}, Shader.TileMode.CLAMP);
-    /** As in the captures: the bands deepen toward their ends, where the glass curves away. */
-    private final Shader headerEnds = new LinearGradient(0, 0, 1, 0, new int[] {0x30000000, 0x00000000, 0x00000000, 0x34000000},
-            new float[] {0, 0.08f, 0.9f, 1}, Shader.TileMode.CLAMP);
-    private final Shader footerEnds = new LinearGradient(0, 0, 1, 0, new int[] {0x28000000, 0x00000000, 0x00000000, 0x30000000},
-            new float[] {0, 0.08f, 0.9f, 1}, Shader.TileMode.CLAMP);
+    /**
+     * glass_top: white over the header, measured from a console capture at about 40% and nearly even
+     * from top to bottom (a touch stronger at the top).
+     */
+    private final Shader headerSheen = new LinearGradient(0, 0, 0, 1, new int[] {0x70EBEBEB, 0x60EBEBEB},
+            new float[] {0, 1}, Shader.TileMode.CLAMP);
+    /** glass_bottom: white over the footer, measured at about 20%, a little stronger toward the bottom. */
+    private final Shader footerSheen = new LinearGradient(0, 0, 0, 1, new int[] {0x2CEBEBEB, 0x3CEBEBEB},
+            new float[] {0, 1}, Shader.TileMode.CLAMP);
 
     /**
      * The runners and every blade's tab, for an open blade. In a switch, each layer slides from its place
@@ -595,6 +582,10 @@ final class BladesView extends View {
     private void drawLayers(Canvas canvas, int state, int from, float p, float d) {
         String s = BladeArt.ORDER[state];
         float out = 800 * d;
+        // the shadows the tabs either side cast on the body, under everything else
+        String next = state + 1 < BladeArt.ORDER.length ? BladeArt.ORDER[state + 1] : "right";
+        drawShadow(canvas, s + "/" + s, slide(s, s, from, p) - out);
+        drawShadow(canvas, s + "/" + next, (next.equals("right") ? 0 : slide(s, next, from, p)) + out);
         drawLayer(canvas, s + "/left", 0, -out, 255);
         drawLayer(canvas, s + "/right", 0, out, 255);
         String moving = from < 0 ? null : BladeArt.ORDER[state > from ? state : from];
@@ -614,14 +605,25 @@ final class BladesView extends View {
     private void drawSliding(Canvas canvas, String s, String k, int from, float p, float out) {
         BladeArt.Layer to = art.layer(s + "/" + k);
         if (to == null) return;
-        float dx = out;
-        if (from >= 0) {
-            BladeArt.Layer was = art.layer(BladeArt.ORDER[from] + "/" + k);
-            if (was != null) dx += (was.x - to.x) * (1 - p);
-        }
         img.setAlpha(255);
-        canvas.drawBitmap(to.bitmap, to.x + dx, to.y, img);
+        canvas.drawBitmap(to.bitmap, to.x + slide(s, k, from, p) + out, to.y, img);
     }
+
+    /** How far a tab still is from its place in state s, sliding over from its place in state from. */
+    private float slide(String s, String k, int from, float p) {
+        if (from < 0) return 0;
+        BladeArt.Layer to = art.layer(s + "/" + k), was = art.layer(BladeArt.ORDER[from] + "/" + k);
+        return to != null && was != null ? (was.x - to.x) * (1 - p) : 0;
+    }
+
+    private void drawShadow(Canvas canvas, String key, float dx) {
+        BladeArt.Layer l = art.layer(key);
+        if (l == null || l.shadow == null) return;
+        shadowPaint.setColor(Color.BLACK);
+        canvas.drawBitmap(l.shadow, l.x + l.shadowX + dx, l.y, shadowPaint);
+    }
+
+    private final Paint shadowPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
     private void drawLayer(Canvas canvas, String key, float dx, float extra, int alpha) {
         BladeArt.Layer l = art.layer(key);
@@ -657,6 +659,8 @@ final class BladesView extends View {
         float system = curve(s, 0.9f, 80, 1f, 68, 1.067f, 30, 1.133f, 7, 1.167f, 0);
         float xboxLive = curve(s, 0.6f, -110, 0.7f, -85, 0.767f, -38, 0.8f, -15, 0.833f, 0);
         float market = curve(s, 0.8f, -60, 1f, -42, 1.067f, -26, 1.133f, -9, 1.167f, 0);
+        drawShadow(canvas, "live/live", xboxLive);
+        drawShadow(canvas, "live/games", games);
         drawLayer(canvas, "live/system", system, 0, 255);
         drawLayer(canvas, "live/media", media, 0, 255);
         drawLayer(canvas, "live/marketplace", market, 0, 255);
