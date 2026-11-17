@@ -22,6 +22,8 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 
 import com.oso.xmbhome.core.Tween;
+import com.oso.xmbhome.xbox.Gamer;
+import com.oso.xmbhome.xbox.XboxNotice;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -106,11 +108,7 @@ final class BladesView extends View {
     private final Tween content = new Tween();
     /** Black over everything: launching an app, the screen saver. */
     final Tween curtain = new Tween();
-    /** Notifications waiting their turn; the one showing started at noticeAt. */
-    private final java.util.ArrayDeque<String[]> notices = new java.util.ArrayDeque<>();
-    private String[] notice;
-    private long noticeAt;
-    private boolean noticeSounded;
+    private final XboxNotice notices;
 
     /** A page opened from a row: its own title and rows. */
     private static final class Page {
@@ -140,6 +138,7 @@ final class BladesView extends View {
         }
         text.setTypeface(t);
         typeface = t;
+        notices = new XboxNotice(t, name -> asset("icons/" + name + ".png"), () -> listener.onNotify());
         line.setStyle(Paint.Style.STROKE);
         ColorMatrix cm = new ColorMatrix();
         cm.setSaturation(0);
@@ -162,7 +161,7 @@ final class BladesView extends View {
                 new float[] {0, 0.5f, 1}, Shader.TileMode.CLAMP);
         trayGloss = new LinearGradient(0, 0, 0, 1, new int[] {0x1CFFFFFF, 0x12FFFFFF, 0x10FFFFFF},
                 new float[] {0, 0.5f, 1}, Shader.TileMode.CLAMP);
-        gamerpic = makeGamerpic();
+        gamerpic = Gamer.picture();
         nav.set(1);
         open.set(1);
         deep.set(0);
@@ -245,15 +244,8 @@ final class BladesView extends View {
      * else the alert glyph.
      */
     void notify(String line1, String line2, boolean signIn) {
-        notices.add(new String[] {line1, line2 == null ? "" : line2, signIn ? "orb" : "alert"});
-        if (notice == null) nextNotice(SystemClock.uptimeMillis());
+        notices.post(line1, line2, signIn, SystemClock.uptimeMillis());
         invalidate();
-    }
-
-    private void nextNotice(long now) {
-        notice = notices.poll();
-        noticeAt = now;
-        noticeSounded = false;
     }
 
     // ---------------------------------------------------------------- input
@@ -387,15 +379,7 @@ final class BladesView extends View {
         long now = SystemClock.uptimeMillis();
         boolean anim = nav.step(now) | open.step(now) | deep.step(now) | content.step(now)
                 | curtain.step(now);
-        if (notice != null) {
-            long t = now - noticeAt;
-            if (!noticeSounded && t >= N_ICON) {
-                noticeSounded = true;
-                listener.onNotify();
-            }
-            if (t >= N_END) nextNotice(now);
-            anim |= notice != null;
-        }
+        anim |= notices.active();
         if (navFrom >= 0 && nav.value >= 1) {
             navFrom = -1;
             listener.onLand();
@@ -422,7 +406,7 @@ final class BladesView extends View {
             canvas.save();
             canvas.scale(getWidth() / W, getHeight() / H);
             if (c > 0.01f) drawText(canvas, c);
-            if (notice != null) drawNotice(canvas, now - noticeAt);
+            notices.draw(canvas, now, getWidth() / W);
             canvas.restore();
         }
         if (curtain.value > 0.001f) {
@@ -1321,8 +1305,8 @@ final class BladesView extends View {
     }
 
     /** A stereotypical one: gamertags were at most 15 characters. */
-    String gamertag = "XxN00bSl4yerxX";
-    String gamerscore = "42069";
+    String gamertag = Gamer.GAMERTAG;
+    String gamerscore = Gamer.GAMERSCORE;
     /** Reputation, out of five stars. */
     int rep = 1;
 
@@ -1432,88 +1416,6 @@ final class BladesView extends View {
         text.setTextSize(size);
     }
 
-    // DashX360's RunSignInToastSequenceAsync, in ms from the start
-    private static final long N_ICON = 120, N_ICON_POP = 300, N_ICON_SETTLE = 415, N_PILL = 470, N_PILL_END = 735,
-            N_TEXT = 790, N_TEXT_END = 975, N_HOLD_END = 3425, N_TEXT_OUT = 3610, N_FOLD = 3760, N_FOLD_END = 4080,
-            N_END = 4160;
-    /** The notification's lozenge: dark grey to black (style guide, Notification). */
-    private final Shader noticeFill = new LinearGradient(0, 0, 0, NOTICE_H, new int[] {0xF23A3A38, 0xF4272725, 0xF61B1B1A},
-            new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP);
-    /** Its height and text, measured against the screen in the style guide's screenshot. */
-    private static final float NOTICE_H = 51, NOTICE_TEXT = 17.5f;
-
-    private void drawNotice(Canvas canvas, long t) {
-        // where it sits: centred near the bottom, between the legends; as long as its text needs
-        text.setTextSize(NOTICE_TEXT);
-        float textW = Math.min(300, Math.max(text.measureText(notice[0]), text.measureText(notice[1])));
-        float h = NOTICE_H, pw = h + 8 + textW + 22, ox = 640 - pw / 2, oy = 621 - h / 2;
-        float all = t < N_FOLD_END ? 1 : 1 - clamp01((t - N_FOLD_END) / (float) (N_END - N_FOLD_END));
-        float pill, pillA, iconS, iconA, textA;
-        if (t < N_FOLD) {
-            pill = cubicOut((t - N_PILL) / (float) (N_PILL_END - N_PILL));
-            pillA = clamp01((t - N_PILL) / 110f);
-            iconS = t < N_ICON_POP ? lerp(0.56f, 1.04f, cubicOut((t - N_ICON) / (float) (N_ICON_POP - N_ICON)))
-                    : lerp(1.04f, 1, cubicOut((t - N_ICON_POP) / (float) (N_ICON_SETTLE - N_ICON_POP)));
-            iconA = cubicOut((t - N_ICON) / 150f);
-            textA = t < N_HOLD_END ? clamp01((t - N_TEXT) / (float) (N_TEXT_END - N_TEXT))
-                    : 1 - cubicIn((t - N_HOLD_END) / (float) (N_TEXT_OUT - N_HOLD_END));
-        } else {
-            float f = (t - N_FOLD) / (float) (N_FOLD_END - N_FOLD);
-            pill = 1 - cubicIn(f);
-            pillA = 1 - cubicIn((t - N_FOLD) / 300f);
-            iconS = lerp(1, 0.52f, cubicIn((t - N_FOLD) / 210f));
-            iconA = 1 - cubicIn((t - N_FOLD) / 210f);
-            textA = 0;
-        }
-        if (pill > 0.001f) {
-            canvas.save();
-            canvas.scale(pill, 1, ox, oy);
-            // a soft shadow, then the lozenge with a faint light rim along its top
-            fill.setColor(Color.argb(Math.round(110 * pillA * all), 0, 0, 0));
-            rect.set(ox, oy + 3, ox + pw, oy + h + 3);
-            canvas.drawRoundRect(rect, h / 2, h / 2, fill);
-            canvas.translate(ox, oy);
-            fill.setShader(noticeFill);
-            fill.setAlpha(Math.round(255 * pillA * all));
-            rect.set(0, 0, pw, h);
-            canvas.drawRoundRect(rect, h / 2, h / 2, fill);
-            fill.setShader(null);
-            fill.setAlpha(255);
-            line.setStrokeWidth(1.2f);
-            line.setColor(Color.argb(Math.round(0x48 * pillA * all), 255, 255, 255));
-            rect.inset(0.8f, 0.8f);
-            canvas.drawRoundRect(rect, h / 2, h / 2, line);
-            canvas.restore();
-        }
-        Bitmap icon = asset("icons/" + notice[2] + ".png");
-        if (icon != null && iconA > 0.001f) {
-            float cx = ox + h / 2, cy = oy + h / 2, r = h / 2 * iconS;
-            img.setAlpha(Math.round(255 * clamp01(iconA) * all));
-            rect.set(cx - r, cy - r, cx + r, cy + r);
-            canvas.drawBitmap(icon, null, rect, img);
-            img.setAlpha(255);
-        }
-        if (textA > 0.001f) {
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(NOTICE_TEXT);
-            text.setColor(Color.argb(Math.round(248 * textA * all), 255, 255, 255));
-            float tx = ox + h + 8, ty = oy + h / 2 - 3;
-            drawSharp(canvas, ellipsize(notice[0], textW), tx, ty);
-            drawSharp(canvas, ellipsize(notice[1], textW), tx, ty + 20);
-        }
-    }
-
-    private static float cubicOut(float t) {
-        t = clamp01(t);
-        float u = 1 - t;
-        return 1 - u * u * u;
-    }
-
-    private static float cubicIn(float t) {
-        t = clamp01(t);
-        return t * t * t;
-    }
-
     /**
      * Text at the screen's own pixel size. The text space is scaled up to the screen, and glyphs drawn
      * through that scale come out soft on the TV, so each line undoes the scale around its origin and is
@@ -1545,22 +1447,6 @@ final class BladesView extends View {
             b = null;
         }
         assets.put(path, b);
-        return b;
-    }
-
-    /** The default gamer picture: green rings, like the dashboard's own. */
-    private static Bitmap makeGamerpic() {
-        Bitmap b = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(b);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new RadialGradient(10, 32, 70, new int[] {Color.rgb(196, 238, 120), Color.rgb(96, 170, 40), Color.rgb(40, 110, 20)},
-                new float[] {0, 0.55f, 1}, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, 64, 64, p);
-        p.setShader(null);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(3);
-        p.setColor(Color.argb(70, 255, 255, 255));
-        for (int r = 14; r < 80; r += 11) c.drawCircle(4, 32, r, p);
         return b;
     }
 

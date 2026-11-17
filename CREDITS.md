@@ -22,3 +22,20 @@ PlayStation, PSP and XMB are trademarks of Sony Interactive Entertainment. This 
 recreation of the look of the XMB for an Android TV home screen. It is not affiliated with,
 endorsed by or sponsored by Sony. The icon designs above are redraws of Sony's originals; their
 CC BY licence covers the redrawing only.
+
+## Xbox 360 themes (Blades and Metro)
+
+Private, non-commercial fan recreations. Xbox, Xbox 360, Xbox LIVE, Kinect and Bing are trademarks of
+Microsoft; this project isn't affiliated with or endorsed by Microsoft. Microsoft's own artwork, sounds and
+videos are used for private use only and aren't covered by this project's licence.
+
+- **XMB Home** by **amachador** (MIT): the launcher this project grew out of.
+- **DashX360** by **zivvoz** ([youtube.com/@zivvoz](https://youtube.com/@zivvoz)): Blades artwork and
+  layers, blade colours, notification timing, the Metro tile icons, sounds, boot videos and the console
+  reference screenshots the Metro theme is measured against.
+- **ReLive** by the **PluginUI Team**: the original dashboard skins (Blades, Metro) whose layouts, images
+  and Guide were read with our own XZP extractor (`xmb-refs/blades/xzp.py`).
+- **XUIHelper**: converted the dashboard's XUR scenes to XML.
+- **Xbox 360 Design Style Guide** (Microsoft): colours, type and layout specs for the Blades theme.
+- **Selawik** (Microsoft, SIL Open Font License 1.1, `app/src/main/assets/metro/fonts/OFL.txt`): stands in
+  for the Metro dashboard's font, whose file in ReLive is encrypted.

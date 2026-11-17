@@ -1,0 +1,56 @@
+package com.oso.xmbhome.metro;
+
+import android.graphics.Bitmap;
+
+/** One tile on a Metro tab or page, placed in that tab's own space (left of its content = 0, tile row top = 0). */
+final class Tile {
+    enum Kind {
+        /** A flat green tile: an icon and a title. */
+        GREEN,
+        /** Artwork (an app's banner, an input's picture), letterboxed in the colour of its edges. */
+        ART,
+        /** Social's avatars, standing on the floor: not focusable. */
+        AVATARS,
+        /** Social's gamertag and gamerscore beside the avatars: not focusable. */
+        PROFILE,
+        /** Bing's logo, left of its search box: not focusable. */
+        BING_LOGO,
+        /** Bing's search box. */
+        SEARCH
+    }
+
+    final Kind kind;
+    final String title;
+    /** An icon in assets/metro/icons, or null. */
+    String icon;
+    Bitmap art;
+    /** Greyed out (Account and Privacy, signed out): still focusable, as on the console. */
+    boolean dim;
+    Runnable action;
+    /** An app's package, for the options (Information, Delete, Hide); null for anything else. */
+    String pkg;
+    boolean removable;
+    float x, y, w, h;
+    /** ART: the colour its banner is letterboxed in, worked out once. */
+    int fill;
+    boolean fillKnown;
+
+    Tile(Kind kind, String title) {
+        this.kind = kind;
+        this.title = title;
+    }
+
+    boolean focusable() { return kind == Kind.GREEN || kind == Kind.ART || kind == Kind.SEARCH; }
+
+    Tile at(float x, float y, float w, float h) {
+        this.x = x;
+        this.y = y;
+        this.w = w;
+        this.h = h;
+        return this;
+    }
+
+    float cx() { return x + w / 2; }
+
+    float cy() { return y + h / 2; }
+}

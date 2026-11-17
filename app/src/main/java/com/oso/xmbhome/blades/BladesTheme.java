@@ -3,19 +3,13 @@ package com.oso.xmbhome.blades;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.res.AssetFileDescriptor;
 import android.graphics.Color;
-import android.media.AudioAttributes;
-import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.KeyEvent;
-import android.graphics.SurfaceTexture;
-import android.view.Surface;
-import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.LinearInterpolator;
@@ -27,6 +21,7 @@ import com.oso.xmbhome.core.AppActions;
 import com.oso.xmbhome.core.Catalog;
 import com.oso.xmbhome.core.HoverMusic;
 import com.oso.xmbhome.core.Idle;
+import com.oso.xmbhome.core.IntroVideo;
 import com.oso.xmbhome.core.Sfx;
 import com.oso.xmbhome.core.Theme;
 import com.oso.xmbhome.core.Tween;
@@ -89,8 +84,7 @@ public final class BladesTheme implements Theme {
     private BladesGuide guide;
     private boolean shown, introRunning, launching;
 
-    private TextureView video;
-    private MediaPlayer player;
+    private IntroVideo intro;
 
     @Override public String id() { return ID; }
 
@@ -103,6 +97,7 @@ public final class BladesTheme implements Theme {
         prefs = ctx.getSharedPreferences("blades", Context.MODE_PRIVATE);
         root = new FrameLayout(ctx);
         root.setBackgroundColor(Color.BLACK);
+        intro = new IntroVideo(ctx, root, BOOT_VIDEO, VIDEO_TIMEOUT_MS, DISSOLVE_MS);
         sfx = new Sfx(ctx, R.raw.blades_focus, R.raw.blades_select, R.raw.blades_back, 0);
         switchSounds = new int[] {sfx.load(R.raw.blades_switch_1), sfx.load(R.raw.blades_switch_2),
                 sfx.load(R.raw.blades_switch_3), sfx.load(R.raw.blades_switch_4)};
@@ -414,8 +409,7 @@ public final class BladesTheme implements Theme {
         main.removeCallbacks(tick);
         music.stop(true);
         if (introRunning) {
-            releasePlayer();
-            removeVideo();
+            intro.stop();
             introRunning = false;
             view.playOpen();
         }
@@ -426,7 +420,7 @@ public final class BladesTheme implements Theme {
     @Override
     public void onDestroy() {
         main.removeCallbacksAndMessages(null);
-        releasePlayer();
+        intro.stop();
         sfx.release();
         music.stop(true);
     }
@@ -443,10 +437,7 @@ public final class BladesTheme implements Theme {
     @Override
     public boolean dispatchKey(KeyEvent e) {
         if (introRunning) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && video != null) {
-                if (player != null) player.pause();
-                endVideo(true);
-            }
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) intro.skip();
             return true;
         }
         if (launching) return true;
@@ -556,7 +547,8 @@ public final class BladesTheme implements Theme {
 
     /**
      * The startup video; it dissolves into the green glow between the closed shutters (the colour it
-     * ends on), then the shutters part onto Xbox LIVE. Any key skips the video.
+     * ends on), then the shutters part onto Xbox LIVE. Any key skips the video. The black curtain stays
+     * up behind the video until it ends: the closed shutters must not show before its first frame.
      */
     @Override
     public void playIntro() {
@@ -568,117 +560,25 @@ public final class BladesTheme implements Theme {
         view.holdClosed();
         view.curtain.set(1);
         view.invalidate();
-        releasePlayer();
-        removeVideo();
-        // the decoder takes a moment to start, so the player is prepared at once, alongside the surface
-        prepareVideo();
-        video = new TextureView(ctx);
-        video.setOpaque(false);
-        video.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
-            @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) {
-                if (player == null) return;
-                player.setSurface(new Surface(st));
-                surfaceReady = true;
-                startWhenReady();
+        intro.play(new IntroVideo.Listener() {
+            @Override public void onDissolve(boolean skipped) {
+                view.curtain.set(0);
+                view.holdClosed();
             }
 
-            @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) { }
-
-            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
-                releasePlayer();
-                return true;
+            @Override public void onDone(boolean skipped) {
+                if (!shown && !introRunning) return;
+                view.playOpen();
+                sfx.play(closeSound);
+                main.postDelayed(() -> {
+                    introRunning = false;
+                    idle.reset();
+                }, BladesView.OPEN_MS);
+                main.postDelayed(() -> {
+                    if (!shown) return;
+                    view.notify(view.gamertag, "signed in", true);
+                }, BladesView.OPEN_MS + 300);
             }
-
-            @Override public void onSurfaceTextureUpdated(SurfaceTexture st) { }
         });
-        root.addView(video, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        main.postDelayed(videoTimeout, VIDEO_TIMEOUT_MS);
-    }
-
-    private final Runnable videoTimeout = () -> { if (video != null) endVideo(false); };
-    private boolean prepared, surfaceReady;
-    private long introAt;
-
-    private void prepareVideo() {
-        prepared = surfaceReady = false;
-        introAt = android.os.SystemClock.uptimeMillis();
-        try (AssetFileDescriptor fd = ctx.getAssets().openFd(BOOT_VIDEO)) {
-            MediaPlayer p = new MediaPlayer();
-            p.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
-                    .build());
-            p.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
-            p.setOnPreparedListener(mp -> {
-                prepared = true;
-                startWhenReady();
-            });
-            p.setOnInfoListener((mp, what, extra) -> {
-                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
-                    Log.i(TAG, "boot video's first frame after " + (android.os.SystemClock.uptimeMillis() - introAt) + " ms");
-                }
-                return false;
-            });
-            p.setOnCompletionListener(mp -> endVideo(false));
-            p.setOnErrorListener((mp, what, extra) -> {
-                Log.w(TAG, "boot video error " + what + "/" + extra);
-                endVideo(false);
-                return true;
-            });
-            player = p;
-            p.prepareAsync();
-        } catch (Exception e) {
-            Log.w(TAG, "can't play the boot video", e);
-            main.post(() -> endVideo(false));
-        }
-    }
-
-    /**
-     * Plays once both the player and the surface are ready. The black curtain stays up behind the video
-     * until it ends: the closed shutters must not show before the first frame.
-     */
-    private void startWhenReady() {
-        if (player != null && prepared && surfaceReady) player.start();
-    }
-
-    /** The video is done (or skipped): it dissolves, then the shutters part. */
-    private void endVideo(boolean skipped) {
-        if (video == null || video.getTag() != null) return;
-        Log.i(TAG, skipped ? "boot video skipped" : "boot video ends");
-        main.removeCallbacks(videoTimeout);
-        video.setTag("leaving");
-        view.curtain.set(0);
-        view.holdClosed();
-        TextureView leaving = video;
-        leaving.animate().alpha(0).setDuration(DISSOLVE_MS).withEndAction(() -> {
-            releasePlayer();
-            removeVideo();
-            if (!shown && !introRunning) return;
-            view.playOpen();
-            sfx.play(closeSound);
-            main.postDelayed(() -> {
-                introRunning = false;
-                idle.reset();
-            }, BladesView.OPEN_MS);
-            main.postDelayed(() -> {
-                if (!shown) return;
-                view.notify(view.gamertag, "signed in", true);
-            }, BladesView.OPEN_MS + 300);
-        }).start();
-    }
-
-    private void removeVideo() {
-        if (video != null) {
-            video.animate().cancel();
-            root.removeView(video);
-            video = null;
-        }
-    }
-
-    private void releasePlayer() {
-        if (player != null) {
-            try { player.release(); } catch (RuntimeException ignored) { }
-            player = null;
-        }
     }
 }
