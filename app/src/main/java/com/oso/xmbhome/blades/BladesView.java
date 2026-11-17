@@ -77,6 +77,7 @@ final class BladesView extends View {
 
     private final Listener listener;
     private final BladeArt art;
+    private final BladePanel panel = new BladePanel();
     /** Convection, shared with the guide. */
     final Typeface typeface;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -477,6 +478,7 @@ final class BladesView extends View {
         canvas.drawRect(rect, fill);
         fill.setShader(null);
         fill.setAlpha(255);
+        panel.draw(canvas, art, BladeArt.ORDER[state], Math.round(a * (1 - d)));
         // the header and footer: glass in the blade's own colour, as on the console (measured from captures):
         // the header pale and greyed at its top, deepening to the full colour at its lower edge; the footer
         // the other way round
