@@ -106,6 +106,8 @@ final class MetroView extends View {
         setFocusable(true);
     }
 
+    Typeface regular() { return regular; }
+
     private static Typeface font(Context c, String path) {
         try {
             return Typeface.createFromAsset(c.getAssets(), path);

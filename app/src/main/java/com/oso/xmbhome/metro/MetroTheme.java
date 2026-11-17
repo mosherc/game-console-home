@@ -65,7 +65,8 @@ public final class MetroTheme implements Theme {
     private MetroView view;
     private Sfx sfx;
     private IntroVideo intro;
-    private int pageLeft, pageRight, notifySound;
+    private int pageLeft, pageRight, notifySound, guideOpen, guideClose;
+    private MetroGuide guide;
     private final Idle idle = new Idle(10 * 60_000);
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean shown, introRunning, launching;
@@ -102,6 +103,10 @@ public final class MetroTheme implements Theme {
             @Override public void onNotify() { sfx.play(notifySound); }
         });
         root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        guideOpen = sfx.load(R.raw.metro_guide_open);
+        guideClose = sfx.load(R.raw.metro_guide_close);
+        guide = new MetroGuide(ctx, guideActions(), view, view.regular());
+        root.addView(guide, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         intro = new IntroVideo(ctx, root, BOOT_VIDEO, VIDEO_TIMEOUT_MS, DISSOLVE_MS);
         rebuild();
         return root;
@@ -453,6 +458,12 @@ public final class MetroTheme implements Theme {
             return true;
         }
         if (launching) return true;
+        if (guide.isOpen()) return guide.key(e);
+        int k = e.getKeyCode();
+        if (k == KeyEvent.KEYCODE_BUTTON_MODE || k == KeyEvent.KEYCODE_GUIDE || k == KeyEvent.KEYCODE_PROG_YELLOW) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) openGuide();
+            return true;
+        }
         if (idle.consume(e.getAction() == KeyEvent.ACTION_DOWN, () -> {
             view.curtain.to(0, 400, new LinearInterpolator());
             view.invalidate();
@@ -462,6 +473,97 @@ public final class MetroTheme implements Theme {
 
     @Override
     public void onCatalogChanged() { rebuild(); }
+
+    // ---------------------------------------------------------------- the guide
+
+    private void openGuide() {
+        idle.reset();
+        view.curtain.to(0, 200, new LinearInterpolator());
+        sfx.play(guideOpen);
+        guide.open();
+    }
+
+    private MetroGuide.Actions guideActions() {
+        return new MetroGuide.Actions() {
+            @Override public void onMove() { sfx.move(); }
+
+            @Override public void onTab() { sfx.play(pageRight); }
+
+            @Override public void onClose() { sfx.play(guideClose); }
+
+            @Override public void onSelect(String tab, String row) {
+                sfx.select();
+                guideRow(row);
+            }
+        };
+    }
+
+    /** What each of the Guide's rows does here; Xbox LIVE's answer with a notification. */
+    private void guideRow(String row) {
+        Catalog cat = host.catalog();
+        switch (row) {
+            case "Xbox Home":
+                guide.close();
+                view.showTab("home");
+                break;
+            case "Open Tray": {
+                Catalog.App last = lastPlayed(cat);
+                guide.close();
+                if (last != null) launch(last.intent, null, last.pkg);
+                else notice("There's no disc in the tray.", "Play something to put it here.");
+                break;
+            }
+            case "Recently Played":
+                guide.close();
+                view.showTab("home");
+                view.openPage(page("recent", recentTiles(cat)));
+                break;
+            case "My Games & Apps":
+                guide.close();
+                view.showTab("apps");
+                break;
+            case "Select Music": case "Music Player":
+                guide.close();
+                launchFirst(cat, Catalog.Kind.MUSIC, "No music app", "is installed.");
+                break;
+            case "Video Player":
+                guide.close();
+                launchFirst(cat, Catalog.Kind.VIDEO, "No video app", "is installed.");
+                break;
+            case "Preferences":
+                guide.close();
+                view.showTab("settings");
+                view.openPage(page("preferences", preferenceTiles()));
+                break;
+            case "System Settings":
+                guide.close();
+                view.showTab("settings");
+                view.openPage(page("system", systemTiles(cat)));
+                break;
+            case "Picture Viewer": case "Windows Media Center":
+                notice(row + " isn't", "available on this TV.");
+                break;
+            case "Family Settings":
+                notice("Family Settings aren't", "available on this TV.");
+                break;
+            case "Turn Off Console":
+                notice("Turn off the TV", "with your remote.");
+                break;
+            default:
+                noLive();
+                break;
+        }
+    }
+
+    private void launchFirst(Catalog cat, Catalog.Kind kind, String line1, String line2) {
+        for (Catalog.App a : cat.apps) {
+            if (a.kind == kind && !host.hiddenApps().contains(a.pkg)) {
+                launch(a.intent, null, a.pkg);
+                return;
+            }
+        }
+        notice(line1, line2);
+    }
 
     /** The screen saver. */
     private final Runnable tick = new Runnable() {
