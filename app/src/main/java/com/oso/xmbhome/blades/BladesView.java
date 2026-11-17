@@ -859,6 +859,8 @@ final class BladesView extends View {
             if (ic != null) {
                 img.setAlpha(a);
                 rect.set(glyphX - 22, y + ROW_H / 2 - 22, glyphX + 22, y + ROW_H / 2 + 22);
+                // focused, the tile and text move two pixels left, as if scaled up (style guide, Flex buttons)
+                if (on) rect.offset(-2, 0);
                 canvas.drawBitmap(ic, null, rect, img);
                 tx = textX;
             } else if (r.art != null) {
@@ -873,7 +875,10 @@ final class BladesView extends View {
             text.setColor(withAlpha(on ? DARK_INK : ink, a));
             String v = r.value != null ? r.value.get() : null;
             float maxW = (v != null ? w * 0.62f : w - 10) - (tx - x);
-            drawSharp(canvas, ellipsize(r.title, maxW), tx, y + ROW_H / 2 + 10);
+            // dash text: near-black with a faint light drop shadow (style guide: R235 G235 B235 A90)
+            text.setShadowLayer(1, 0, 1.5f, Color.argb(a * 90 / 255, 235, 235, 235));
+            drawSharp(canvas, ellipsize(r.title, maxW), on ? tx - 2 : tx, y + ROW_H / 2 + 10);
+            text.clearShadowLayer();
             if (v != null) {
                 text.setTextAlign(Paint.Align.RIGHT);
                 text.setTextSize(20);
@@ -1003,11 +1008,13 @@ final class BladesView extends View {
         text.setTextAlign(Paint.Align.LEFT);
         text.setTextSize(ROW_SIZE);
         text.setColor(withAlpha(ink, a));
+        text.setShadowLayer(1, 0, 1.5f, Color.argb(a * 90 / 255, 235, 235, 235));
         if (heading) {
             drawSharp(canvas, ellipsize(r.title, w), x, y);
             y += 37;
         }
         if (r.desc != null) drawWrapped(canvas, r.desc, x, y, w, 33, 10);
+        text.clearShadowLayer();
     }
 
     /** Word-wrapped text; "\n" starts a new line. */
@@ -1254,7 +1261,9 @@ final class BladesView extends View {
         text.setTextAlign(Paint.Align.LEFT);
         text.setTextSize(ROW_SIZE - 1);
         text.setColor(withAlpha(on ? DARK_INK : ink, a));
-        drawSharp(canvas, tray.title, cx + 52, cy + 9);
+        text.setShadowLayer(1, 0, 1.5f, Color.argb(a * 90 / 255, 235, 235, 235));
+        drawSharp(canvas, tray.title, on ? cx + 50 : cx + 52, cy + 9);
+        text.clearShadowLayer();
     }
 
     /**

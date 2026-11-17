@@ -25,17 +25,19 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The Xbox Guide of the Blades era, in its default grey: a silver blade that slides in from the left
- * over a darkened screen (its outline after DashX360's BladesGuideChrome). Its content follows the
- * original dashboard's signed-in, offline guide (MainMenuSignedIn) as measured from a photo of the real
- * one, in the 1280 x 720 of that photo: the gamer card, "Not connected to Xbox LIVE" with Connect to Xbox
- * LIVE, Personal Settings, the media controls, and the Xbox 360 banner back to the Dashboard.
+ * The Xbox Guide of the Blades era in its default grey, after the Guide Home of the Xbox 360 Design Style
+ * Guide (November 2007, pp. 51 to 53): a brushed silver blade that slides in from the left over a
+ * darkened screen, its tab carrying the ring of light and the gamertag. The blade itself is an image
+ * (assets/blades/guide/chrome.webp, made by tools/make_guide_chrome.py from that screenshot); its content,
+ * drawn here, is placed as measured on the same screenshot, in a 1280 x 720 space: the gamer card,
+ * Community, Private Chat, Personal Settings, the music controls and the Xbox 360 banner. Focus is the
+ * Guide's own: white highlights and green glows, never the dashboard's colours.
  */
 final class BladesGuide extends View {
     /** What the guide's controls do; the theme carries them out. */
     interface Actions {
         void onFocus();
-        /** Connect to Xbox LIVE (there is no LIVE here). */
+        /** The gamer card, Messages, Friends, Recent Players or Private Chat (all need Xbox LIVE). */
         void community(String which);
         void personalSettings();
         /** A media key for whatever is playing (KeyEvent.KEYCODE_MEDIA_*), or SHUFFLE or VOLUME. */
@@ -47,31 +49,37 @@ final class BladesGuide extends View {
     }
 
     static final int SHUFFLE = -1, VOLUME = -2;
-    private static final float W = 1280, H = 720, SHELL = 560;
-    // DashX360's guide in the silver of the real Blades guide, where DashX360 uses gold
-    private static final int INK = Color.rgb(36, 38, 36);
-    private static final int CLOCK = Color.rgb(246, 247, 244);
+    private static final float W = 1280, H = 720, CHROME_W = 600;
+    /** The style guide's Guide text colour: R15 G15 B15 A230. */
+    private static final int INK = 0xE60F0F0F;
+    /** The Guide's green (its loaders' highlight, R176 G220 B53). */
+    private static final int GREEN = 0x00B0DC35;
+    /** Where the blade's tab is centred, for the ring of light and the gamertag. */
+    private static final float TAB_X = 528;
 
     /** The guide's controls, row by row, as the d-pad moves through them. */
     private static final String[][] GRID = {
-            {"live"},
+            {"card"},
+            {"messages", "friends", "recent"},
+            {"chat"},
             {"settings"},
-            {"play", "previous", "stop", "next", "shuffle", "volume"},
+            {"play", "previous", "next", "shuffle", "volume"},
             {"music"},
             {"dashboard"}};
 
     private final Actions actions;
-    private final Typeface font;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final Paint img = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Path body = new Path(), cap = new Path(), edge = new Path(), glyph = new Path();
+    private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path glyph = new Path();
     private final RectF rect = new RectF();
-    private final android.graphics.Rect src = new android.graphics.Rect();
-    private final Shader silver, capShade, focusShade, toolShade;
     private final Map<String, Bitmap> assets = new HashMap<>();
     private final Tween slide = new Tween();
+    private final Shader glowLine;
+    private static final android.graphics.PorterDuffXfermode MULTIPLY =
+            new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY);
     private int row, col;
     private Bitmap gamerpic;
     private String gamertag = "", gamerscore = "0";
@@ -79,38 +87,12 @@ final class BladesGuide extends View {
     BladesGuide(Context c, Actions a, Typeface t) {
         super(c);
         actions = a;
-        font = t;
-        text.setTypeface(font);
+        text.setTypeface(t);
         line.setStyle(Paint.Style.STROKE);
-        silver = new LinearGradient(0, 0, SHELL, 0, new int[] {Color.rgb(198, 201, 196), Color.rgb(228, 230, 226), Color.rgb(182, 185, 180)},
-                new float[] {0, 0.6f, 1}, Shader.TileMode.CLAMP);
-        capShade = new LinearGradient(0, 0, 0, 95, new int[] {Color.rgb(122, 126, 120), Color.rgb(160, 164, 158), Color.rgb(192, 195, 189)},
-                new float[] {0, 0.5f, 1}, Shader.TileMode.CLAMP);
-        focusShade = new LinearGradient(0, 0, 371, 0, new int[] {0xFFFFFFFF, 0xC8F4F5F2, 0x10FFFFFF},
-                new float[] {0, 0.5f, 1}, Shader.TileMode.CLAMP);
-        toolShade = new LinearGradient(0, 0, 0, 34, new int[] {0x80FFFFFF, 0x20FFFFFF, 0x40707470},
-                new float[] {0, 0.55f, 1}, Shader.TileMode.CLAMP);
-        float w = SHELL;
-        body.moveTo(0, 0);
-        body.lineTo(w - 16, 0);
-        body.lineTo(w - 29, 86);
-        body.quadTo(w - 10, 83, w - 10, 98);
-        body.lineTo(w - 24, 462);
-        body.quadTo(w - 22, 482, w - 38, 517);
-        body.quadTo(w - 60, 550, w - 16, 720);
-        body.lineTo(0, 720);
-        body.close();
-        cap.moveTo(0, 0);
-        cap.lineTo(w - 39, 0);
-        cap.lineTo(w - 55, 76);
-        cap.quadTo(w - 57, 95, w - 88, 95);
-        cap.lineTo(0, 95);
-        cap.close();
-        edge.moveTo(w - 31, 0);
-        edge.lineTo(w - 45, 84);
-        edge.quadTo(w - 67, 250, w - 61, 464);
-        edge.quadTo(w - 60, 507, w - 56, 552);
-        edge.quadTo(w - 48, 638, w - 31, 720);
+        glow.setStyle(Paint.Style.STROKE);
+        glow.setMaskFilter(new android.graphics.BlurMaskFilter(4, android.graphics.BlurMaskFilter.Blur.NORMAL));
+        glowLine = new LinearGradient(0, 0, 1, 0, new int[] {GREEN, 0xC0000000 | GREEN, 0xC0000000 | GREEN, GREEN},
+                new float[] {0, 0.25f, 0.75f, 1}, Shader.TileMode.CLAMP);
         slide.set(0);
         setVisibility(GONE);
     }
@@ -191,11 +173,10 @@ final class BladesGuide extends View {
 
     private void activate(String id) {
         switch (id) {
-            case "live": actions.community(id); break;
+            case "card": case "messages": case "friends": case "recent": case "chat": actions.community(id); break;
             case "settings": actions.personalSettings(); break;
             case "play": actions.media(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); break;
             case "previous": actions.media(KeyEvent.KEYCODE_MEDIA_PREVIOUS); break;
-            case "stop": actions.media(KeyEvent.KEYCODE_MEDIA_STOP); break;
             case "next": actions.media(KeyEvent.KEYCODE_MEDIA_NEXT); break;
             case "shuffle": actions.media(SHUFFLE); break;
             case "volume": actions.media(VOLUME); break;
@@ -218,13 +199,13 @@ final class BladesGuide extends View {
             setVisibility(GONE);
             return;
         }
-        float k = getWidth() / W;
         // the screen behind dims
+        fill.setShader(null);
         fill.setColor(Color.argb(Math.round(0xB8 * Math.min(1, s * 1.36f)), 0, 0, 0));
         canvas.drawRect(0, 0, getWidth(), getHeight(), fill);
         canvas.save();
-        canvas.scale(k, getHeight() / H);
-        canvas.translate(-SHELL * (1 - s), 0);
+        canvas.scale(getWidth() / W, getHeight() / H);
+        canvas.translate(-CHROME_W * (1 - s), 0);
         drawChrome(canvas);
         drawHome(canvas);
         canvas.restore();
@@ -233,279 +214,334 @@ final class BladesGuide extends View {
     }
 
     private void drawChrome(Canvas canvas) {
-        fill.setShader(silver);
-        fill.setAlpha(255);
-        canvas.drawPath(body, fill);
-        fill.setShader(null);
-        canvas.save();
-        canvas.clipPath(body);
-        fill.setShader(capShade);
-        fill.setAlpha(255);
-        canvas.drawPath(cap, fill);
-        canvas.save();
-        canvas.translate(0, 574);
-        canvas.drawRect(0, 0, SHELL, 146, fill);
-        canvas.restore();
-        fill.setShader(null);
-        line.setStrokeWidth(2);
-        line.setColor(Color.rgb(238, 240, 236));
-        canvas.drawPath(cap, line);
-        line.setColor(Color.rgb(232, 234, 230));
-        canvas.drawLine(0, 574, SHELL - 57, 574, line);
-        canvas.restore();
-        line.setStrokeWidth(3);
-        line.setColor(Color.rgb(72, 75, 70));
-        canvas.drawPath(body, line);
-        line.setColor(Color.rgb(246, 247, 244));
-        canvas.drawPath(edge, line);
-        canvas.save();
-        canvas.translate(-5, 0);
-        line.setColor(Color.rgb(104, 107, 102));
-        canvas.drawPath(edge, line);
-        canvas.restore();
-
-        // the clock in the cap, the ring of light and the gamertag down the tab
+        Bitmap chrome = asset("guide/chrome.webp");
+        if (chrome != null) {
+            rect.set(0, 0, CHROME_W, H);
+            canvas.drawBitmap(chrome, null, rect, img);
+        }
+        // the clock on the cap, white over its dark grey
+        text.setShadowLayer(2, 0, 1.5f, 0xB0000000);
         text.setTextAlign(Paint.Align.RIGHT);
-        text.setTextSize(25);
-        text.setColor(CLOCK);
-        drawSharp(canvas, DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date()), SHELL - 88, 85);
-        ringOfLight(canvas, SHELL - 31, 150);
-        text.setTextAlign(Paint.Align.LEFT);
-        text.setTextSize(24);
-        text.setFakeBoldText(true);
+        text.setTextSize(25.5f);
+        text.setColor(Color.WHITE);
+        drawSharp(canvas, DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date()), 472, 86);
+        text.clearShadowLayer();
+        ringOfLight(canvas, 530, 150);
+        // the gamertag down the tab, centred on the same point whatever its length (as measured on both the
+        // style guide's screenshot and a photo of the console)
+        text.setTextAlign(Paint.Align.CENTER);
+        text.setTextSize(27);
         text.setColor(INK);
         canvas.save();
-        canvas.rotate(90, SHELL - 42, 262);
-        drawSharp(canvas, gamertag, SHELL - 42, 262);
+        canvas.rotate(90, TAB_X - 16, 338);
+        drawSharp(canvas, gamertag, TAB_X - 16, 338);
         canvas.restore();
-        text.setFakeBoldText(false);
     }
 
     /**
-     * The controller's ring of light, as the guide's tab shows it: four quarters, the first (player one,
-     * top left) lit green, the others dim.
+     * The ring of light on the tab: four quarters round a light centre, the first (player one, top left)
+     * lit green, the others grey.
      */
     private void ringOfLight(Canvas canvas, float cx, float cy) {
-        rect.set(cx - 12, cy - 12, cx + 12, cy + 12);
+        rect.set(cx - 11, cy - 11, cx + 11, cy + 11);
         line.setStrokeWidth(3.6f);
         line.setStrokeCap(Paint.Cap.BUTT);
         for (int q = 0; q < 4; q++) {
-            line.setColor(q == 0 ? 0xFF62C43A : 0x806A6C68);
+            line.setColor(q == 0 ? Color.rgb(123, 196, 58) : 0xA0808280);
             canvas.drawArc(rect, 186 + q * 90, 78, false, line);
         }
         line.setStrokeWidth(1);
-        line.setColor(0x60FFFFFF);
+        line.setColor(0x70FFFFFF);
         rect.inset(-3.5f, -3.5f);
         canvas.drawOval(rect, line);
     }
 
-    /** The guide's panels: a rounded frame (a dark line with a light one inside it) over a pale fill. */
-    private void panel(Canvas c, float l, float t, float r, float b, int fillColor) {
-        rect.set(l, t, r, b);
-        if (fillColor != 0) {
-            fill.setColor(fillColor);
-            c.drawRoundRect(rect, 7, 7, fill);
-        }
-        line.setStrokeWidth(2);
-        line.setColor(0xB0626561);
-        c.drawRoundRect(rect, 7, 7, line);
-        rect.inset(1.6f, 1.6f);
-        line.setStrokeWidth(1.2f);
-        line.setColor(0x80FFFFFF);
-        c.drawRoundRect(rect, 5.5f, 5.5f, line);
-    }
-
     private void drawHome(Canvas canvas) {
-        text.setShadowLayer(1.2f, 0, 1, 0x70FFFFFF);
-        // gamer card
-        panel(canvas, 97, 111, 474, 192, 0x30FFFFFF);
-        rect.set(108, 121, 168, 181);
+        // the gamer card
+        boolean on = focused("card");
+        if (on) raised(canvas, 97, 111, 474, 193, 8); else inset(canvas, 97, 111, 474, 193, 8);
+        rect.set(107, 121, 169, 183);
         if (gamerpic != null) canvas.drawBitmap(gamerpic, null, rect, img);
-        line.setStrokeWidth(2);
-        line.setColor(0xA04A4C48);
+        line.setStrokeWidth(2.5f);
+        line.setColor(0xB0505250);
         canvas.drawRect(rect, line);
-        text.setTextSize(25);
+        text.setTextSize(25.5f);
         text.setColor(INK);
         text.setTextAlign(Paint.Align.LEFT);
         Bitmap g = asset("icons/gscore.png");
-        float gx = 180;
+        float gx = 177;
         if (g != null) {
-            rect.set(180, 124, 200, 144);
+            rect.set(177, 122, 199, 144);
             canvas.drawBitmap(g, null, rect, img);
-            gx = 201;
+            gx = 200;
         }
-        drawSharp(canvas, g != null ? "amerscore" : "Gamerscore", gx, 143);
-        drawSharp(canvas, "Status", 180, 173);
+        drawSharp(canvas, g != null ? "amerscore" : "Gamerscore", gx, 141);
+        drawSharp(canvas, "Achievements", 177, 170);
         text.setTextAlign(Paint.Align.RIGHT);
-        drawSharp(canvas, gamerscore, 465, 143);
-        drawSharp(canvas, "Offline", 465, 173);
+        drawSharp(canvas, gamerscore, 464, 141);
+        drawSharp(canvas, "0", 464, 170);
+        if (on) greenGlow(canvas, 97, 111, 474, 193);
 
-        text.setTextAlign(Paint.Align.CENTER);
-        drawSharp(canvas, "Not connected to Xbox LIVE", 285.5f, 249);
-
-        row(canvas, "Connect to Xbox LIVE", 97, 291, 377, 42, focused("live"));
-        row(canvas, "Personal Settings", 97, 333, 377, 40, focused("settings"));
-
-        // the media controls: six keys, then Select Music, in one panel
-        panel(canvas, 97, 380, 474, 472, 0x22FFFFFF);
-        boolean playing = isMusicPlaying();
-        String[] media = {"play", "previous", "stop", "next", "shuffle", "volume"};
-        for (int i = 0; i < 6; i++) {
-            float x = 106 + i * 60.4f;
-            key(canvas, x, 392, x + 54, 425, focused(media[i]));
-            // the transport keys are greyed while nothing plays, as on the console
-            boolean live = playing || i >= 4;
-            String glyphId = i == 0 && !playing ? "playOnly" : media[i];
-            mediaGlyph(canvas, glyphId, x + 27, 408.5f, live ? 0xFF2C2C2C : 0x48303030);
-        }
-        key(canvas, 106, 435, 466, 462, focused("music"));
+        // Community, with its three buttons
+        inset(canvas, 97, 202, 474, 282, 8);
         text.setTextAlign(Paint.Align.LEFT);
-        text.setTextSize(25);
+        drawSharp(canvas, "Community", 113, 225);
+        String[] ids = {"messages", "friends", "recent"};
+        String[] icons = {"ico_32x_Mail.png", "ico_32x_Friend.png", "ico_32x_Players.png"};
+        float[][] xs = {{109, 220}, {231, 341}, {352, 463}};
+        for (int i = 0; i < 3; i++) {
+            key(canvas, xs[i][0], 236, xs[i][1], 273, focused(ids[i]));
+            icon(canvas, icons[i], xs[i][0] + 14, 240, 30);
+        }
+
+        // Private Chat, Personal Settings
+        engraved(canvas, 107, 467, 290);
+        listRow(canvas, "Private Chat", 290, 330, focused("chat"));
+        engraved(canvas, 107, 467, 330);
+        listRow(canvas, "Personal Settings", 330, 372, focused("settings"));
+        engraved(canvas, 107, 467, 372);
+
+        // the music controls: five keys, then Select Music, in one panel; the transport is greyed out
+        // while nothing plays
+        inset(canvas, 97, 380, 474, 471, 8);
+        boolean playing = isMusicPlaying();
+        String[] media = {"play", "previous", "next", "shuffle", "volume"};
+        float[][] mx = {{107, 183}, {194, 253}, {263, 324}, {333, 394}, {402, 463}};
+        for (int i = 0; i < 5; i++) {
+            key(canvas, mx[i][0], 389, mx[i][1], 425, focused(media[i]));
+            boolean live = playing || i >= 3;
+            String id = i == 0 && !playing ? "playOnly" : media[i];
+            mediaGlyph(canvas, id, (mx[i][0] + mx[i][1]) / 2, 407, live);
+        }
+        field(canvas, 106, 433, 466, 463, focused("music"));
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setTextSize(25.5f);
         text.setColor(INK);
-        drawSharp(canvas, "Select Music", 120, 456);
+        drawSharp(canvas, "Select Music", 120, 457);
 
         // the Xbox 360 banner, back to the Dashboard
-        boolean on = focused("dashboard");
-        rect.set(97, 482, 474, 557);
-        bannerShade.setLocalMatrix(null);
-        fill.setShader(bannerShade);
-        fill.setAlpha(255);
-        canvas.drawRoundRect(rect, 7, 7, fill);
-        fill.setShader(null);
-        panel(canvas, 97, 482, 474, 557, 0);
-        if (on) {
-            line.setStrokeWidth(3);
-            line.setColor(0xE0FFFFFF);
-            rect.set(95.5f, 480.5f, 475.5f, 558.5f);
-            canvas.drawRoundRect(rect, 8, 8, line);
-        }
-        Bitmap logo = asset("icons/logo_xbox360_lockup.png");
-        if (logo != null) {
-            float lw = 273, lh = lw * logo.getHeight() / logo.getWidth();
-            rect.set(278.5f - lw / 2, 519.5f - lh / 2, 278.5f + lw / 2, 519.5f + lh / 2);
-            canvas.drawBitmap(logo, null, rect, img);
-        }
+        banner(canvas, 97, 482, 474, 563, focused("dashboard"));
 
-        // legends: Y and X stacked on the left, Back and Select on the right, their buttons staggered
-        text.clearShadowLayer();
-        text.setShadowLayer(2, 0, 1, 0x90000000);
+        // legends (Convection, white with a drop shadow): Y and X on the left, Back and Select on the right
+        text.setShadowLayer(2, 0, 1.5f, 0xB0000000);
         text.setColor(Color.WHITE);
-        text.setTextSize(24);
+        text.setTextSize(24.3f);
         text.setTextAlign(Paint.Align.LEFT);
-        pad(canvas, "Y", 116, 600);
-        drawSharp(canvas, "Xbox Dashboard", 136, 608);
-        pad(canvas, "X", 105, 627);
-        drawSharp(canvas, "Sign Out", 125, 635);
+        pad(canvas, "Y", 118, 600);
+        drawSharp(canvas, "Xbox Dashboard", 133, 609);
+        pad(canvas, "X", 104, 628);
+        drawSharp(canvas, "Switch Profile", 119, 636);
         text.setTextAlign(Paint.Align.RIGHT);
-        drawSharp(canvas, "Back", 428, 608);
-        pad(canvas, "B", 446, 600);
-        drawSharp(canvas, "Select", 441, 635);
-        pad(canvas, "A", 457, 627);
+        drawSharp(canvas, "Back", 430, 609);
+        pad(canvas, "B", 444, 600);
+        drawSharp(canvas, "Select", 442, 636);
+        pad(canvas, "A", 457, 628);
         text.clearShadowLayer();
     }
-
-    private final Shader bannerShade = new LinearGradient(97, 0, 474, 0, new int[] {0xFFFBFBFA, 0xFFF2F2F0, 0xFFE0E1DE},
-            new float[] {0, 0.55f, 1}, Shader.TileMode.CLAMP);
 
     private boolean isMusicPlaying() {
         android.media.AudioManager am = getContext().getSystemService(android.media.AudioManager.class);
         return am != null && am.isMusicActive();
     }
 
-    /**
-     * A guide row: engraved lines above and below, its label at the left; focused, lit with white from
-     * its left fading out to the right, as the console does.
-     */
-    private void row(Canvas canvas, String label, float x, float y, float w, float h, boolean on) {
+    /** A recessed panel: a darker rim with a light line under it, over a faintly lighter fill. */
+    private void inset(Canvas c, float l, float t, float r, float b, float rad) {
+        rect.set(l, t, r, b);
+        fill.setShader(null);
+        fill.setColor(0x10FFFFFF);
+        c.drawRoundRect(rect, rad, rad, fill);
+        line.setStrokeWidth(3);
+        line.setColor(0x48000000);
+        c.drawRoundRect(rect, rad, rad, line);
+        rect.inset(2, 2);
+        rect.offset(0, 1);
+        line.setStrokeWidth(1.4f);
+        line.setColor(0x60FFFFFF);
+        c.drawRoundRect(rect, rad - 2, rad - 2, line);
+    }
+
+    /** A focused panel: bright silver glass, lightest across its middle, with a white rim. */
+    private void raised(Canvas c, float l, float t, float r, float b, float rad) {
+        rect.set(l, t, r, b);
+        fill.setShader(new LinearGradient(l, 0, r, 0,
+                new int[] {Color.rgb(194, 194, 194), Color.rgb(222, 222, 222), Color.rgb(238, 238, 238),
+                        Color.rgb(212, 212, 212), Color.rgb(182, 182, 182)},
+                new float[] {0, 0.3f, 0.55f, 0.82f, 1}, Shader.TileMode.CLAMP));
+        c.drawRoundRect(rect, rad, rad, fill);
+        fill.setShader(new LinearGradient(0, t, 0, b, new int[] {0x50FFFFFF, 0x00FFFFFF, 0x00000000, 0x22000000},
+                new float[] {0, 0.45f, 0.7f, 1}, Shader.TileMode.CLAMP));
+        c.drawRoundRect(rect, rad, rad, fill);
+        fill.setShader(null);
+        line.setStrokeWidth(2);
+        line.setColor(0x80606260);
+        c.drawRoundRect(rect, rad, rad, line);
+        rect.inset(1.5f, 1.5f);
+        line.setStrokeWidth(1.2f);
+        line.setColor(0xC0FFFFFF);
+        c.drawRoundRect(rect, rad - 1.5f, rad - 1.5f, line);
+    }
+
+    /** The Guide's focus glow: soft green lines just outside a focused item's top and bottom. */
+    private void greenGlow(Canvas c, float l, float t, float r, float b) {
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        m.setScale(r - l, 1);
+        m.postTranslate(l, 0);
+        glowLine.setLocalMatrix(m);
+        glow.setShader(glowLine);
+        glow.setStrokeWidth(4);
+        c.drawLine(l + 10, t - 3.5f, r - 10, t - 3.5f, glow);
+        c.drawLine(l + 10, b + 3.5f, r - 10, b + 3.5f, glow);
+        glow.setShader(null);
+    }
+
+    /** An engraved divider: a dark line over a light one. */
+    private void engraved(Canvas canvas, float l, float r, float y) {
+        line.setStrokeWidth(1.4f);
+        line.setColor(0x58000000);
+        canvas.drawLine(l, y - 0.7f, r, y - 0.7f, line);
+        line.setColor(0x90FFFFFF);
+        canvas.drawLine(l, y + 0.8f, r, y + 0.8f, line);
+    }
+
+    /** A list row (Private Chat, Personal Settings); focused, it stands out as glass with the green glow. */
+    private void listRow(Canvas canvas, String label, float t, float b, boolean on) {
         if (on) {
-            canvas.save();
-            canvas.translate(x, 0);
-            fill.setShader(focusShade);
-            fill.setAlpha(255);
-            rect.set(0, y, w, y + h);
-            canvas.drawRect(rect, fill);
-            fill.setShader(null);
-            canvas.restore();
+            raised(canvas, 99, t + 1, 472, b - 1, 5);
+            greenGlow(canvas, 99, t + 1, 472, b - 1);
         }
-        engraved(canvas, x + 4, x + w - 4, y);
-        engraved(canvas, x + 4, x + w - 4, y + h);
         text.setTextAlign(Paint.Align.LEFT);
         text.setTextSize(25.5f);
         text.setColor(INK);
-        drawSharp(canvas, label, x + 15, y + h / 2 + 9);
+        // focused text moves two pixels left, as if scaled up (style guide, Flex buttons)
+        drawSharp(canvas, label, on ? 111 : 113, (t + b) / 2 + 9);
     }
 
-    private void engraved(Canvas canvas, float l, float r, float y) {
-        line.setStrokeWidth(1);
-        line.setColor(0x50606360);
-        canvas.drawLine(l, y - 0.5f, r, y - 0.5f, line);
-        line.setColor(0x90FFFFFF);
-        canvas.drawLine(l, y + 0.5f, r, y + 0.5f, line);
-    }
-
-    /** A rounded glass key with a dark rim and a light inner line; focused, lit white. */
+    /** A raised glass key, lighter at its top edge and darker at its foot; focused, bright with a glow. */
     private void key(Canvas canvas, float l, float t, float r, float b, boolean on) {
         rect.set(l, t, r, b);
-        if (on) {
-            fill.setColor(0xF0FFFFFF);
-            canvas.drawRoundRect(rect, 5, 5, fill);
-        } else {
-            canvas.save();
-            canvas.translate(0, t);
-            fill.setShader(toolShade);
-            fill.setAlpha(255);
-            rect.set(l, 0, r, b - t);
-            canvas.drawRoundRect(rect, 5, 5, fill);
-            fill.setShader(null);
-            canvas.restore();
-            rect.set(l, t, r, b);
-        }
-        line.setStrokeWidth(1.5f);
-        line.setColor(on ? 0xC0FFFFFF : 0x90707370);
-        canvas.drawRoundRect(rect, 5, 5, line);
+        int top = on ? Color.rgb(250, 250, 250) : Color.rgb(196, 196, 196);
+        int bottom = on ? Color.rgb(214, 214, 214) : Color.rgb(160, 160, 160);
+        fill.setShader(new LinearGradient(0, t, 0, b, new int[] {top, blend(top, bottom, 0.4f), bottom},
+                new float[] {0, 0.5f, 1}, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(rect, 6, 6, fill);
+        fill.setShader(null);
+        line.setStrokeWidth(1.6f);
+        line.setColor(0x90505250);
+        canvas.drawRoundRect(rect, 6, 6, line);
         rect.inset(1.5f, 1.5f);
-        line.setStrokeWidth(1);
-        line.setColor(0x70FFFFFF);
-        canvas.drawRoundRect(rect, 4, 4, line);
+        line.setStrokeWidth(1.2f);
+        line.setColor(0xA0FFFFFF);
+        canvas.drawRoundRect(rect, 5, 5, line);
+        if (on) {
+            glow.setShader(null);
+            glow.setColor(0xB0000000 | GREEN);
+            glow.setStrokeWidth(3);
+            rect.set(l - 2, t - 2, r + 2, b + 2);
+            canvas.drawRoundRect(rect, 7, 7, glow);
+        }
     }
 
-    /** The transport glyphs, drawn rather than taken from a symbol font. */
-    private void mediaGlyph(Canvas canvas, String id, float cx, float cy, int color) {
+    /** The Select Music field: recessed, with a dark rim; focused, raised glass. */
+    private void field(Canvas canvas, float l, float t, float r, float b, boolean on) {
+        if (on) {
+            raised(canvas, l, t, r, b, 7);
+            greenGlow(canvas, l, t, r, b);
+            return;
+        }
+        rect.set(l, t, r, b);
+        fill.setShader(null);
+        fill.setColor(0x18FFFFFF);
+        canvas.drawRoundRect(rect, 7, 7, fill);
+        line.setStrokeWidth(1.8f);
+        line.setColor(0x80404240);
+        canvas.drawRoundRect(rect, 7, 7, line);
+        rect.inset(1.6f, 1.6f);
+        rect.offset(0, 0.8f);
+        line.setStrokeWidth(1.2f);
+        line.setColor(0x70FFFFFF);
+        canvas.drawRoundRect(rect, 6, 6, line);
+    }
+
+    /** The Xbox 360 banner: white glass in a recessed frame, its edges shaded; focused, a green glow. */
+    private void banner(Canvas canvas, float l, float t, float r, float b, boolean on) {
+        inset(canvas, l, t, r, b, 8);
+        rect.set(l + 5, t + 5, r - 5, b - 5);
+        fill.setShader(new LinearGradient(l, 0, r, 0,
+                new int[] {Color.rgb(226, 226, 226), Color.rgb(246, 246, 246), Color.rgb(252, 252, 252),
+                        Color.rgb(246, 246, 246), Color.rgb(224, 224, 224)},
+                new float[] {0, 0.2f, 0.55f, 0.85f, 1}, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(rect, 6, 6, fill);
+        fill.setShader(new LinearGradient(0, t, 0, b, new int[] {0x34000000, 0x00000000, 0x00000000, 0x2C000000},
+                new float[] {0, 0.12f, 0.82f, 1}, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(rect, 6, 6, fill);
+        fill.setShader(null);
+        // the logo on its own white, multiplied in, so its colours stay exact on the glass
+        Bitmap logo = asset("icons/logo_xbox360_lockup.png");
+        if (logo != null) {
+            float lw = 274, lh = lw * logo.getHeight() / logo.getWidth();
+            rect.set(279 - lw / 2, 523 - lh / 2, 279 + lw / 2, 523 + lh / 2);
+            img.setXfermode(MULTIPLY);
+            canvas.drawBitmap(logo, null, rect, img);
+            img.setXfermode(null);
+        }
+        if (on) greenGlow(canvas, l, t, r, b);
+    }
+
+    /** A white Guide icon (with its dark drop shadow, in the artwork). */
+    private void icon(Canvas canvas, String name, float x, float y, float size) {
+        Bitmap ic = asset("icons/" + name);
+        if (ic == null) return;
+        rect.set(x, y, x + size, y + size);
+        canvas.drawBitmap(ic, null, rect, img);
+    }
+
+    /** The transport glyphs, white with a dark shadow, as the Guide's icons; pale when inactive. */
+    private void mediaGlyph(Canvas canvas, String id, float cx, float cy, boolean live) {
+        canvas.save();
+        canvas.translate(0, 1.5f);
+        drawGlyph(canvas, id, cx, cy, live ? 0x90000000 : 0x30000000);
+        canvas.restore();
+        drawGlyph(canvas, id, cx, cy, live ? 0xFFFFFFFF : 0xA0E8E8E8);
+    }
+
+    private void drawGlyph(Canvas canvas, String id, float cx, float cy, int color) {
+        fill.setShader(null);
         fill.setColor(color);
         line.setColor(color);
-        line.setStrokeWidth(2.2f);
+        line.setStrokeWidth(2.4f);
         glyph.reset();
         switch (id) {
             case "playOnly":
-                tri(cx - 5, cy, 9, true);
+                tri(cx - 5, cy, 8, true);
                 canvas.drawPath(glyph, fill);
                 break;
             case "play":
-                tri(cx - 9, cy, 9, true);
+                tri(cx - 9, cy, 8, true);
                 canvas.drawPath(glyph, fill);
                 canvas.drawRect(cx + 2, cy - 7, cx + 5, cy + 7, fill);
                 canvas.drawRect(cx + 7, cy - 7, cx + 10, cy + 7, fill);
                 break;
             case "previous":
-                tri(cx - 1, cy, 8, false);
-                tri(cx + 8, cy, 8, false);
+                tri(cx + 6, cy, 8, false);
                 canvas.drawPath(glyph, fill);
-                canvas.drawRect(cx - 11, cy - 7, cx - 9, cy + 7, fill);
-                break;
-            case "stop":
-                canvas.drawRect(cx - 7, cy - 7, cx + 7, cy + 7, fill);
+                canvas.drawRect(cx - 7, cy - 7, cx - 4, cy + 7, fill);
                 break;
             case "next":
-                tri(cx - 8, cy, 8, true);
-                tri(cx + 1, cy, 8, true);
+                tri(cx - 6, cy, 8, true);
                 canvas.drawPath(glyph, fill);
-                canvas.drawRect(cx + 9, cy - 7, cx + 11, cy + 7, fill);
+                canvas.drawRect(cx + 4, cy - 7, cx + 7, cy + 7, fill);
                 break;
-            case "shuffle":
-                canvas.drawLine(cx - 10, cy - 6, cx + 8, cy + 6, line);
-                canvas.drawLine(cx - 10, cy + 6, cx + 8, cy - 6, line);
-                tri(cx + 6, cy - 6, 5, true);
-                tri(cx + 6, cy + 6, 5, true);
+            case "shuffle":   // an arrow up and an arrow down, side by side
+                canvas.drawLine(cx - 4, cy + 7, cx - 4, cy - 3, line);
+                glyph.moveTo(cx - 9, cy - 2);
+                glyph.lineTo(cx - 4, cy - 8);
+                glyph.lineTo(cx + 1, cy - 2);
+                glyph.close();
+                canvas.drawLine(cx + 5, cy - 7, cx + 5, cy + 3, line);
+                glyph.moveTo(cx, cy + 2);
+                glyph.lineTo(cx + 5, cy + 8);
+                glyph.lineTo(cx + 10, cy + 2);
+                glyph.close();
                 canvas.drawPath(glyph, fill);
                 break;
             default:   // volume: a speaker and two waves
@@ -526,30 +562,24 @@ final class BladesGuide extends View {
     }
 
     private void tri(float x, float cy, float w, boolean right) {
-        if (right) {
-            glyph.moveTo(x, cy - w);
-            glyph.lineTo(x + w, cy);
-            glyph.lineTo(x, cy + w);
-        } else {
-            glyph.moveTo(x, cy - w);
-            glyph.lineTo(x - w, cy);
-            glyph.lineTo(x, cy + w);
-        }
+        glyph.moveTo(x, cy - w);
+        glyph.lineTo(right ? x + w : x - w, cy);
+        glyph.lineTo(x, cy + w);
         glyph.close();
     }
 
-    /** A controller button glyph (DashX360's BladePadGlyph colours). */
+    /** A controller button glyph. */
     private void pad(Canvas canvas, String letter, float cx, float cy) {
         Bitmap orb = asset("icons/" + letter + "-Button.png");
         if (orb != null) {
-            rect.set(cx - 11.5f, cy - 11.5f, cx + 11.5f, cy + 11.5f);
+            rect.set(cx - 12, cy - 12, cx + 12, cy + 12);
             canvas.drawBitmap(orb, null, rect, img);
         }
         int keep = text.getColor();
         float size = text.getTextSize();
         Paint.Align align = text.getTextAlign();
         text.setTextAlign(Paint.Align.CENTER);
-        text.setTextSize(15);
+        text.setTextSize(16);
         text.setFakeBoldText(true);
         text.setColor(Color.WHITE);
         drawSharp(canvas, letter, cx, cy + 5.5f);
@@ -557,6 +587,12 @@ final class BladesGuide extends View {
         text.setTextSize(size);
         text.setColor(keep);
         text.setTextAlign(align);
+    }
+
+    private static int blend(int a, int b, float t) {
+        return Color.rgb(Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * t),
+                Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * t),
+                Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t));
     }
 
     /** Text at the screen's own pixel size (see BladesView.drawSharp). */
