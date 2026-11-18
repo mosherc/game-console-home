@@ -40,7 +40,9 @@ import java.util.Locale;
  */
 final class EmeraldView extends View {
     private static final int TILE = 16;
-    private static final long STEP_MS = 145L;
+    private static final long STEP_MS = 135L;
+    private static final long NPC_STEP_MS = 230L;
+    private static final long PATROL_TICK_MS = 120L;
     private static final long WARP_FADE_MS = 180L;
     private static final long TYPEWRITER_CHAR_MS = 22L;
     private static final long BANNER_SHOW_MS = 2200L;
@@ -116,6 +118,7 @@ final class EmeraldView extends View {
     // Area banner state
     private String bannerText = MapId.EXT.bannerTitle;
     private long bannerStartMs;
+    private final Runnable patrolPulse = this::invalidate;
 
     // UI state (dialogue + menus)
     private UiMode uiMode = UiMode.WORLD;
@@ -162,6 +165,7 @@ final class EmeraldView extends View {
     }
 
     void release() {
+        removeCallbacks(patrolPulse);
         sfx.release();
     }
 
@@ -206,6 +210,11 @@ final class EmeraldView extends View {
                 finishStep(now);
             }
         }
+
+        boolean npcMoving = world.stepNpcs(
+                curMap, playerX, playerY, moveFromX, moveFromY, moving,
+                now, NPC_STEP_MS, uiMode != UiMode.WORLD || pendingWarp != null);
+        if (npcMoving) needsAnim = true;
 
         c.drawColor(Color.BLACK);
 
@@ -260,7 +269,12 @@ final class EmeraldView extends View {
             c.drawRect(0, 0, w, h, overlayPaint);
         }
 
-        if (needsAnim || curtainMoving) postInvalidateOnAnimation();
+        if (needsAnim || curtainMoving) {
+            postInvalidateOnAnimation();
+        } else if (uiMode == UiMode.WORLD && pendingWarp == null) {
+            removeCallbacks(patrolPulse);
+            postDelayed(patrolPulse, PATROL_TICK_MS);
+        }
     }
 
     private void drawWorld(Canvas c, long now) {
@@ -291,36 +305,39 @@ final class EmeraldView extends View {
         c.drawColor(Color.BLACK);
         c.drawBitmap(mapBmp, 0, 0, bmpPaint);
 
-        // Y-sort NPCs + Player cleanly for authentic 2.5D depth
+        // Y-sort NPCs + Player smoothly by feet Y for authentic 2.5D depth
         drawSorted.clear();
         for (int i = 0; i < world.npcs.size(); i++) {
             Npc n = world.npcs.get(i);
             if (n.map == curMap) drawSorted.add(n);
         }
-        Collections.sort(drawSorted, Comparator.comparingInt(n -> n.y));
+        Collections.sort(drawSorted, Comparator.comparingInt(n -> Math.round(npcWorldY(n, now))));
 
         int pFeetY = Math.round(pyPx) + 15;
         boolean playerDrawn = false;
         for (int i = 0; i < drawSorted.size(); i++) {
             Npc n = drawSorted.get(i);
-            int nFeetY = n.y * TILE + 15;
+            int nFeetY = Math.round(npcWorldY(n, now)) + 15;
             if (!playerDrawn && pFeetY <= nFeetY) {
                 drawMay(c, Math.round(pxPx), Math.round(pyPx), frac);
                 playerDrawn = true;
             }
-            drawNpc(c, n);
+            drawNpc(c, n, now);
         }
         if (!playerDrawn) {
             drawMay(c, Math.round(pxPx), Math.round(pyPx), frac);
         }
+
+        // Foreground canopy overhangs (peach archways) & interior counter fronts above Nurse Joy / Clerks
+        drawForegroundOverlays(c, mapBmp);
 
         // Stall signboard tags for Market NPCs in view
         if (uiMode == UiMode.WORLD || uiMode == UiMode.DIALOGUE) {
             for (int i = 0; i < drawSorted.size(); i++) {
                 Npc n = drawSorted.get(i);
                 if (n.tag != null) {
-                    int nx = n.x * TILE + 8;
-                    int ny = n.y * TILE - 20;
+                    int nx = Math.round(npcWorldX(n, now)) + 8;
+                    int ny = Math.round(npcWorldY(n, now)) - 20;
                     if (nx >= camX - 24 && nx <= camX + EmeraldUi.SCREEN_W + 24
                             && ny >= camY - 14 && ny <= camY + EmeraldUi.SCREEN_H) {
                         ui.drawStallTag(c, n.tag, nx, ny);
@@ -332,24 +349,72 @@ final class EmeraldView extends View {
         c.restore();
     }
 
+    private float npcWorldX(Npc n, long now) {
+        if (!n.moving) return n.x * TILE;
+        float f = Math.min(1f, (float) (now - n.moveStartMs) / NPC_STEP_MS);
+        return (n.moveFromX + (n.x - n.moveFromX) * f) * TILE;
+    }
+
+    private float npcWorldY(Npc n, long now) {
+        if (!n.moving) return n.y * TILE;
+        float f = Math.min(1f, (float) (now - n.moveStartMs) / NPC_STEP_MS);
+        return (n.moveFromY + (n.y - n.moveFromY) * f) * TILE;
+    }
+
     private void drawMay(Canvas c, int px, int py, float frac) {
         int frame = 0;
         if (moving) {
-            // Smooth 2-stride run animation across adjacent steps
-            int leg = ((stepCount & 1) == 0) ? 4 : 5;
-            frame = frac < 0.72f ? leg : 3;
+            // Symmetric pass -> extended stride -> pass across each 135 ms tile step
+            if (frac < 0.25f || frac >= 0.75f) {
+                frame = 3;
+            } else {
+                frame = ((stepCount & 1) == 0) ? 4 : 5;
+            }
         }
         srcR.set(frame * 16, playerDir * 24, (frame + 1) * 16, (playerDir + 1) * 24);
         dstR.set(px, py - 8, px + 16, py + 16);
         c.drawBitmap(mayBmp, srcR, dstR, bmpPaint);
     }
 
-    private void drawNpc(Canvas c, Npc n) {
-        int sx = n.dir * 16;
+    private void drawNpc(Canvas c, Npc n, long now) {
+        int frame = 0;
+        if (n.moving) {
+            float f = Math.min(1f, (float) (now - n.moveStartMs) / NPC_STEP_MS);
+            frame = (f < 0.25f || f >= 0.75f) ? 0 : (((n.stepCount & 1) == 0) ? 1 : 2);
+        }
+        int col = n.dir * 3 + frame;
+        int sx = col * 16;
         int sy = n.spriteRow * 24;
+        int dx = Math.round(npcWorldX(n, now));
+        int dy = Math.round(npcWorldY(n, now));
         srcR.set(sx, sy, sx + 16, sy + 24);
-        dstR.set(n.x * TILE, n.y * TILE - 8, n.x * TILE + 16, n.y * TILE + 16);
+        dstR.set(dx, dy - 8, dx + 16, dy + 16);
         c.drawBitmap(npcsBmp, srcR, dstR, bmpPaint);
+    }
+
+    private void drawForegroundOverlays(Canvas c, Bitmap mapBmp) {
+        if (curMap == MapId.EXT) {
+            // Route 110 North Gatehouse peach canopy roof
+            blitMapPatch(c, mapBmp, 17 * TILE, 7 * TILE, 21 * TILE, 8 * TILE + 13);
+            // Slateport Market North Gatehouse peach canopy roof
+            blitMapPatch(c, mapBmp, 8 * TILE, 30 * TILE, 13 * TILE, 31 * TILE + 13);
+        } else if (curMap == MapId.PC) {
+            // Nurse Joy's counter rim (y=46..64) so her upper body & hands show cleanly behind it
+            blitMapPatch(c, mapBmp, 4 * TILE, 46, 10 * TILE, 64);
+        } else if (curMap == MapId.PC2) {
+            // Wireless Union Room counters
+            blitMapPatch(c, mapBmp, 3 * TILE, 47, 13 * TILE, 68);
+        } else if (curMap == MapId.MART) {
+            // Official PokeMart vertical and horizontal L-counter fronts
+            blitMapPatch(c, mapBmp, 2 * TILE, 28, 3 * TILE, 80);
+            blitMapPatch(c, mapBmp, 0, 62, 3 * TILE, 80);
+        }
+    }
+
+    private void blitMapPatch(Canvas c, Bitmap mapBmp, int l, int t, int r, int b) {
+        srcR.set(l, t, r, b);
+        dstR.set(l, t, r, b);
+        c.drawBitmap(mapBmp, srcR, dstR, bmpPaint);
     }
 
     private String computeContextHint() {
@@ -473,6 +538,11 @@ final class EmeraldView extends View {
     private void interactFacing() {
         Npc npc = world.interactNpc(curMap, playerX, playerY, playerDir);
         if (npc != null) {
+            if (npc.moving) {
+                npc.moving = false;
+                npc.moveFromX = npc.x;
+                npc.moveFromY = npc.y;
+            }
             npc.dir = oppositeDir(playerDir);
             sfx.confirm();
             startDialogue(npc.greeting, npc.role);
@@ -558,8 +628,8 @@ final class EmeraldView extends View {
         items.add(new MenuItem("SETTINGS", "", null, Role.SETTINGS));
         items.add(new MenuItem("POKECENTER", "", null, new SpecialPayload("warp_pc")));
         items.add(new MenuItem("POKE MART", "", null, new SpecialPayload("warp_mart")));
+        items.add(new MenuItem("ROUTE 109", "", null, new SpecialPayload("warp_beach")));
         items.add(new MenuItem("REPLAY INTRO", "", null, new SpecialPayload("replay_intro")));
-        items.add(new MenuItem("CLOSE", "", null, new SpecialPayload("close")));
         menuItems = items;
         menuSel = 0;
         menuScroll = 0;
@@ -888,6 +958,10 @@ final class EmeraldView extends View {
             case "warp_mart":
                 uiMode = UiMode.WORLD;
                 startWarp(new Warp(MapId.MART, 3, 6, SlateportMap.DIR_UP), SystemClock.uptimeMillis());
+                break;
+            case "warp_beach":
+                uiMode = UiMode.WORLD;
+                startWarp(new Warp(MapId.EXT, 19, 64, SlateportMap.DIR_DOWN), SystemClock.uptimeMillis());
                 break;
             default:
                 uiMode = UiMode.WORLD;

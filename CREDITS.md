@@ -65,7 +65,9 @@ only and isn't covered by this project's licence.
 - **The Spriters Resource** ([Pokemon Emerald](https://www.spriters-resource.com/game_boy_advance/pokemonemerald/)
   and [Pokemon Ruby / Sapphire](https://www.spriters-resource.com/game_boy_advance/pokemonrubysapphire/),
   private non-commercial fan use; Pokemon is a trademark of Nintendo, Creatures Inc., and GAME FREAK inc.):
-  - **BadAssBill**: Slateport City exterior and interior tilesets (`slateport_ext.png`, `pokecenter.png`, `pokemart.png`).
+  - **BadAssBill** (and Spriters Resource Interior Areas contributors): Slateport City, Route 109,
+    Pokemon Center 1F/2F, PokeMart, and Seashore House tilesets (`slateport_ext.png`, `pokecenter.png`,
+    `pokecenter_2f.png`, `pokemart.png`, `seashore_house.png`).
   - **Marnic**: May playable overworld walking and running sprites (`may.png`).
   - **Furs The Fox**: Hoenn NPC overworld sprites (`npcs.png`).
   - **Jackster**: Pokemon Emerald dialogue bitmap font and grey menu box frame (`emerald_font.png`, `ui.png`).
