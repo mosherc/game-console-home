@@ -59,3 +59,6 @@ only and isn't covered by this project's licence.
 - [Game Boy Advance SP Intro HD (60fps)](https://www.youtube.com/watch?v=g8Z3zrNQjkY): the 60 fps
   reference capture and startup audio that the layout, colours, trajectories and shine sweep are measured
   against.
+- **Game Boy 1989** by **NotSoArtisty** (`app/src/main/assets/gba/fonts/game_boy_1989.ttf`,
+  [font.download/font/game-boy-1989](https://font.download/font/game-boy-1989)): bundled for future
+  custom Game Boy style logos.

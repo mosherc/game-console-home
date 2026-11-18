@@ -28,7 +28,8 @@ import java.util.List;
  * purple-magenta sheen and circular pink highlight in sync with the startup chime.
  *
  * Layout, colours, trajectories and shine timings measured frame-by-frame against a 60 fps GBA
- * capture (youtube.com/watch?v=g8Z3zrNQjkY).
+ * capture (youtube.com/watch?v=g8Z3zrNQjkY). {@code assets/gba/fonts/game_boy_1989.ttf} is bundled
+ * alongside these fitted BIOS letter paths for any custom Game Boy style logos in the future.
  */
 final class GbaView extends View {
     interface Listener {
@@ -110,12 +111,11 @@ final class GbaView extends View {
 
     private static final String[] LETTER_PATHS = {
             // G
-            "M111.2,139.4l1.1-7.2l0,0l0.1-0.9l0-0.1l0,0l8-52.5H64.7l-4.2,27.5h23.3L81.5,121L57,122.6"
-                    + "c-9.8-2.6-16.8-7.7-21.5-15.9c-4-7.7-5.8-15.6-4.9-24.5c1.2-12.4,7.2-23.6,18.7-33.6"
-                    + "c10.3-9.1,23.6-14.2,39.4-16.3c15.2-2.3,28.5-0.7,39.7,4.2l4.4-29.4"
-                    + "C100.6-4.6,69.6-0.8,39.7,17.6C10.3,35.6-2.5,63.1,1,99c0.9,10.5,4.9,20.1,11.7,28.5"
-                    + "c6.8,8.4,15.4,14.5,25.7,19.1c10.5,4.7,21.5,6.5,33.1,5.8c12.8-0.7,24.5-4.4,35.9-10.7"
-                    + "L111.2,139.4z",
+            "M112.8,135.3 L118.9,75.5 H62.6 L56.5,104.5 H82.5 L81.9,110.7"
+                    + " C81.3,116.7,77.6,117.1,61.6,117.1 C45.5,117.1,31.6,104.8,31.6,82.0"
+                    + " C31.6,59.2,60.6,32.6,89.6,32.6 C115.7,32.6,116.5,37.1,126.5,39.6"
+                    + " L133.4,7.0 C73.1,-13.8,-1.4,30.2,-1.4,81.8 C-1.4,122.3,31.2,146.0,65.1,146.0"
+                    + " C90.2,146.0,102.8,138.8,112.8,135.3 Z",
             // A
             "M121.7,118.5l-0.1,0.2L101.8,0.4H65L9.8,125L4.7,137l0.1,0l-4.4,9.8h31.3l20.1-43.6h34.5"
                     + "l7.7,43.6h32.6L121.7,118.5z M63.3,74.6l12.8-28.2l5.6,28.2H63.3z",
