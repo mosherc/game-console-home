@@ -48,6 +48,24 @@ Uses about 55-60 MB while on screen.
 Needs JDK 17 and the Android SDK (platform 34, build-tools 34.0.0), and ADB debugging enabled on
 the TV.
 
+**Optional, your Xbox profile.** The Xbox themes (Blades, NXE, Metro) show a made-up gamer unless
+you give them yours. Do this before building, as the key is built into the app:
+
+1. Go to https://xbl.io, choose **Login with Xbox Live** and sign in with your Microsoft account.
+2. On your dashboard (https://xbl.io/dashboard), create a personal API key under **API Keys** and
+   copy it.
+3. Add it to `local.properties` in the repo (git ignores this file, so the key is never committed).
+   This replaces any key that's already there:
+
+```bash
+sed -i '' '/^openxbl\.key=/d' local.properties && echo 'openxbl.key=PASTE_KEY_HERE' >> local.properties
+```
+
+Your gamertag, gamer picture, gamerscore and friends online are then fetched once each time the TV
+turns on, and kept on the TV in between. Without a key, nothing is fetched.
+
+**Install:**
+
 ```bash
 TV_HOST=192.168.1.50 ./install.sh
 ```
@@ -81,18 +99,6 @@ the controls:
 
 To try it on a Mac without the TV, run it in an Android TV emulator and install with
 `TV=emulator-5554 sh tools/install-tv.sh`.
-
-## Your Xbox profile
-
-The Xbox themes show a made-up gamer until you give them yours: sign in at https://xbl.io with your
-Microsoft account, create a personal API key, and add it to `local.properties` (never committed):
-
-```properties
-openxbl.key=YOUR_KEY
-```
-
-Rebuild and install. Your gamertag, gamer picture, gamerscore and friends online are fetched once each
-time the TV turns on, and kept on the TV in between.
 
 ## Making it yours
 
