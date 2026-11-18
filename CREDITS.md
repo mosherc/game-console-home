@@ -41,3 +41,11 @@ videos are used for private use only and aren't covered by this project's licenc
   for the Metro dashboard's font, whose file in ReLive is encrypted.
 - **Rodrigo Copetti**, [Xbox 360 Architecture](https://www.copetti.org/writings/consoles/xbox-360/): the
   console capture of the 2011 Xbox Guide that the Metro Guide is measured against.
+
+## Xbox 360 avatar (Metro)
+
+The animated avatar on the Metro social pivot is a real Xbox 360 avatar: a user's own figure, exported as
+a standard glTF (rig, skin and the built-in animation clips) from **360sona** by **Ezra Kruger**
+(https://360sona.com), a clean-room rebuild of the Xbox 360 avatar editor. The avatar items, animations
+and artwork are Microsoft's; 360sona and this project are not affiliated with Microsoft. Used here for
+private use only. Rendered in-app with a small GLES3 skinned-mesh renderer written for this project.

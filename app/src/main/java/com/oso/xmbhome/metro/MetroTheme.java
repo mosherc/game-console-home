@@ -24,6 +24,7 @@ import com.oso.xmbhome.core.IntroVideo;
 import com.oso.xmbhome.core.Sfx;
 import com.oso.xmbhome.core.Theme;
 import com.oso.xmbhome.core.Tween;
+import com.oso.xmbhome.avatar.AvatarView;
 import com.oso.xmbhome.xbox.Gamer;
 
 import java.util.ArrayList;
@@ -67,6 +68,8 @@ public final class MetroTheme implements Theme {
     private IntroVideo intro;
     private int pageLeft, pageRight, notifySound, guideOpen, guideClose;
     private MetroGuide guide;
+    private AvatarView avatar;
+    private boolean avatarArrived;
     private final Idle idle = new Idle(10 * 60_000);
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean shown, introRunning, launching;
@@ -101,8 +104,13 @@ public final class MetroTheme implements Theme {
             @Override public void onOptions(Tile t) { options(t); }
 
             @Override public void onNotify() { sfx.play(notifySound); }
+
+            @Override public void onAvatar(float a, float x, float y, float w, float h) { placeAvatar(a, x, y, w, h); }
         });
         root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        avatar = new AvatarView(ctx, "xbox/avatar/avatar.glb", "standing", "Warhorse");
+        avatar.setVisibility(View.INVISIBLE);
+        root.addView(avatar, new FrameLayout.LayoutParams(10, 10));
         guideOpen = sfx.load(R.raw.metro_guide_open);
         guideClose = sfx.load(R.raw.metro_guide_close);
         guide = new MetroGuide(ctx, guideActions(), view, view.regular());
@@ -473,6 +481,43 @@ public final class MetroTheme implements Theme {
 
     @Override
     public void onCatalogChanged() { rebuild(); }
+
+    // ---------------------------------------------------------------- the live avatar
+
+    private int avW, avH;
+
+    /** Positions the avatar overlay over the social pivot each frame; it renders only while shown. */
+    private void placeAvatar(float alpha, float x, float y, float w, float h) {
+        if (avatar == null) return;
+        boolean show = alpha > 0.02f && w > 1 && h > 1;
+        avatar.setRendering(show);
+        if (!show) {
+            if (avatar.getVisibility() != View.INVISIBLE) avatar.setVisibility(View.INVISIBLE);
+            avatarArrived = false;
+            return;
+        }
+        final int iw = Math.round(w), ih = Math.round(h);
+        if (iw != avW || ih != avH) {
+            avW = iw;
+            avH = ih;
+            // layout can't change during a draw pass, so apply it next frame
+            avatar.post(() -> {
+                ViewGroup.LayoutParams lp = avatar.getLayoutParams();
+                lp.width = iw;
+                lp.height = ih;
+                avatar.setLayoutParams(lp);
+            });
+        }
+        avatar.setX(x);
+        avatar.setY(y);
+        avatar.setAlpha(Math.min(1, alpha));
+        if (avatar.getVisibility() != View.VISIBLE) avatar.setVisibility(View.VISIBLE);
+        if (alpha > 0.9f && !avatarArrived) {
+            avatarArrived = true;
+            avatar.playFlourish();
+        }
+        if (alpha < 0.5f) avatarArrived = false;
+    }
 
     // ---------------------------------------------------------------- the guide
 

@@ -42,6 +42,9 @@ final class MetroView extends View {
         void onOptions(Tile t);
 
         void onNotify();
+
+        /** Each frame: where the live avatar should sit over the social pivot (view pixels), and its alpha. */
+        void onAvatar(float alpha, float x, float y, float w, float h);
     }
 
     static final float W = 1280, H = 720;
@@ -328,7 +331,24 @@ final class MetroView extends View {
             fill.setColor(Color.argb(Math.round(curtain.value * 255), 0, 0, 0));
             canvas.drawRect(0, 0, getWidth(), getHeight(), fill);
         }
+        reportAvatar();
         if (anim) postInvalidateOnAnimation();
+    }
+
+    /** Places the live avatar over the social pivot's avatar tile, following the slide. */
+    private void reportAvatar() {
+        int si = -1;
+        for (int i = 0; i < tabs.size(); i++) if (tabs.get(i).id.equals("social")) si = i;
+        Tile box = null;
+        if (si >= 0) for (Tile t : tabs.get(si).tiles) if (t.kind == Tile.Kind.AVATARS) box = t;
+        if (box == null) {
+            listener.onAvatar(0, 0, 0, 0, 0);
+            return;
+        }
+        float sx = getWidth() / W, sy = getHeight() / H;
+        float ox = tabX[si] - camera.value;
+        float a = Math.min(1, closeness(si) * 1.6f) * (1 - deep.value) * (1 - curtain.value);
+        listener.onAvatar(a, (ox + box.x) * sx, (TOP + box.y) * sy, box.w * sx, box.h * sy);
     }
 
     /** How near pivot i is to the middle of the screen: 1 there, 0 a pivot or more away. */
@@ -419,21 +439,9 @@ final class MetroView extends View {
                 XboxNotice.sharp(canvas, text, "bing", x, y + t.h * 0.5f + logoSize * 0.3f, k);
                 break;
             }
-            case AVATARS: {
-                Bitmap b = asset("metro/icons/" + t.icon + ".png");
-                if (b != null) {
-                    float s = Math.min(t.w / b.getWidth(), t.h / b.getHeight());
-                    float bw = b.getWidth() * s, bh = b.getHeight() * s;
-                    rect.set(x + (t.w - bw) / 2, y + t.h - bh, x + (t.w + bw) / 2, y + t.h);
-                    // their shadows on the floor
-                    fill.setColor(Color.argb(alpha * 40 / 255, 0, 0, 0));
-                    canvas.drawOval(rect.left + 10, y + t.h - 8, rect.right - 10, y + t.h + 8, fill);
-                    img.setAlpha(alpha);
-                    canvas.drawBitmap(b, null, rect, img);
-                    img.setAlpha(255);
-                }
+            case AVATARS:
+                // geometry only: the live 3D avatar (an AvatarView) is composited over this box
                 break;
-            }
             case PROFILE: {
                 text.setTypeface(regular);
                 text.setTextAlign(Paint.Align.LEFT);

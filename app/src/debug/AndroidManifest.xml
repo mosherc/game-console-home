@@ -16,5 +16,12 @@
                 <action android:name="com.oso.xmbhome.PROBE_VIDEO" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name=".DebugAvatar"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.oso.xmbhome.AVATAR" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
