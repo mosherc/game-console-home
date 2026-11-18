@@ -23,7 +23,7 @@ recreation of the look of the XMB for an Android TV home screen. It is not affil
 endorsed by or sponsored by Sony. The icon designs above are redraws of Sony's originals; their
 CC BY licence covers the redrawing only.
 
-## Xbox 360 themes (Blades and Metro)
+## Xbox 360 themes (Blades, NXE and Metro)
 
 Private, non-commercial fan recreations. Xbox, Xbox 360, Xbox LIVE, Kinect and Bing are trademarks of
 Microsoft; this project isn't affiliated with or endorsed by Microsoft. Microsoft's own artwork, sounds and
@@ -33,18 +33,21 @@ videos are used for private use only and aren't covered by this project's licenc
 - **DashX360** by **zivvoz** ([youtube.com/@zivvoz](https://youtube.com/@zivvoz)): Blades artwork and
   layers, blade colours, notification timing, the Metro tile icons, sounds, boot videos and the console
   reference screenshots the Metro theme is measured against.
-- **ReLive** by the **PluginUI Team**: the original dashboard skins (Blades, Metro) whose layouts, images
-  and Guide were read with our own XZP extractor (`xmb-refs/blades/xzp.py`).
+- **ReLive** by the **PluginUI Team**: the original dashboard skins (Blades, NXE, Metro) whose layouts,
+  images, sounds and Guide were read with our own XZP extractor (`xmb-refs/blades/xzp.py`).
 - **XUIHelper**: converted the dashboard's XUR scenes to XML.
 - **Xbox 360 Design Style Guide** (Microsoft): colours, type and layout specs for the Blades theme.
 - **Selawik** (Microsoft, SIL Open Font License 1.1, `app/src/main/assets/metro/fonts/OFL.txt`): stands in
   for the Metro dashboard's font, whose file in ReLive is encrypted.
+- **NXE reference footage**: a capture card recording of dashboard 2.0.7371 on YouTube
+  ([Ek_NM8Vht0E](https://www.youtube.com/watch?v=Ek_NM8Vht0E)), which the NXE theme's channel list, pane
+  row, header and background (`tools/make_nxe_bg.py`) are measured from.
 - **Rodrigo Copetti**, [Xbox 360 Architecture](https://www.copetti.org/writings/consoles/xbox-360/): the
   console capture of the 2011 Xbox Guide that the Metro Guide is measured against.
 
-## Xbox 360 avatar (Metro)
+## Xbox 360 avatar (Metro and NXE)
 
-The animated avatar on the Metro social pivot is a real Xbox 360 avatar: a user's own figure, exported as
+The animated avatar on the Metro social pivot and the NXE dashboard is a real Xbox 360 avatar: a user's own figure, exported as
 a standard glTF (rig, skin and the built-in animation clips) from **360sona** by **Ezra Kruger**
 (https://360sona.com), a clean-room rebuild of the Xbox 360 avatar editor. The avatar items, animations
 and artwork are Microsoft's; 360sona and this project are not affiliated with Microsoft. Used here for

@@ -1,0 +1,35 @@
+package com.oso.xmbhome.nxe;
+
+import android.graphics.Bitmap;
+
+/** One pane in an NXE channel: a green pane with a glass icon, an app's art, or the gamer card. */
+final class Pane {
+    enum Kind { GREEN, ART, GAMER_CARD }
+
+    final Kind kind;
+    final String title;
+    /** A second line under the title ("13.9 GB free", "Xbox LIVE"), or null. */
+    String subtitle;
+    /** An icon in assets/metro/icons, or null. */
+    String icon;
+    Bitmap art;
+    Runnable action;
+    /** An app's package, for the options (Information, Delete, Hide); null for anything else. */
+    String pkg;
+    boolean removable;
+    /** Kept for the look, with nothing behind it on a TV: selecting it gets the console's "inactive" sound. */
+    boolean dead;
+    /** ART: the colour its banner is letterboxed in, worked out once. */
+    int fill;
+    boolean fillKnown;
+
+    Pane(Kind kind, String title) {
+        this.kind = kind;
+        this.title = title;
+    }
+
+    Pane sub(String s) {
+        subtitle = s;
+        return this;
+    }
+}

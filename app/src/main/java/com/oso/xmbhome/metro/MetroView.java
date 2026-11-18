@@ -16,6 +16,7 @@ import android.view.View;
 
 import com.oso.xmbhome.avatar.AvatarRenderer;
 import com.oso.xmbhome.core.Tween;
+import com.oso.xmbhome.xbox.Banners;
 import com.oso.xmbhome.xbox.Gamer;
 import com.oso.xmbhome.xbox.XboxNotice;
 
@@ -577,7 +578,7 @@ final class MetroView extends View {
             return;
         }
         if (!t.fillKnown) {
-            t.fill = edgeColour(b);
+            t.fill = Banners.edgeColour(b);
             t.fillKnown = true;
         }
         fill.setColor(withAlpha(t.fill, alpha));
@@ -585,8 +586,7 @@ final class MetroView extends View {
         canvas.drawRect(rect, fill);
         // halfway between showing the whole banner and filling the tile with it: a little off its sides,
         // and its edge colour above and below
-        float fit = Math.min(t.w / b.getWidth(), t.h / b.getHeight()), cover = Math.max(t.w / b.getWidth(), t.h / b.getHeight());
-        float s = (fit + cover) / 2;
+        float s = Banners.halfFill(b, t.w, t.h);
         canvas.save();
         canvas.clipRect(x, y, x + t.w, y + t.h);
         float bw = b.getWidth() * s, bh = b.getHeight() * s;
@@ -720,31 +720,6 @@ final class MetroView extends View {
         }
         assets.put(path, b);
         return b;
-    }
-
-    /** The mean colour round a banner's edge, which its letterbox is filled with. */
-    private static int edgeColour(Bitmap b) {
-        int w = b.getWidth(), h = b.getHeight();
-        long r = 0, g = 0, bl = 0, n = 0;
-        for (int x = 0; x < w; x += 4) {
-            for (int y : new int[] {0, 1, h - 2, h - 1}) {
-                int c = b.getPixel(x, y);
-                r += Color.red(c);
-                g += Color.green(c);
-                bl += Color.blue(c);
-                n++;
-            }
-        }
-        for (int y = 0; y < h; y += 4) {
-            for (int x : new int[] {0, 1, w - 2, w - 1}) {
-                int c = b.getPixel(x, y);
-                r += Color.red(c);
-                g += Color.green(c);
-                bl += Color.blue(c);
-                n++;
-            }
-        }
-        return n == 0 ? Color.DKGRAY : Color.rgb((int) (r / n), (int) (g / n), (int) (bl / n));
     }
 
     private static int withAlpha(int c, int a) {

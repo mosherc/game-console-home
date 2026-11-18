@@ -1,0 +1,483 @@
+package com.oso.xmbhome.nxe;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.util.Log;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.LinearInterpolator;
+import android.widget.FrameLayout;
+
+import com.oso.xmbhome.R;
+import com.oso.xmbhome.avatar.AvatarView;
+import com.oso.xmbhome.core.AppActions;
+import com.oso.xmbhome.core.Catalog;
+import com.oso.xmbhome.core.Idle;
+import com.oso.xmbhome.core.IntroVideo;
+import com.oso.xmbhome.core.Sfx;
+import com.oso.xmbhome.core.Theme;
+import com.oso.xmbhome.core.Tween;
+import com.oso.xmbhome.xbox.Gamer;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Xbox 360, the New Xbox Experience (November 2008): Inside Xbox, Friends, Video Marketplace, Game
+ * Marketplace and My Xbox, the avatar among the panes. My Xbox's libraries open the apps, inputs and Live
+ * TV; Xbox LIVE's channels are kept for the look and answer with a notification.
+ */
+public final class NxeTheme implements Theme {
+    public static final String ID = "x360nxe", TITLE = "Xbox 360 (NXE)";
+    private static final String TAG = "NxeTheme";
+    private static final String BOOT_VIDEO = "metro/boot.mp4", HOME = "myxbox";
+    private static final long VIDEO_TIMEOUT_MS = 12_000, DISSOLVE_MS = 400;
+    private static final String STORE = "com.android.vending";
+    private static final int RECENT_MAX = 12;
+
+    private Host host;
+    private Context ctx;
+    private SharedPreferences prefs;
+    private FrameLayout root;
+    private NxeView view;
+    private Sfx sfx;
+    private IntroVideo intro;
+    private int channelSound, libraryOpen, notifySound, inactive;
+    private AvatarView avatar;
+    private List<Channel> channels = new ArrayList<>();
+    private final Idle idle = new Idle(10 * 60_000);
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private boolean shown, introRunning, launching;
+
+    @Override public String id() { return ID; }
+
+    @Override public String title() { return TITLE; }
+
+    @Override
+    public View createView(Host h) {
+        host = h;
+        ctx = h.context();
+        prefs = ctx.getSharedPreferences("nxe", Context.MODE_PRIVATE);
+        root = new FrameLayout(ctx);
+        root.setBackgroundColor(Color.BLACK);
+        sfx = new Sfx(ctx, R.raw.nxe_btn_focus_g, R.raw.nxe_btn_select_g, R.raw.nxe_btn_back, 0);
+        channelSound = sfx.load(R.raw.nxe_tab_switch);
+        libraryOpen = sfx.load(R.raw.nxe_blade_open_g);
+        notifySound = sfx.load(R.raw.nxe_notify_popup);
+        inactive = sfx.load(R.raw.nxe_btn_inactive_select);
+        view = new NxeView(ctx, new NxeView.Listener() {
+            @Override public void onPane() { sfx.move(); }
+
+            @Override public void onChannel() { sfx.play(channelSound); }
+
+            @Override public void onSelect(Pane p) {
+                if (p.dead) sfx.play(inactive);
+                else sfx.select();
+                if (p.action != null) p.action.run();
+            }
+
+            @Override public void onBack() {
+                if (!view.inLibrary()) return;
+                sfx.back();
+                view.closeLibrary(channels);
+            }
+
+            @Override public void onOptions(Pane p) { options(p); }
+
+            @Override public void onNotify() { sfx.play(notifySound); }
+
+            @Override public void onAvatar(float a, float x, float y, float w, float h) { placeAvatar(a, x, y, w, h); }
+        });
+        root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        avatar = new AvatarView(ctx, "xbox/avatar/avatar.glb", "standing", "Warhorse");
+        avatar.setVisibility(View.INVISIBLE);
+        root.addView(avatar, new FrameLayout.LayoutParams(10, 10));
+        intro = new IntroVideo(ctx, root, BOOT_VIDEO, VIDEO_TIMEOUT_MS, DISSOLVE_MS);
+        rebuild();
+        return root;
+    }
+
+    // ---------------------------------------------------------------- channels
+
+    /** The apps, inputs and Live TV, sorted into the libraries. */
+    private static final class Shelves {
+        final List<Pane> games = new ArrayList<>(), video = new ArrayList<>(), music = new ArrayList<>(),
+                apps = new ArrayList<>(), tv = new ArrayList<>();
+    }
+
+    private Shelves shelves() {
+        Catalog cat = host.catalog();
+        Shelves s = new Shelves();
+        for (Catalog.App a : cat.apps) {
+            if (host.hiddenApps().contains(a.pkg)) continue;
+            switch (a.kind) {
+                case GAME: s.games.add(appPane(a)); break;
+                case VIDEO: s.video.add(appPane(a)); break;
+                case MUSIC: s.music.add(appPane(a)); break;
+                default: s.apps.add(appPane(a)); break;
+            }
+        }
+        if (cat.liveTv != null) s.tv.add(green("Live TV", "video", () -> launch(cat.liveTv, cat.liveTvFallbackPkg, null)));
+        for (Catalog.Input in : cat.inputs) {
+            Pane p = green(in.title, in.game ? "controller" : "video", () -> launch(in.intent, null, null));
+            (in.game ? s.games : s.tv).add(p);
+        }
+        return s;
+    }
+
+    private void rebuild() {
+        Shelves s = shelves();
+        List<Channel> l = new ArrayList<>();
+        l.add(insideXbox());
+        l.add(friends());
+        l.add(marketplace("video", "Video Marketplace", s.video));
+        l.add(marketplace("games", "Game Marketplace", s.games));
+        l.add(myXbox(s));
+        channels = l;
+        view.setChannels(l, HOME);
+    }
+
+    private Channel insideXbox() {
+        Channel c = new Channel("inside", "Inside Xbox");
+        c.add(dead("Spotlight", "marketplace").sub("Xbox LIVE"));
+        c.add(dead("What's New", "recent"));
+        c.add(dead("Xbox LIVE Arcade", "controller"));
+        c.add(dead("Inside Xbox", "bag"));
+        return c;
+    }
+
+    private Channel friends() {
+        Channel c = new Channel("friends", "Friends");
+        c.add(dead("Friends", "friends").sub(Gamer.FRIENDS_ONLINE + " Online"));
+        c.add(dead("Messages", "mail").sub(Gamer.MESSAGES + " New"));
+        c.add(dead("Party", "party"));
+        c.add(dead("Private Chat", "chat"));
+        return c;
+    }
+
+    /** The installed apps of a kind, then the store. */
+    private Channel marketplace(String id, String title, List<Pane> items) {
+        Channel c = new Channel(id, title);
+        for (Pane p : items) c.add(p);
+        c.add(green("Explore " + title, "bag", this::openStore));
+        return c;
+    }
+
+    private Channel myXbox(Shelves s) {
+        Catalog cat = host.catalog();
+        Channel c = new Channel(HOME, "My Xbox");
+        Catalog.App last = lastPlayed(cat);
+        c.add(green("Open Tray", "tray", last != null ? () -> launch(last.intent, null, last.pkg)
+                : () -> notice("There's no disc in the tray.", "Play something to put it here."))
+                .sub(last != null ? last.label : null));
+        Pane card = new Pane(Pane.Kind.GAMER_CARD, "Disconnected").sub("Xbox LIVE");
+        card.art = last != null ? last.icon : null;
+        card.action = this::noLive;
+        card.dead = true;
+        c.add(card);
+        c.add(library("Game Library", "controller", s.games));
+        c.add(library("Video Library", "video", s.video));
+        c.add(library("Music Library", "music", s.music));
+        c.add(library("App Library", "myapps", s.apps));
+        c.add(dead("Picture Library", "pin"));
+        c.panes.get(c.panes.size() - 1).action = () -> notice("Picture Library isn't", "available on this TV.");
+        c.add(library("Windows Media Center", "video", s.tv).sub("Live TV and inputs"));
+        Pane settings = green("System Settings", "system", () -> openLibrary("System Settings", settingsPanes(cat)));
+        c.add(settings.sub(s.games.size() + s.video.size() + s.music.size() + s.apps.size() + " apps"));
+        return c;
+    }
+
+    /** A My Xbox pane that opens its apps as a channel of their own. */
+    private Pane library(String title, String icon, List<Pane> items) {
+        Pane p = green(title, icon, () -> {
+            if (items.isEmpty()) notice("There's nothing in", title + " yet.");
+            else openLibrary(title, items);
+        });
+        return p.sub(items.size() == 1 ? "1 item" : items.size() + " items");
+    }
+
+    private void openLibrary(String title, List<Pane> panes) {
+        Channel lib = new Channel("lib:" + title, title);
+        for (Pane p : panes) lib.add(p);
+        sfx.play(libraryOpen);
+        view.openLibrary(lib);
+    }
+
+    private List<Pane> settingsPanes(Catalog cat) {
+        List<Pane> l = new ArrayList<>();
+        setting(l, "Display", cat.setting(Settings.ACTION_DISPLAY_SETTINGS, null));
+        setting(l, "Audio", cat.setting(Settings.ACTION_SOUND_SETTINGS, ".SoundActivity"));
+        setting(l, "Network Settings", cat.setting(Settings.ACTION_WIFI_SETTINGS, null));
+        setting(l, "Storage", cat.setting(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, null));
+        setting(l, "Language", cat.setting(Settings.ACTION_LOCALE_SETTINGS, null));
+        setting(l, "Clock", cat.setting(Settings.ACTION_DATE_SETTINGS, null));
+        setting(l, "Accessories", cat.setting(Settings.ACTION_BLUETOOTH_SETTINGS, null));
+        setting(l, "Accessibility", cat.setting(Settings.ACTION_ACCESSIBILITY_SETTINGS, null));
+        Intent update = cat.launchIntentFor("com.sony.dtv.systemupdate");
+        setting(l, "System Update", update != null ? update : cat.setting(Settings.ACTION_DEVICE_INFO_SETTINGS, ".AboutActivity"));
+        setting(l, "All Settings", cat.setting(Settings.ACTION_SETTINGS, ".MainSettings"));
+        for (String[] th : host.themes()) {
+            String id = th[0];
+            Pane t = green(th[1], "preferences", () -> {
+                if (id.equals(ID)) notice("You're using", "this theme.");
+                else host.switchTheme(id);
+            }).sub(id.equals(ID) ? "Current Theme" : "Theme");
+            l.add(t);
+        }
+        int n = host.hiddenApps().count();
+        l.add(green("Hidden Apps", "privacy", () -> {
+            if (host.hiddenApps().count() == 0) {
+                notice("No apps are hidden.", null);
+                return;
+            }
+            host.hiddenApps().showAll();
+            rebuild();
+            notice("Hidden apps are", "shown again.");
+        }).sub(n == 0 ? "None" : String.valueOf(n)));
+        return l;
+    }
+
+    private void setting(List<Pane> l, String title, Intent i) {
+        if (i != null) l.add(green(title, "system", () -> launch(i, null, null)));
+    }
+
+    private Pane green(String title, String icon, Runnable action) {
+        Pane p = new Pane(Pane.Kind.GREEN, title);
+        p.icon = icon;
+        p.action = action;
+        return p;
+    }
+
+    private Pane dead(String title, String icon) {
+        Pane p = green(title, icon, this::noLive);
+        p.dead = true;
+        return p;
+    }
+
+    private Pane appPane(Catalog.App a) {
+        Pane p = new Pane(Pane.Kind.ART, a.label);
+        p.art = a.banner != null ? a.banner : a.icon;
+        p.pkg = a.pkg;
+        p.removable = a.removable;
+        p.action = () -> launch(a.intent, null, a.pkg);
+        return p;
+    }
+
+    // ---------------------------------------------------------------- recent
+
+    private List<String> recentPkgs() {
+        String s = prefs.getString("recent", "");
+        return s.isEmpty() ? new ArrayList<>() : new ArrayList<>(Arrays.asList(s.split(",")));
+    }
+
+    private void remember(String pkg) {
+        Set<String> l = new LinkedHashSet<>();
+        l.add(pkg);
+        l.addAll(recentPkgs());
+        List<String> out = new ArrayList<>(l).subList(0, Math.min(RECENT_MAX, l.size()));
+        prefs.edit().putString("recent", String.join(",", out)).apply();
+    }
+
+    private Catalog.App lastPlayed(Catalog cat) {
+        for (String p : recentPkgs()) {
+            Catalog.App a = cat.app(p);
+            if (a != null && !host.hiddenApps().contains(p)) return a;
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- actions
+
+    private void openStore() {
+        Intent store = host.catalog().launchIntentFor(STORE);
+        if (store != null) launch(store, STORE, null);
+        else notice("Marketplace isn't", "available on this TV.");
+    }
+
+    private void noLive() { notice("Xbox LIVE isn't", "available on this TV."); }
+
+    private void notice(String line1, String line2) { view.notify(line1, line2, false); }
+
+    /** Menu (or holding A) on an app: Information, Delete, Hide, as panes of their own. */
+    private void options(Pane app) {
+        String title = app.title;
+        List<Pane> l = new ArrayList<>();
+        for (String choice : AppActions.choices(app.removable)) {
+            l.add(green(choice, "preferences", () -> {
+                view.closeLibrary(channels);
+                AppActions.run(choice, app.pkg, title, host, new AppActions.Feedback() {
+                    @Override public void say(String text) { notice(text, null); }
+
+                    @Override public void changed() { view.post(NxeTheme.this::rebuild); }
+                });
+            }));
+        }
+        if (view.inLibrary()) view.closeLibrary(channels);
+        openLibrary(title, l);
+    }
+
+    /** Fade to black, then start it; apps go to the tray. */
+    private void launch(Intent i, String fallbackPkg, String pkg) {
+        if (launching || i == null) return;
+        launching = true;
+        if (pkg != null) remember(pkg);
+        view.curtain.to(1, 320, Tween.EASE);
+        view.invalidate();
+        main.postDelayed(() -> {
+            launching = false;
+            if (!host.launch(i, fallbackPkg)) {
+                view.curtain.to(0, 250, new LinearInterpolator());
+                view.invalidate();
+                notice("This can't be opened.", null);
+            }
+        }, 340);
+    }
+
+    // ---------------------------------------------------------------- lifecycle
+
+    @Override
+    public void onShown(boolean fromApp) {
+        shown = true;
+        idle.reset();
+        if (fromApp || view.curtain.to > 0) {
+            view.curtain.set(1);
+            view.curtain.to(0, 450, Tween.EASE);
+        }
+        // back from an app: the tray and gamer card show what was played
+        if (fromApp) rebuild();
+        view.invalidate();
+        main.removeCallbacks(tick);
+        main.post(tick);
+    }
+
+    @Override
+    public void onHidden() {
+        shown = false;
+        main.removeCallbacks(tick);
+        if (introRunning) {
+            intro.stop();
+            introRunning = false;
+            view.curtain.set(0);
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        main.removeCallbacksAndMessages(null);
+        intro.stop();
+        sfx.release();
+    }
+
+    @Override
+    public void onScreenOn() {
+        if (shown && !introRunning) {
+            view.curtain.set(1);
+            view.curtain.to(0, 700, new LinearInterpolator());
+            view.invalidate();
+        }
+    }
+
+    @Override
+    public boolean dispatchKey(KeyEvent e) {
+        if (introRunning) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) intro.skip();
+            return true;
+        }
+        if (launching) return true;
+        int k = e.getKeyCode();
+        if (k == KeyEvent.KEYCODE_BUTTON_MODE || k == KeyEvent.KEYCODE_GUIDE || k == KeyEvent.KEYCODE_PROG_YELLOW) {
+            // until the NXE Guide is built: the Guide's "Xbox Dashboard", back to My Xbox
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                if (view.inLibrary()) view.closeLibrary(channels);
+                view.showChannel(HOME);
+                sfx.play(channelSound);
+            }
+            return true;
+        }
+        if (idle.consume(e.getAction() == KeyEvent.ACTION_DOWN, () -> {
+            view.curtain.to(0, 400, new LinearInterpolator());
+            view.invalidate();
+        })) return true;
+        return view.key(e);
+    }
+
+    @Override
+    public void onCatalogChanged() { rebuild(); }
+
+    // ---------------------------------------------------------------- the live avatar
+
+    private int avW, avH;
+
+    private void placeAvatar(float alpha, float x, float y, float w, float h) {
+        if (avatar == null) return;
+        boolean show = alpha > 0.02f && w > 1 && h > 1;
+        avatar.setRendering(show);
+        if (!show) {
+            if (avatar.getVisibility() != View.INVISIBLE) avatar.setVisibility(View.INVISIBLE);
+            return;
+        }
+        final int iw = Math.round(w), ih = Math.round(h);
+        if (iw != avW || ih != avH) {
+            avW = iw;
+            avH = ih;
+            // layout can't change during a draw pass, so apply it next frame
+            avatar.post(() -> {
+                ViewGroup.LayoutParams lp = avatar.getLayoutParams();
+                lp.width = iw;
+                lp.height = ih;
+                avatar.setLayoutParams(lp);
+            });
+        }
+        avatar.setX(x);
+        avatar.setY(y);
+        avatar.setAlpha(Math.min(1, alpha));
+        if (avatar.getVisibility() != View.VISIBLE) avatar.setVisibility(View.VISIBLE);
+    }
+
+    /** The screen saver. */
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            if (!shown) return;
+            if (!introRunning && !launching && idle.tick()) {
+                view.curtain.to(0.7f, 2000, new LinearInterpolator());
+                view.invalidate();
+            }
+            main.postDelayed(this, 250);
+        }
+    };
+
+    /** The startup video, then the dashboard fades up on My Xbox and the gamer signs in. Any key skips it. */
+    @Override
+    public void playIntro() {
+        Log.i(TAG, "intro starts");
+        introRunning = true;
+        view.showChannel(HOME);
+        view.curtain.set(1);
+        view.invalidate();
+        intro.play(new IntroVideo.Listener() {
+            @Override public void onDissolve(boolean skipped) { view.curtain.set(1); }
+
+            @Override public void onDone(boolean skipped) {
+                view.curtain.to(0, 600, Tween.EASE);
+                view.invalidate();
+                main.postDelayed(() -> {
+                    introRunning = false;
+                    idle.reset();
+                }, 600);
+                main.postDelayed(() -> {
+                    if (shown) view.notify(Gamer.GAMERTAG, "signed in", true);
+                }, 900);
+            }
+        });
+    }
+}

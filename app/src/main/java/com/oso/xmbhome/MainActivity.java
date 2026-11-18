@@ -21,6 +21,7 @@ import com.oso.xmbhome.core.Session;
 import com.oso.xmbhome.core.Theme;
 import com.oso.xmbhome.gba.GbaTheme;
 import com.oso.xmbhome.metro.MetroTheme;
+import com.oso.xmbhome.nxe.NxeTheme;
 import com.oso.xmbhome.xmb.XmbTheme;
 
 import java.util.ArrayList;
@@ -51,6 +52,7 @@ public class MainActivity extends Activity implements Theme.Host {
     private static final List<Entry> REGISTRY = Arrays.asList(
             new Entry(XmbTheme.ID, XmbTheme.TITLE, XmbTheme::new),
             new Entry(BladesTheme.ID, BladesTheme.TITLE, BladesTheme::new),
+            new Entry(NxeTheme.ID, NxeTheme.TITLE, NxeTheme::new),
             new Entry(MetroTheme.ID, MetroTheme.TITLE, MetroTheme::new),
             new Entry(GbaTheme.ID, GbaTheme.TITLE, GbaTheme::new));
     private static final List<String[]> THEMES = new ArrayList<>();

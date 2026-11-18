@@ -1,0 +1,641 @@
+package com.oso.xmbhome.nxe;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.RadialGradient;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+import android.view.View;
+
+import com.oso.xmbhome.core.Tween;
+import com.oso.xmbhome.xbox.Banners;
+import com.oso.xmbhome.xbox.Gamer;
+import com.oso.xmbhome.xbox.XboxNotice;
+
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The New Xbox Experience (2008): channels listed down the left, the current one's panes receding to the
+ * right in perspective, the avatar standing among them. Up and down change channel, left and right move
+ * along its panes. Measured on a capture card recording of dashboard 2.0.7371, in a 1280 x 720 space.
+ */
+final class NxeView extends View {
+    interface Listener {
+        void onPane();
+
+        void onChannel();
+
+        void onSelect(Pane p);
+
+        void onBack();
+
+        void onOptions(Pane p);
+
+        void onNotify();
+
+        /** Each frame: where the live avatar should stand (view pixels), and its alpha. */
+        void onAvatar(float alpha, float x, float y, float w, float h);
+    }
+
+    static final float W = 1280, H = 720;
+    /** The front pane, and how far the next channel's row sits below this one's. */
+    private static final float PANE_X = 96, PANE_W = 420, PANE_H = 320, ROW_DROP = 380;
+    /** The row in depth, front to back: each pane's scale, right edge and vertical centre. */
+    private static final float[] DEPTH_S = {1, 0.743f, 0.594f, 0.48f, 0.41f, 0.36f, 0.32f, 0.29f};
+    private static final float[] DEPTH_R = {516, 828, 1010, 1133, 1220, 1285, 1340, 1390};
+    private static final float[] DEPTH_Y = {408, 401.5f, 395, 393, 392, 391, 390, 390};
+    /** The channel list, by distance from the current one (above is negative): baseline, size and alpha. */
+    private static final float[] LIST_D = {-5, -4, -3, -2, -1, 0, 1};
+    private static final float[] LIST_Y = {58, 80, 107, 135, 170, 218, 262};
+    private static final float[] LIST_A = {0, 0.32f, 0.55f, 0.8f, 0.92f, 1, 0};
+    private final float[] listSize = new float[LIST_D.length];
+    /** Where the avatar stands: its feet, between the second and third panes. */
+    private static final float AVATAR_X = 788, AVATAR_FEET = 548, AVATAR_VIEW_W = 380, AVATAR_VIEW_H = 400;
+
+    private final Listener listener;
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint img = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final RectF rect = new RectF();
+    private final Map<String, Bitmap> assets = new HashMap<>();
+    private final Map<String, Bitmap> glass = new HashMap<>();
+    private final Typeface face;
+    private final float titleSize, subSize, counterSize, legendSize, tagSize, cardSize;
+    private final Bitmap gamerpic = Gamer.picture();
+    private final XboxNotice notices;
+    /** A green pane, in its own 420 x 320 space: lime above, deep green below, a yellow glow top right. */
+    private final Shader paneShade = new LinearGradient(0, 0, 0, PANE_H,
+            new int[] {Color.rgb(176, 222, 30), Color.rgb(122, 194, 22), Color.rgb(68, 138, 12), Color.rgb(20, 54, 4)},
+            new float[] {0, 0.45f, 0.8f, 1}, Shader.TileMode.CLAMP);
+    private final Shader paneGlow = new RadialGradient(PANE_W * 0.95f, 0, 300,
+            new int[] {Color.argb(170, 246, 250, 70), Color.argb(0, 246, 250, 70)}, null, Shader.TileMode.CLAMP);
+    private final Shader artShade = new LinearGradient(0, PANE_H * 0.55f, 0, PANE_H,
+            new int[] {0, 0xC0000000}, null, Shader.TileMode.CLAMP);
+    private final Shader floorShine = new LinearGradient(0, PANE_H, 0, PANE_H + 70,
+            new int[] {Color.argb(70, 120, 180, 30), 0}, null, Shader.TileMode.CLAMP);
+
+    /** The channels on screen: the dashboard's, or its path into a library. */
+    private List<Channel> channels = new ArrayList<>();
+    private int current;
+    /** The list's position: the current channel's index, animated. */
+    private final Tween list = new Tween();
+    /** Black over everything: launching an app, the screen saver, the boot. */
+    final Tween curtain = new Tween();
+    private boolean longFired;
+    private boolean signedIn = true;
+
+    NxeView(Context c, Listener l) {
+        super(c);
+        listener = l;
+        face = font(c, "metro/fonts/selawik.ttf");
+        // fitted so each sample string measures what it does on the capture
+        String[] names = {"Inside Xbox", "Inside Xbox", "Friends", "Video Marketplace", "Game Marketplace", "My Xbox", "My Xbox"};
+        float[] widths = {85, 85, 60, 189, 260, 155, 155};
+        for (int i = 0; i < names.length; i++) listSize[i] = fit(names[i], widths[i]);
+        titleSize = fit("Open Tray", 118);
+        subSize = fit("13.9 GB free", 106);
+        counterSize = fit("1 of 8", 49);
+        legendSize = fit("Select", 52);
+        tagSize = fit("Conexant 01", 160);
+        cardSize = fit("Conexant 01", 120);
+        notices = new XboxNotice(face, name -> asset("blades/icons/" + name + ".png"), listener::onNotify);
+        line.setStyle(Paint.Style.STROKE);
+        list.set(0);
+        curtain.set(0);
+        setFocusable(true);
+    }
+
+    Typeface face() { return face; }
+
+    private static Typeface font(Context c, String path) {
+        try {
+            return Typeface.createFromAsset(c.getAssets(), path);
+        } catch (RuntimeException e) {
+            return Typeface.SANS_SERIF;
+        }
+    }
+
+    private float fit(String sample, float width) {
+        text.setTypeface(face);
+        text.setTextSize(100);
+        return 100 * width / text.measureText(sample);
+    }
+
+    // ---------------------------------------------------------------- model
+
+    /** Replaces the channels, keeping each one's focus and the current one if it's still there. */
+    void setChannels(List<Channel> next, String startId) {
+        String was = channels.isEmpty() ? null : channels.get(current).id;
+        Map<String, Integer> focus = new HashMap<>();
+        for (Channel c : channels) focus.put(c.id, c.focus);
+        for (Channel c : next) {
+            Integer f = focus.get(c.id);
+            if (f != null && f < c.panes.size()) c.focus = f;
+            c.scroll.set(c.focus);
+        }
+        channels = next;
+        current = indexOf(next, was);
+        if (current < 0) current = Math.max(0, indexOf(next, startId));
+        lockedBelow = -1;
+        list.set(current);
+        invalidate();
+    }
+
+    private static int indexOf(List<Channel> l, String id) {
+        if (id != null) for (int i = 0; i < l.size(); i++) if (l.get(i).id.equals(id)) return i;
+        return -1;
+    }
+
+    /** Opens a library (or an app's options): its row comes up below the current channel's name. */
+    void openLibrary(Channel lib) {
+        List<Channel> shown = new ArrayList<>(channels.subList(0, current + 1));
+        shown.add(lib);
+        lib.scroll.set(lib.focus);
+        channels = shown;
+        lockedBelow = current;
+        current++;
+        list.to(current, 420, Tween.EASE);
+        invalidate();
+    }
+
+    boolean inLibrary() { return lockedBelow >= 0; }
+
+    /** Back out of a library to the channel it was opened from, on the dashboard's own channels. */
+    void closeLibrary(List<Channel> base) {
+        if (lockedBelow < 0) return;
+        String parent = channels.get(lockedBelow).id;
+        setChannels(base, parent);
+        list.set(current + 1);
+        list.to(current, 380, Tween.EASE);
+        invalidate();
+    }
+
+    String currentId() { return channels.isEmpty() ? null : channels.get(current).id; }
+
+    void showChannel(String id) {
+        for (int i = 0; i < channels.size(); i++) {
+            if (channels.get(i).id.equals(id)) {
+                current = i;
+                list.to(i, 420, Tween.EASE);
+                invalidate();
+                return;
+            }
+        }
+    }
+
+    Pane focused() { return channels.isEmpty() ? null : channels.get(current).focused(); }
+
+    void notify(String line1, String line2, boolean signIn) {
+        notices.post(line1, line2, signIn, SystemClock.uptimeMillis());
+        invalidate();
+    }
+
+    void setSignedIn(boolean in) {
+        signedIn = in;
+        invalidate();
+    }
+
+    // ---------------------------------------------------------------- input
+
+    boolean key(KeyEvent e) {
+        int k = e.getKeyCode();
+        boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        if (channels.isEmpty()) return false;
+        if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_BUTTON_A) {
+            Pane p = focused();
+            if (down && e.getRepeatCount() == 0) longFired = false;
+            // held: the options, as the Menu button would
+            if (down && e.getRepeatCount() > 0 && !longFired && p != null && p.pkg != null) {
+                longFired = true;
+                listener.onOptions(p);
+            }
+            if (!down && !longFired && !e.isCanceled() && p != null) listener.onSelect(p);
+            return true;
+        }
+        if (!down) return k != KeyEvent.KEYCODE_HOME;
+        switch (k) {
+            case KeyEvent.KEYCODE_DPAD_LEFT: return movePane(-1);
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return movePane(1);
+            case KeyEvent.KEYCODE_DPAD_UP: return moveChannel(-1);
+            case KeyEvent.KEYCODE_DPAD_DOWN: return moveChannel(1);
+            case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_ESCAPE:
+                listener.onBack();
+                return true;
+            case KeyEvent.KEYCODE_MENU: case KeyEvent.KEYCODE_BUTTON_X: {
+                Pane p = focused();
+                if (p != null && p.pkg != null) listener.onOptions(p);
+                return true;
+            }
+            default:
+                return false;
+        }
+    }
+
+    private boolean movePane(int d) {
+        Channel c = channels.get(current);
+        int to = c.focus + d;
+        if (to < 0 || to >= c.panes.size()) return true;
+        c.focus = to;
+        c.scroll.to(to, 260, Tween.EASE);
+        listener.onPane();
+        invalidate();
+        return true;
+    }
+
+    /** Up and down through the channels; a library's path can only be left with Back. */
+    private boolean moveChannel(int d) {
+        int to = current + d;
+        if (to < 0 || to >= channels.size() || locked(to)) return true;
+        current = to;
+        list.to(to, 420, Tween.EASE);
+        listener.onChannel();
+        invalidate();
+        return true;
+    }
+
+    private boolean locked(int to) { return lockedBelow >= 0 && to <= lockedBelow; }
+
+    /** While a library is open the channels above it are only its path, not somewhere to go. */
+    private int lockedBelow = -1;
+
+    void lockAbove(int index) { lockedBelow = index; }
+
+    // ---------------------------------------------------------------- drawing
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        long now = SystemClock.uptimeMillis();
+        boolean anim = list.step(now) | curtain.step(now) | notices.active();
+        for (Channel c : channels) anim |= c.scroll.step(now);
+        float k = getWidth() / W;
+        if (curtain.value >= 1 || channels.isEmpty()) {
+            canvas.drawColor(Color.BLACK);
+        } else {
+            canvas.save();
+            canvas.scale(k, getHeight() / H);
+            drawBackground(canvas);
+            for (int i = 0; i < channels.size(); i++) {
+                float d = i - list.value;
+                if (Math.abs(d) < 1) drawRow(canvas, channels.get(i), d * ROW_DROP, 1 - Math.abs(d), k);
+            }
+            drawList(canvas, k);
+            drawCounter(canvas, k);
+            drawHeader(canvas, k);
+            drawLegend(canvas, k);
+            notices.draw(canvas, now, k);
+            canvas.restore();
+        }
+        if (curtain.value > 0.001f && curtain.value < 1) {
+            fill.setColor(Color.argb(Math.round(curtain.value * 255), 0, 0, 0));
+            canvas.drawRect(0, 0, getWidth(), getHeight(), fill);
+        }
+        reportAvatar();
+        if (anim) postInvalidateOnAnimation();
+    }
+
+    private void reportAvatar() {
+        float sx = getWidth() / W, sy = getHeight() / H;
+        float a = 1 - curtain.value;
+        // the renderer puts the floor FLOOR up from the view's bottom
+        float bottom = AVATAR_FEET + com.oso.xmbhome.avatar.AvatarRenderer.FLOOR * AVATAR_VIEW_H;
+        listener.onAvatar(a, (AVATAR_X - AVATAR_VIEW_W / 2) * sx, (bottom - AVATAR_VIEW_H) * sy,
+                AVATAR_VIEW_W * sx, AVATAR_VIEW_H * sy);
+    }
+
+    private void drawBackground(Canvas canvas) {
+        Bitmap bg = asset("nxe/bg/dash.webp");
+        rect.set(0, 0, W, H);
+        if (bg != null) canvas.drawBitmap(bg, null, rect, img);
+        else canvas.drawColor(Color.rgb(96, 160, 30));
+    }
+
+    /** A channel's panes, the farthest first, dy below where the current row sits. */
+    private void drawRow(Canvas canvas, Channel c, float dy, float alpha, float k) {
+        float s = c.scroll.value;
+        int n = c.panes.size();
+        if (n == 0) return;
+        int first = Math.max(0, (int) Math.floor(s) - 1);
+        int last = Math.min(n - 1, (int) Math.ceil(s) + DEPTH_S.length - 1);
+        for (int i = last; i >= first; i--) {
+            float rel = i - s;
+            drawPane(canvas, c.panes.get(i), rel, dy, alpha, k);
+        }
+    }
+
+    /** One pane at a depth rel (0 the front, 1 the next back, below 0 leaving off the left). */
+    private void drawPane(Canvas canvas, Pane p, float rel, float dy, float alpha, float k) {
+        float scale, right, cy, a = alpha;
+        if (rel >= 0) {
+            if (rel > DEPTH_S.length - 1) return;
+            scale = interp(rel, DEPTH_S);
+            right = interp(rel, DEPTH_R);
+            cy = interp(rel, DEPTH_Y);
+            // the farthest fade in as they come into the row
+            float far = DEPTH_S.length - 1 - rel;
+            if (far < 1) a *= far;
+        } else {
+            // sliding off to the left, a touch nearer, fading
+            scale = 1 - 0.08f * rel;
+            right = PANE_X + PANE_W + rel * 470;
+            cy = DEPTH_Y[0];
+            a *= Math.max(0, 1 + rel * 1.4f);
+        }
+        if (a <= 0.01f) return;
+        float w = PANE_W * scale, h = PANE_H * scale;
+        float left = right - w, top = cy - h / 2 + dy;
+        if (left > W) return;
+        int ai = Math.round(255 * a);
+        canvas.save();
+        canvas.translate(left, top);
+        canvas.scale(scale, scale);
+        // its sheen on the floor below it
+        fill.setShader(floorShine);
+        fill.setAlpha(ai);
+        canvas.drawRect(0, PANE_H, PANE_W, PANE_H + 70, fill);
+        fill.setShader(null);
+        switch (p.kind) {
+            case ART: drawArt(canvas, p, ai, k * scale); break;
+            case GAMER_CARD: drawCard(canvas, p, ai, k * scale); break;
+            default: drawGreen(canvas, p, ai, k * scale); break;
+        }
+        // a hairline of light along the top edge
+        line.setStrokeWidth(1.5f);
+        line.setColor(Color.argb(Math.round(70 * a), 255, 255, 255));
+        canvas.drawLine(1, 0.75f, PANE_W - 1, 0.75f, line);
+        canvas.restore();
+    }
+
+    private void drawGreenBase(Canvas canvas, int alpha) {
+        fill.setShader(paneShade);
+        fill.setAlpha(alpha);
+        canvas.drawRect(0, 0, PANE_W, PANE_H, fill);
+        fill.setShader(paneGlow);
+        canvas.drawRect(0, 0, PANE_W, PANE_H, fill);
+        fill.setShader(null);
+        // the theme's faint rings
+        line.setStrokeWidth(2);
+        line.setColor(Color.argb(alpha * 22 / 255, 255, 255, 255));
+        for (float r = 26; r < 90; r += 20) canvas.drawCircle(34, 238, r, line);
+        for (float r = 16; r < 50; r += 15) canvas.drawCircle(372, 88, r, line);
+    }
+
+    private void drawGreen(Canvas canvas, Pane p, int alpha, float k) {
+        drawGreenBase(canvas, alpha);
+        Bitmap g = p.icon != null ? glassIcon(p.icon) : null;
+        if (g != null) {
+            // the icon, about half the pane's height, its reflection below fading into the pane
+            float box = 170, sc = box / GLASS_BOX;
+            float gw = g.getWidth() * sc, gh = g.getHeight() * sc;
+            rect.set(PANE_W / 2 - gw / 2, 50, PANE_W / 2 + gw / 2, 50 + gh);
+            img.setAlpha(alpha);
+            canvas.drawBitmap(g, null, rect, img);
+            img.setAlpha(255);
+        }
+        drawLabel(canvas, p.title, p.subtitle, alpha, k);
+    }
+
+    private void drawArt(Canvas canvas, Pane p, int alpha, float k) {
+        Bitmap b = p.art;
+        if (b == null) {
+            drawGreen(canvas, p, alpha, k);
+            return;
+        }
+        if (!p.fillKnown) {
+            p.fill = Banners.edgeColour(b);
+            p.fillKnown = true;
+        }
+        fill.setColor(p.fill);
+        fill.setAlpha(alpha);
+        canvas.drawRect(0, 0, PANE_W, PANE_H, fill);
+        float s = Banners.halfFill(b, PANE_W, PANE_H);
+        float bw = b.getWidth() * s, bh = b.getHeight() * s;
+        canvas.save();
+        canvas.clipRect(0, 0, PANE_W, PANE_H);
+        rect.set((PANE_W - bw) / 2, (PANE_H - bh) / 2, (PANE_W + bw) / 2, (PANE_H + bh) / 2);
+        img.setAlpha(alpha);
+        canvas.drawBitmap(b, null, rect, img);
+        img.setAlpha(255);
+        canvas.restore();
+        fill.setShader(artShade);
+        fill.setAlpha(alpha);
+        canvas.drawRect(0, PANE_H * 0.55f, PANE_W, PANE_H, fill);
+        fill.setShader(null);
+        drawLabel(canvas, p.title, p.subtitle, alpha, k);
+    }
+
+    /** The signed-in gamer's card: tag and score at the top, the last game played, then "Xbox LIVE". */
+    private void drawCard(Canvas canvas, Pane p, int alpha, float k) {
+        drawGreenBase(canvas, alpha);
+        text.setTypeface(face);
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setColor(withAlpha(Color.WHITE, alpha));
+        text.setTextSize(cardSize);
+        XboxNotice.sharp(canvas, text, Gamer.GAMERTAG, 16, 38, k);
+        text.setTextSize(cardSize * 0.85f);
+        XboxNotice.sharp(canvas, text, Gamer.GAMERSCORE, 16, 68, k);
+        Bitmap g = asset("nxe/icons/gscore.png");
+        if (g != null) {
+            float x = 16 + text.measureText(Gamer.GAMERSCORE) + 5;
+            rect.set(x, 52, x + 18, 70);
+            img.setAlpha(alpha);
+            canvas.drawBitmap(g, null, rect, img);
+        }
+        text.setTextSize(subSize * 0.85f);
+        text.setColor(withAlpha(0xD8FFFFFF, alpha));
+        XboxNotice.sharp(canvas, text, "Latest Games", 16, 108, k);
+        if (p.art != null) {
+            rect.set(16, 118, 76, 178);
+            img.setAlpha(alpha);
+            canvas.drawBitmap(p.art, null, rect, img);
+        }
+        img.setAlpha(255);
+        drawLabel(canvas, p.title, p.subtitle, alpha, k);
+    }
+
+    private void drawLabel(Canvas canvas, String title, String sub, int alpha, float k) {
+        if (title == null) return;
+        text.setTypeface(face);
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setColor(withAlpha(Color.WHITE, alpha));
+        text.setTextSize(titleSize);
+        float base = sub != null ? PANE_H - 52 : PANE_H - 45;
+        XboxNotice.sharp(canvas, text, XboxNotice.ellipsize(text, title, PANE_W - 36), 18, base, k);
+        if (sub != null) {
+            text.setTextSize(subSize);
+            text.setColor(withAlpha(0xE0FFFFFF, alpha));
+            XboxNotice.sharp(canvas, text, XboxNotice.ellipsize(text, sub, PANE_W - 36), 18, base + 26, k);
+        }
+    }
+
+    /** The channel names, the current one big with a bullet, those above it smaller and fainter. */
+    private void drawList(Canvas canvas, float k) {
+        text.setTypeface(face);
+        text.setTextAlign(Paint.Align.LEFT);
+        for (int i = 0; i < channels.size(); i++) {
+            float d = i - list.value;
+            if (d <= LIST_D[0] || d >= LIST_D[LIST_D.length - 1]) continue;
+            float a = interp(d, LIST_D, LIST_A), y = interp(d, LIST_D, LIST_Y);
+            if (a <= 0.01f) continue;
+            text.setTextSize(interp(d, LIST_D, listSize));
+            text.setColor(withAlpha(Color.WHITE, Math.round(255 * a)));
+            XboxNotice.sharp(canvas, text, channels.get(i).title, 96, y, k);
+            float near = 1 - Math.abs(d);
+            if (near > 0) {
+                fill.setColor(withAlpha(Color.WHITE, Math.round(255 * near)));
+                canvas.drawRect(83, y - 20, 92, y - 11, fill);
+            }
+        }
+    }
+
+    /** "1 of 8", under the front pane. */
+    private void drawCounter(Canvas canvas, float k) {
+        Channel c = channels.get(current);
+        if (c.panes.size() < 2) return;
+        text.setTypeface(face);
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setTextSize(counterSize);
+        // dark grey on the bright floor, as the console
+        float a = 1 - Math.min(1, Math.abs(current - list.value) * 2);
+        text.setColor(withAlpha(Color.rgb(84, 90, 84), Math.round(255 * a)));
+        XboxNotice.sharp(canvas, text, (c.focus + 1) + " of " + c.panes.size(), 96, 594, k);
+    }
+
+    /** Signed in: the gamertag, gamerscore and gamer picture, top right. */
+    private void drawHeader(Canvas canvas, float k) {
+        if (!signedIn) return;
+        rect.set(1120, 64, 1184, 128);
+        canvas.drawBitmap(gamerpic, null, rect, img);
+        text.setTypeface(face);
+        text.setTextAlign(Paint.Align.RIGHT);
+        text.setColor(Color.WHITE);
+        text.setTextSize(tagSize);
+        XboxNotice.sharp(canvas, text, Gamer.GAMERTAG, 1110, 90, k);
+        Bitmap g = asset("nxe/icons/gscore.png");
+        float x = 1110;
+        if (g != null) {
+            rect.set(x - 20, 103, x, 123);
+            canvas.drawBitmap(g, null, rect, img);
+            x -= 25;
+        }
+        XboxNotice.sharp(canvas, text, Gamer.GAMERSCORE, x, 120, k);
+    }
+
+    /** A Select, and B Back inside a library. */
+    private void drawLegend(Canvas canvas, float k) {
+        float x = legend(canvas, k, 100, "a", "Select");
+        if (lockedBelow >= 0) legend(canvas, k, x + 26, "b", "Back");
+    }
+
+    private float legend(Canvas canvas, float k, float x, String button, String label) {
+        Bitmap b = asset("nxe/icons/" + button + ".png");
+        if (b != null) {
+            rect.set(x, 640, x + 22, 662);
+            canvas.drawBitmap(b, null, rect, img);
+        }
+        text.setTypeface(face);
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setTextSize(legendSize);
+        text.setColor(Color.WHITE);
+        XboxNotice.sharp(canvas, text, label, x + 32, 657, k);
+        return x + 32 + text.measureText(label);
+    }
+
+    // ---------------------------------------------------------------- the glass icons
+
+    /** Glass icons are drawn at this size (a square box), then scaled onto the panes. */
+    private static final int GLASS_BOX = 256;
+
+    /**
+     * An icon in the NXE's glass: white at the top, taking the pane's green toward the bottom, with its
+     * reflection beneath. Made once per icon.
+     */
+    private Bitmap glassIcon(String name) {
+        if (glass.containsKey(name)) return glass.get(name);
+        Bitmap icon = asset("metro/icons/" + name + ".png");
+        Bitmap out = null;
+        if (icon != null) {
+            float s = Math.min((float) GLASS_BOX / icon.getWidth(), (float) GLASS_BOX / icon.getHeight());
+            int iw = Math.round(icon.getWidth() * s), ih = Math.round(icon.getHeight() * s);
+            int refl = Math.round(ih * 0.45f);
+            out = Bitmap.createBitmap(GLASS_BOX, GLASS_BOX + refl, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(out);
+            float ox = (GLASS_BOX - iw) / 2f, oy = GLASS_BOX - ih;
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            rect.set(ox, oy, ox + iw, oy + ih);
+            c.drawBitmap(icon, null, rect, p);
+            // the glass: green creeping up from the bottom, only where the icon is
+            p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+            p.setShader(new LinearGradient(0, oy, 0, oy + ih,
+                    new int[] {Color.argb(0, 200, 240, 60), Color.argb(40, 200, 240, 60), Color.argb(150, 150, 210, 30)},
+                    new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP));
+            c.drawRect(0, oy, GLASS_BOX, oy + ih, p);
+            p.setShader(null);
+            p.setXfermode(null);
+            // the reflection: the icon upside down below it, fading out
+            c.save();
+            c.translate(0, GLASS_BOX * 2f);
+            c.scale(1, -1);
+            p.setAlpha(60);
+            rect.set(ox, oy, ox + iw, oy + ih);
+            c.drawBitmap(icon, null, rect, p);
+            c.restore();
+            p.setAlpha(255);
+            p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+            p.setShader(new LinearGradient(0, GLASS_BOX, 0, GLASS_BOX + refl,
+                    new int[] {Color.WHITE, 0}, null, Shader.TileMode.CLAMP));
+            c.drawRect(0, GLASS_BOX, GLASS_BOX, GLASS_BOX + refl, p);
+        }
+        glass.put(name, out);
+        return out;
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    Bitmap asset(String path) {
+        if (assets.containsKey(path)) return assets.get(path);
+        Bitmap b;
+        try (InputStream in = getContext().getAssets().open(path)) {
+            b = BitmapFactory.decodeStream(in);
+        } catch (Exception e) {
+            b = null;
+        }
+        assets.put(path, b);
+        return b;
+    }
+
+    /** Piecewise-linear lookup of ys at x over evenly spaced stops 0, 1, 2... */
+    private static float interp(float x, float[] ys) {
+        if (x <= 0) return ys[0];
+        int i = (int) x;
+        if (i >= ys.length - 1) return ys[ys.length - 1];
+        return ys[i] + (ys[i + 1] - ys[i]) * (x - i);
+    }
+
+    private static float interp(float x, float[] xs, float[] ys) {
+        if (x <= xs[0]) return ys[0];
+        for (int i = 0; i < xs.length - 1; i++) {
+            if (x <= xs[i + 1]) return ys[i] + (ys[i + 1] - ys[i]) * (x - xs[i]) / (xs[i + 1] - xs[i]);
+        }
+        return ys[ys.length - 1];
+    }
+
+    private static int withAlpha(int c, int a) {
+        int base = Color.alpha(c);
+        return (c & 0x00FFFFFF) | (Math.max(0, Math.min(255, base * a / 255)) << 24);
+    }
+}
