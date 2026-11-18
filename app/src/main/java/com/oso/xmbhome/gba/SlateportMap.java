@@ -167,13 +167,13 @@ final class SlateportMap {
         "##............#......###################",
         "#######...#####......###################",
         "#######...#####......#......############",
-        "#####.#...#.##S......########...###..###",
-        "##.#............................###..###",
-        "##.##...........................#S#..###",
-        "##......###.........#############.######",
-        "##.......###.#......#############.######",
-        "###############.##..#############.######",
-        "#########........#..#.............######",
+        "#####.#...#.##S......########........###",
+        "##.#............................##...###",
+        "##.##...........................##...###",
+        "##......###.........#########...#S...###",
+        "##.......###.#......#########........###",
+        "###############.##..############..######",
+        "#########........#..#..........#..######",
         "########.........#..#..........#..#.####",
         "########............................####",
         "########..#####.....................####",
@@ -295,7 +295,7 @@ final class SlateportMap {
         putSign(MapId.EXT, 26, 26, "OCEANIC MUSEUM - Exhibit closed for renovations.", null);
         putSign(MapId.EXT, 14, 51, "SLATEPORT MARKET - Browse Apps, Games, Media, Inputs, Themes & Settings!", null);
         putSign(MapId.EXT, 23, 39, "STERN'S SHIPYARD - Ferry hull dry-docked.", null);
-        putSign(MapId.EXT, 33, 53, "SLATEPORT LIGHTHOUSE - Guiding ships across Route 109.", null);
+        putSign(MapId.EXT, 33, 54, "SLATEPORT LIGHTHOUSE - Guiding ships across Route 109.", null);
         putSign(MapId.EXT, 15, 63, "SEASHORE HOUSE - Warm drinks, cool games, and ocean breezes!", null);
         putSign(MapId.EXT, 29, 68, "ROUTE 109 BEACH - Walk north to Slateport City or visit Seashore House!", null);
 
