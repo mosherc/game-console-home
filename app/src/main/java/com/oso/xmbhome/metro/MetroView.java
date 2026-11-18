@@ -14,6 +14,7 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 
+import com.oso.xmbhome.avatar.AvatarRenderer;
 import com.oso.xmbhome.core.Tween;
 import com.oso.xmbhome.xbox.Gamer;
 import com.oso.xmbhome.xbox.XboxNotice;
@@ -54,7 +55,9 @@ final class MetroView extends View {
     private static final float TAB_GAP = 186;
     /** Tiles of the pivots either side, at the screen's edges. */
     private static final float PEEK = 0.3f;
-    private static final int GREEN = Color.rgb(98, 184, 31);
+    private static final int GREEN = Color.rgb(70, 148, 40);
+    /** How far a selected tile grows, and how long it takes to rise or settle. */
+    private static final float LIFT_SCALE = 0.075f, LIFT_MS = 160;
     private static final int TAB_OFF = Color.rgb(138, 138, 140);
     /** A page: four tiles across, two rows on screen. */
     private static final float PAGE_W = 196, PAGE_COLS = 4;
@@ -74,6 +77,15 @@ final class MetroView extends View {
     private final Bitmap gamerpic = Gamer.picture();
     private final XboxNotice notices;
     private final Shader artShade = new LinearGradient(0, 0, 0, 1, new int[] {0, 0x8C000000}, null, Shader.TileMode.CLAMP);
+    /** Over a green tile: a touch lighter at the top, a touch darker at the bottom. */
+    private final Shader greenShade = new LinearGradient(0, 0, 0, 1, new int[] {0x1AFFFFFF, 0, 0x1C000000},
+            new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP);
+    /** A selected tile's sheen, catching the light at its top left. */
+    private final Shader sheen = new LinearGradient(0, 0, 1, 1, new int[] {0x40FFFFFF, 0x12FFFFFF, 0},
+            new float[] {0, 0.3f, 0.62f}, Shader.TileMode.CLAMP);
+    private final Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final List<Tile> lifted = new ArrayList<>();
+    private long lastFrame;
 
     private List<MetroTab> tabs = new ArrayList<>();
     private int current;
@@ -308,6 +320,8 @@ final class MetroView extends View {
         long now = SystemClock.uptimeMillis();
         boolean anim = camera.step(now) | deep.step(now) | pageScroll.step(now) | curtain.step(now);
         anim |= notices.active();
+        anim |= stepLifts(lastFrame == 0 ? 16 : Math.min(50, now - lastFrame));
+        lastFrame = now;
         float k = getWidth() / W;
         if (curtain.value >= 1 || tabs.isEmpty()) {
             canvas.drawColor(Color.BLACK);
@@ -335,6 +349,30 @@ final class MetroView extends View {
         if (anim) postInvalidateOnAnimation();
     }
 
+    /** Eases every tile toward lifted (the selected one) or flat. True while any is still moving. */
+    private boolean stepLifts(long dt) {
+        float step = dt / LIFT_MS;
+        boolean moving = false;
+        for (int i = 0; i < tabs.size(); i++) {
+            MetroTab t = tabs.get(i);
+            moving |= stepLifts(t, i == current && page == null ? t.focus : -1, step);
+        }
+        if (page != null) moving |= stepLifts(page, page.focus, step);
+        return moving;
+    }
+
+    private static boolean stepLifts(MetroTab t, int focus, float step) {
+        boolean moving = false;
+        for (int j = 0; j < t.tiles.size(); j++) {
+            Tile tile = t.tiles.get(j);
+            float want = j == focus ? 1 : 0;
+            if (tile.lift == want) continue;
+            tile.lift = want > tile.lift ? Math.min(want, tile.lift + step) : Math.max(want, tile.lift - step);
+            moving = true;
+        }
+        return moving;
+    }
+
     /** Places the live avatar over the social pivot's avatar tile, following the slide. */
     private void reportAvatar() {
         int si = -1;
@@ -348,7 +386,10 @@ final class MetroView extends View {
         float sx = getWidth() / W, sy = getHeight() / H;
         float ox = tabX[si] - camera.value;
         float a = Math.min(1, closeness(si) * 1.6f) * (1 - deep.value) * (1 - curtain.value);
-        listener.onAvatar(a, (ox + box.x) * sx, (TOP + box.y) * sy, box.w * sx, box.h * sy);
+        // the renderer puts the floor FLOOR up from the view's bottom; stretch the view down past the box so
+        // the feet land on the box's bottom edge (the bottom row of tiles), with room below for the shadow
+        float h = box.h / (1 - AvatarRenderer.FLOOR);
+        listener.onAvatar(a, (ox + box.x) * sx, (TOP + box.y) * sy, box.w * sx, h * sy);
     }
 
     /** How near pivot i is to the middle of the screen: 1 there, 0 a pivot or more away. */
@@ -394,11 +435,41 @@ final class MetroView extends View {
             if (ox > W || ox + t.width() < 0) continue;
             float c = closeness(i);
             int a = Math.round(alpha * (PEEK + (1 - PEEK) * Math.min(1, c * 1.6f)));
-            boolean live = i == current && camera.value == camera.to;
-            for (int j = 0; j < t.tiles.size(); j++) {
-                drawTile(canvas, t.tiles.get(j), ox, TOP, a, k, live && j == t.focus);
-            }
+            drawTiles(canvas, t, ox, TOP, a, k);
         }
+    }
+
+    /** A tab's tiles, flat ones first so a rising (or settling) one draws over its neighbours. */
+    private void drawTiles(Canvas canvas, MetroTab t, float ox, float oy, int alpha, float k) {
+        lifted.clear();
+        for (Tile tile : t.tiles) {
+            if (tile.lift > 0) lifted.add(tile);
+            else drawTile(canvas, tile, ox, oy, alpha, k);
+        }
+        if (lifted.size() > 1) lifted.sort((p, q) -> Float.compare(p.lift, q.lift));
+        for (Tile tile : lifted) drawLifted(canvas, tile, ox, oy, alpha, k);
+    }
+
+    /** As the console: the selected tile grows from its middle, casts a soft shadow and catches a sheen. */
+    private void drawLifted(Canvas canvas, Tile t, float ox, float oy, int alpha, float k) {
+        float x = ox + t.x, y = oy + t.y;
+        if (x > W || x + t.w < 0 || alpha <= 0) return;
+        float e = t.lift * t.lift * (3 - 2 * t.lift);
+        float s = 1 + LIFT_SCALE * e;
+        canvas.save();
+        canvas.scale(s, s, x + t.w / 2, y + t.h / 2);
+        int sa = Math.round(150 * e * alpha / 255f);
+        shadow.setColor(Color.argb(sa, 0, 0, 0));
+        shadow.setShadowLayer(16 * e + 0.5f, 0, 5 * e, Color.argb(sa, 0, 0, 0));
+        canvas.drawRect(x, y, x + t.w, y + t.h, shadow);
+        drawTile(canvas, t, ox, oy, alpha, k);
+        canvas.translate(x, y);
+        canvas.scale(t.w, t.h);
+        fill.setShader(sheen);
+        fill.setAlpha(Math.round(alpha * e));
+        canvas.drawRect(0, 0, 1, 1, fill);
+        fill.setShader(null);
+        canvas.restore();
     }
 
     private void drawPage(Canvas canvas, float k, int alpha) {
@@ -411,9 +482,9 @@ final class MetroView extends View {
         float left = (W - (PAGE_W * PAGE_COLS + GAP * (PAGE_COLS - 1))) / 2;
         XboxNotice.sharp(canvas, text, p.label, left, 165, k);
         canvas.save();
-        canvas.clipRect(0, TOP - 6, W, TOP + 2 * ROW + GAP + 6);
+        canvas.clipRect(0, TOP - 24, W, TOP + 2 * ROW + GAP + 24);
         float oy = TOP - pageScroll.value * (ROW + GAP);
-        for (int j = 0; j < p.tiles.size(); j++) drawTile(canvas, p.tiles.get(j), 0, oy, alpha, k, j == p.focus);
+        drawTiles(canvas, p, 0, oy, alpha, k);
         canvas.restore();
         // more rows below, or above: a faint arrow, as the console's scroll hints
         int rows = (p.tiles.size() + (int) PAGE_COLS - 1) / (int) PAGE_COLS;
@@ -424,7 +495,7 @@ final class MetroView extends View {
         if (p.scroll > 0) XboxNotice.sharp(canvas, text, "▴", W / 2, TOP - 12, k);
     }
 
-    private void drawTile(Canvas canvas, Tile t, float ox, float oy, int alpha, float k, boolean focused) {
+    private void drawTile(Canvas canvas, Tile t, float ox, float oy, int alpha, float k) {
         float x = ox + t.x, y = oy + t.y;
         if (x > W || x + t.w < 0 || alpha <= 0) return;
         switch (t.kind) {
@@ -455,18 +526,20 @@ final class MetroView extends View {
             default:
                 break;
         }
-        if (focused) {
-            line.setStrokeWidth(2.5f);
-            line.setColor(withAlpha(Color.WHITE, alpha));
-            rect.set(x - 0.75f, y - 0.75f, x + t.w + 0.75f, y + t.h + 0.75f);
-            canvas.drawRect(rect, line);
-        }
     }
 
     private void drawGreen(Canvas canvas, Tile t, float x, float y, int alpha, float k) {
         fill.setColor(withAlpha(t.dim ? blend(GREEN, Color.rgb(52, 56, 59), 0.45f) : GREEN, alpha));
         rect.set(x, y, x + t.w, y + t.h);
         canvas.drawRect(rect, fill);
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.scale(t.w, t.h);
+        fill.setShader(greenShade);
+        fill.setAlpha(alpha);
+        canvas.drawRect(0, 0, 1, 1, fill);
+        fill.setShader(null);
+        canvas.restore();
         int inner = t.dim ? alpha * 110 / 255 : alpha;
         Bitmap icon = t.icon != null ? asset("metro/icons/" + t.icon + ".png") : null;
         if (icon != null) {
@@ -558,15 +631,44 @@ final class MetroView extends View {
         line.setStrokeCap(Paint.Cap.BUTT);
     }
 
-    /** The gamertag and gamer picture, top right. */
+    /** Top right, as the console: friends online, messages, gamerscore and the gamer picture. */
     private void drawHeader(Canvas canvas, float k) {
+        rect.set(1146, 60, 1176, 90);
+        canvas.drawBitmap(gamerpic, null, rect, img);
         text.setTypeface(regular);
         text.setTextSize(tagSize);
         text.setTextAlign(Paint.Align.RIGHT);
         text.setColor(Color.WHITE);
-        XboxNotice.sharp(canvas, text, Gamer.GAMERTAG, 1134, 82, k);
-        rect.set(1146, 60, 1176, 90);
-        canvas.drawBitmap(gamerpic, null, rect, img);
+        float x = 1134;
+        x = headerItem(canvas, k, x, "blades/icons/gscore.png", Gamer.GAMERSCORE, true);
+        x = headerItem(canvas, k, x - 22, "metro/icons/mail.png", String.valueOf(Gamer.MESSAGES), false);
+        headerItem(canvas, k, x - 22, "metro/icons/friends.png", String.valueOf(Gamer.FRIENDS_ONLINE), false);
+    }
+
+    /**
+     * One header figure ending at x: an icon then a number, or (the gamerscore) the number then its G.
+     * Returns the left edge it took up.
+     */
+    private float headerItem(Canvas canvas, float k, float x, String icon, String value, boolean iconAfter) {
+        Bitmap b = asset(icon);
+        float ih = 20, iw = b == null ? 0 : ih * b.getWidth() / b.getHeight(), cy = 75;
+        if (iconAfter) {
+            if (b != null) {
+                rect.set(x - iw, cy - ih / 2, x, cy + ih / 2);
+                canvas.drawBitmap(b, null, rect, img);
+                x -= iw + 5;
+            }
+            XboxNotice.sharp(canvas, text, value, x, 82, k);
+            return x - text.measureText(value);
+        }
+        XboxNotice.sharp(canvas, text, value, x, 82, k);
+        x -= text.measureText(value) + 6;
+        if (b != null) {
+            rect.set(x - iw, cy - ih / 2, x, cy + ih / 2);
+            canvas.drawBitmap(b, null, rect, img);
+            x -= iw;
+        }
+        return x;
     }
 
     /** A Select, Y Search, bottom left. */

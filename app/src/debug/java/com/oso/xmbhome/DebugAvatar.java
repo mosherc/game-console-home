@@ -25,7 +25,7 @@ import java.nio.ByteOrder;
  * be checked without a TextureView on the TV. The normal SNAPSHOT can't see GL content.
  *
  * {@code adb shell am broadcast -a com.oso.xmbhome.AVATAR -p com.oso.xmbhome --es clip "standing around"
- * --es name av --ei frames 6 --ef yaw 180}, then pull /sdcard/Android/data/com.oso.xmbhome/files/av*.png.
+ * --es name av --ei frames 6}, then pull /sdcard/Android/data/com.oso.xmbhome/files/av*.png.
  */
 public final class DebugAvatar extends BroadcastReceiver {
     private static final String TAG = "DebugAvatar";
@@ -52,8 +52,8 @@ public final class DebugAvatar extends BroadcastReceiver {
         if (clipName == null) clipName = "standing around";
         String name = i.getStringExtra("name");
         if (name == null) name = "avatar";
-        float yaw = i.getFloatExtra("yaw", 180f);
-        float fovy = i.getFloatExtra("fovy", 20f), fit = i.getFloatExtra("fit", 1.12f);
+        float yaw = i.getFloatExtra("yaw", 0f);
+        float fovy = i.getFloatExtra("fovy", 20f), fit = i.getFloatExtra("fit", 1.32f);
         float aim = i.getFloatExtra("aim", 0.5f), eye = i.getFloatExtra("eye", 0.1f);
         Log.i(TAG, "w=" + w + " h=" + h + " frames=" + frames + " clip=" + clipName + " name=" + name
                 + " yaw=" + yaw + " fovy=" + fovy + " fit=" + fit + " aim=" + aim + " eye=" + eye);

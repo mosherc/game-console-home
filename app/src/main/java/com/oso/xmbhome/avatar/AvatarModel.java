@@ -202,10 +202,11 @@ final class AvatarModel {
      * carryable prop (any skin past the first) is drawn only when includeProp is set, so the figure stands
      * alone in the idle and gets its horse only during the Warhorse clip.
      */
-    void draw(int uTex, boolean includeProp) {
+    void draw(int uTex, int uGamma, float figureGamma, float propGamma, boolean includeProp) {
         for (int p = 0; p < vao.length; p++) {
             int s = skinOfPrim[p];
             if (s > 0 && !includeProp) continue;
+            GLES30.glUniform1f(uGamma, s > 0 ? propGamma : figureGamma);
             if (s >= 0) GLES30.glBindBufferBase(GLES30.GL_UNIFORM_BUFFER, 0, skinUbo[s]);
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texOfPrim[p]);

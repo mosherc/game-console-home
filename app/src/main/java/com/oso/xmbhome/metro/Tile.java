@@ -34,6 +34,8 @@ final class Tile {
     /** ART: the colour its banner is letterboxed in, worked out once. */
     int fill;
     boolean fillKnown;
+    /** 0 at rest, 1 selected: the tile rises out of the grid (larger, a shadow, a sheen). Animated. */
+    float lift;
 
     Tile(Kind kind, String title) {
         this.kind = kind;

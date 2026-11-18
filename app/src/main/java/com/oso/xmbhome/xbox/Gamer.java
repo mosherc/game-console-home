@@ -10,6 +10,8 @@ import android.graphics.Shader;
 /** The player every Xbox theme shows: one made-up profile, as there's no Xbox LIVE here. */
 public final class Gamer {
     public static final String GAMERTAG = "XxN00bSl4yerxX", GAMERSCORE = "42069";
+    /** The dashboard header's counts: nobody online and an empty inbox, as there's no Xbox LIVE here. */
+    public static final int FRIENDS_ONLINE = 0, MESSAGES = 0;
 
     private Gamer() { }
 
