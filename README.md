@@ -97,6 +97,9 @@ the controls:
 | Q / E | Previous / next (LB / RB) |
 | Tab | Start |
 
+In the PlayStation 2 theme the PS2's own buttons map as: Enter is ✕, Esc is ○, M or Y is △, and X is □.
+On the remote, Menu or the green button is △, and the yellow button is □.
+
 To try it on a Mac without the TV, run it in an Android TV emulator and install with
 `TV=emulator-5554 sh tools/install-tv.sh`.
 

@@ -79,3 +79,22 @@ only and isn't covered by this project's licence.
     authentic GBA UI, door, wall bump, escalator, PC, and shop sound effects (`res/raw/gba_*.wav`).
   - **KHInsider** ([Pokemon Emerald Remastered Complete Original Soundtrack](https://downloads.khinsider.com/game-soundtracks/album/pokemon-emerald-remastered-complete-original-soundtrack)):
     Slateport City, Route 104 (for Route 109), Pokemon Center, and Poke Mart background music (`res/raw/gba_bgm_*.m4a`).
+
+## PlayStation 2 theme
+
+Private, non-commercial fan recreation. PlayStation and PlayStation 2 are trademarks of Sony Interactive
+Entertainment; this project isn't affiliated with or endorsed by Sony. Sony's startup sound is used for private
+use only and isn't covered by this project's licence.
+
+- **Saud** ([imsaud.me](https://www.imsaud.me)): the main menu's ring of lights (each light's position worked
+  out from the time of day through the same rotations), the crystal clock's layout (twelve hexagonal rods,
+  the hour's rod lit, the wheel tilting with the time, five tumbling cubes), the CRT overlay, and the menu
+  sounds and ambience (`res/raw/ps2_move`, `ps2_enter`, `ps2_back`, `ps2_cube`, `ps2_ambience`).
+- **PS2UI** by **t1mdurden** ([github.com/t1mdurden/ps2ui](https://github.com/t1mdurden/ps2ui), MIT): the
+  research notes on the system menu's colours, grounds, button glyphs and screen-change timings.
+- **Reference footage**: a console's startup through its menus on YouTube
+  ([HUyRfqJew1A](https://www.youtube.com/watch?v=HUyRfqJew1A)), whose audio is the startup sound
+  (`res/raw/ps2_boot.ogg`) and which the tower field, System Configuration and Version Information are
+  measured from; and two more captures the main menu, Browser and System Configuration layouts are measured
+  from ([Nc_sozaAmdI](https://www.youtube.com/watch?v=Nc_sozaAmdI),
+  [SePr14RRVRQ](https://www.youtube.com/watch?v=SePr14RRVRQ)).

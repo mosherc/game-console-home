@@ -26,6 +26,7 @@ import com.oso.gameconsolehome.xbox.XboxLive;
 import com.oso.gameconsolehome.themes.gba.GbaTheme;
 import com.oso.gameconsolehome.themes.metro.MetroTheme;
 import com.oso.gameconsolehome.themes.nxe.NxeTheme;
+import com.oso.gameconsolehome.themes.ps2.Ps2Theme;
 import com.oso.gameconsolehome.themes.xmb.XmbTheme;
 
 import java.util.ArrayList;
@@ -55,6 +56,7 @@ public class MainActivity extends Activity implements Theme.Host {
     /** Every theme, in rotation order. */
     private static final List<Entry> REGISTRY = Arrays.asList(
             new Entry(XmbTheme.ID, XmbTheme.TITLE, XmbTheme::new),
+            new Entry(Ps2Theme.ID, Ps2Theme.TITLE, Ps2Theme::new),
             new Entry(BladesTheme.ID, BladesTheme.TITLE, BladesTheme::new),
             new Entry(NxeTheme.ID, NxeTheme.TITLE, NxeTheme::new),
             new Entry(MetroTheme.ID, MetroTheme.TITLE, MetroTheme::new),

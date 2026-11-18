@@ -5,6 +5,8 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <!-- Network > Internet Browser -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- PS2 System Configuration shows whether the TV is online -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Options > Delete: asks Android to uninstall an app (Android shows its own confirmation) -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 

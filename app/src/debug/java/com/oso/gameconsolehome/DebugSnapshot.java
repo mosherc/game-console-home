@@ -49,6 +49,8 @@ public final class DebugSnapshot extends BroadcastReceiver {
         };
         Theme theme = MainActivity.create(i.getStringExtra("theme"));
         View v = theme.createView(host);
+        // "intro": capture the startup instead of the menu ("settle" picks the moment)
+        if (i.getBooleanExtra("intro", false)) theme.playIntro();
         int w = i.getIntExtra("width", 1920), h = i.getIntExtra("height", 1080);
         v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
