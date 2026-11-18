@@ -91,6 +91,7 @@ final class EmeraldView extends View {
     private final Bitmap mayBmp;
     private final Bitmap npcsBmp;
     private final Bitmap umbrellasBmp;
+    private final Bitmap roofsBmp;
 
     private static final int[][] UMBRELLAS = {
         {18, 62, 0}, {24, 62, 0}, {12, 66, 0},
@@ -166,6 +167,7 @@ final class EmeraldView extends View {
         mayBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/may.png");
         npcsBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/npcs.png");
         umbrellasBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/umbrellas.png");
+        roofsBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/roofs.png");
 
         curtain.set(0);
         bannerStartMs = SystemClock.uptimeMillis();
@@ -406,6 +408,10 @@ final class EmeraldView extends View {
             blitMapPatch(c, mapBmp, 17 * TILE, 7 * TILE, 21 * TILE, 8 * TILE + 13);
             // Slateport Market North Gatehouse peach canopy roof
             blitMapPatch(c, mapBmp, 8 * TILE, 30 * TILE, 13 * TILE, 31 * TILE + 13);
+            // Sloped building roof overhangs (walk smoothly behind Fan Club, PokeMart, Lighthouse)
+            blitAtlasPatch(c, roofsBmp, 0, 0, 80, 16, 2 * TILE, 22 * TILE);
+            blitAtlasPatch(c, roofsBmp, 0, 16, 64, 32, 12 * TILE, 23 * TILE);
+            blitAtlasPatch(c, roofsBmp, 0, 32, 32, 48, 32 * TILE, 51 * TILE);
             // Route 109 beach umbrella canopies drawn above May and strolling beachgoers
             for (int[] u : UMBRELLAS) {
                 int sx = u[2] * 32;
@@ -430,6 +436,12 @@ final class EmeraldView extends View {
         srcR.set(l, t, r, b);
         dstR.set(l, t, r, b);
         c.drawBitmap(mapBmp, srcR, dstR, bmpPaint);
+    }
+
+    private void blitAtlasPatch(Canvas c, Bitmap atlas, int sl, int st, int sr, int sb, int dl, int dt) {
+        srcR.set(sl, st, sr, sb);
+        dstR.set(dl, dt, dl + (sr - sl), dt + (sb - st));
+        c.drawBitmap(atlas, srcR, dstR, bmpPaint);
     }
 
     private String computeContextHint() {
