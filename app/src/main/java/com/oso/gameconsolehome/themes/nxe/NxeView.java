@@ -101,7 +101,7 @@ final class NxeView extends View {
     private final Tween list = new Tween();
     /** Black over everything: launching an app, the screen saver, the boot. */
     final Tween curtain = new Tween();
-    private boolean longFired;
+    private boolean longFired, pressed;
     private boolean signedIn = true;
     /** The row fading out, and when; when the current row started (or starts) coming in. */
     private Channel leaving;
@@ -230,13 +230,20 @@ final class NxeView extends View {
         if (channels.isEmpty()) return false;
         if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_BUTTON_A) {
             Pane p = focused();
-            if (down && e.getRepeatCount() == 0) longFired = false;
+            // a press that began elsewhere (the Guide, which acts on key down) isn't a select here
+            if (down && e.getRepeatCount() == 0) {
+                longFired = false;
+                pressed = true;
+            }
             // held: the options, as the Menu button would
             if (down && e.getRepeatCount() > 0 && !longFired && p != null && p.pkg != null) {
                 longFired = true;
                 listener.onOptions(p);
             }
-            if (!down && !longFired && !e.isCanceled() && p != null) listener.onSelect(p);
+            if (!down) {
+                if (pressed && !longFired && !e.isCanceled() && p != null) listener.onSelect(p);
+                pressed = false;
+            }
             return true;
         }
         if (!down) return k != KeyEvent.KEYCODE_HOME;
@@ -426,6 +433,7 @@ final class NxeView extends View {
         switch (p.kind) {
             case ART: drawArt(canvas, p, ai, k * scale); break;
             case GAMER_CARD: drawCard(canvas, p, ai, k * scale); break;
+            case FRIEND: drawFriend(canvas, p, ai, k * scale); break;
             default: drawGreen(canvas, p, ai, k * scale); break;
         }
         // a hairline of light along the top edge
@@ -465,7 +473,7 @@ final class NxeView extends View {
     }
 
     private void drawArt(Canvas canvas, Pane p, int alpha, float k) {
-        Bitmap b = p.art;
+        Bitmap b = p.art != null ? p.art : p.game != null ? p.game.art() : null;
         if (b == null) {
             drawGreen(canvas, p, alpha, k);
             return;
@@ -513,12 +521,44 @@ final class NxeView extends View {
         text.setTextSize(subSize * 0.85f);
         text.setColor(withAlpha(0xD8FFFFFF, alpha));
         XboxNotice.sharp(canvas, text, "Latest Games", 16, 108, k);
-        if (p.art != null) {
+        // the last three games played, their box art side by side
+        float x = 16;
+        img.setAlpha(alpha);
+        java.util.List<Gamer.Game> games = Gamer.games();
+        for (int i = 0; i < Math.min(3, games.size()); i++) {
+            Bitmap b = games.get(i).art();
+            if (b == null) continue;
+            float w = 66f * b.getWidth() / b.getHeight();
+            rect.set(x, 118, x + w, 184);
+            canvas.drawBitmap(b, null, rect, img);
+            x += w + 6;
+        }
+        if (games.isEmpty() && p.art != null) {
             rect.set(16, 118, 76, 178);
-            img.setAlpha(alpha);
             canvas.drawBitmap(p.art, null, rect, img);
         }
         img.setAlpha(255);
+        drawLabel(canvas, p.title, p.subtitle, alpha, k);
+    }
+
+    /** A friend: their gamer picture, framed, above their gamertag and what they're doing. */
+    private void drawFriend(Canvas canvas, Pane p, int alpha, float k) {
+        drawGreenBase(canvas, alpha);
+        Gamer.Friend f = p.friend;
+        float s = 150, l = (PANE_W - s) / 2, t = 44;
+        fill.setColor(withAlpha(0x60FFFFFF, alpha));
+        canvas.drawRect(l - 4, t - 4, l + s + 4, t + s + 4, fill);
+        rect.set(l, t, l + s, t + s);
+        img.setAlpha(alpha);
+        canvas.drawBitmap(f.picture(), null, rect, img);
+        img.setAlpha(255);
+        if (f.online) {
+            // the online dot, at the picture's corner
+            fill.setColor(withAlpha(Color.rgb(140, 230, 40), alpha));
+            canvas.drawCircle(l + s - 2, t + s - 2, 11, fill);
+            fill.setColor(withAlpha(Color.WHITE, alpha));
+            canvas.drawCircle(l + s - 2, t + s - 2, 5, fill);
+        }
         drawLabel(canvas, p.title, p.subtitle, alpha, k);
     }
 

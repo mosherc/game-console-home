@@ -15,6 +15,8 @@ final class Blade {
         String icon;
         /** An app's banner or icon, shown at the top right while the row is selected. */
         Bitmap art;
+        /** Art read only when it's wanted (box art, gamer pictures): used when art is null. */
+        Supplier<Bitmap> artSource;
         /** Text shown at the right while the row is selected. */
         String desc;
         /** A setting's current value, at the right of the row. */
@@ -28,6 +30,8 @@ final class Blade {
         String music;
         /** What the Open Tray bar remembers when this row is launched ("input:..." or "app:..."). */
         String trayKey;
+
+        Bitmap art() { return art != null ? art : artSource != null ? artSource.get() : null; }
 
         Row(String title, String icon, String desc) {
             this.title = title;

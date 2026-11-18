@@ -179,7 +179,7 @@ public final class MetroTheme implements Theme {
     private MetroTab social() {
         MetroTab t = new MetroTab("social", "social");
         float s = (R2 - 2 * G) / 3;
-        t.add(green("Friends", "friends", this::noLive).at(0, 0, 150, s));
+        t.add(green("Friends", "friends", this::openFriends).at(0, 0, 150, s));
         t.add(green("My Social Apps", "myapps", this::noLive).at(0, s + G, 150, s));
         t.add(green("Sign In/Out", "signin", this::noLive).at(0, 2 * (s + G), 150, s));
         t.add(new Tile(Tile.Kind.PROFILE, null).at(177, 4, 120, 50));
@@ -300,6 +300,8 @@ public final class MetroTheme implements Theme {
         Tile c = new Tile(t.kind, t.title);
         c.icon = t.icon;
         c.art = t.art;
+        c.game = t.game;
+        c.friend = t.friend;
         c.dim = t.dim;
         c.action = t.action;
         c.pkg = t.pkg;
@@ -367,6 +369,31 @@ public final class MetroTheme implements Theme {
         Intent store = host.catalog().launchIntentFor(STORE);
         if (store != null) launch(store, STORE, null);
         else notice("Marketplace isn't", "available on this TV.");
+    }
+
+    /** The real friends, those online first; Xbox LIVE's answer until a profile has been fetched. */
+    private void openFriends() {
+        List<Tile> l = new ArrayList<>();
+        for (Gamer.Friend f : Gamer.friends()) {
+            Tile t = new Tile(Tile.Kind.ART, f.tag);
+            t.friend = f;
+            t.action = () -> notice(f.tag, f.presence);
+            l.add(t);
+        }
+        if (l.isEmpty()) noLive();
+        else view.openPage(page("friends", l));
+    }
+
+    /** The Xbox 360 games played, the most recent first, by their box art. */
+    private List<Tile> gameTiles() {
+        List<Tile> l = new ArrayList<>();
+        for (Gamer.Game g : Gamer.games()) {
+            Tile t = new Tile(Tile.Kind.ART, g.name);
+            t.game = g;
+            t.action = () -> notice(g.name, g.achievements + " of " + g.totalAchievements + " achievements");
+            l.add(t);
+        }
+        return l;
     }
 
     private void noLive() { notice("Xbox LIVE isn't", "available on this TV."); }
@@ -540,6 +567,17 @@ public final class MetroTheme implements Theme {
     private void guideRow(String row) {
         Catalog cat = host.catalog();
         switch (row) {
+            case "Achievements": {
+                List<Tile> games = gameTiles();
+                if (games.isEmpty()) {
+                    noLive();
+                    break;
+                }
+                guide.close();
+                view.showTab("games");
+                view.openPage(page("achievements", games));
+                break;
+            }
             case "Xbox Home":
                 guide.close();
                 view.showTab("home");

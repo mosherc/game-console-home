@@ -168,7 +168,17 @@ public final class NxeTheme implements Theme {
 
     private Channel friends() {
         Channel c = new Channel("friends", "Friends");
-        c.add(dead("Friends", "friends").sub(Gamer.friendsOnline() + " Online"));
+        List<Gamer.Friend> all = Gamer.friends();
+        c.add(dead("Friends", "friends").sub(all.isEmpty() ? Gamer.friendsOnline() + " Online"
+                : Gamer.friendsOnline() + " of " + all.size() + " Online"));
+        // each friend, those online first
+        for (Gamer.Friend f : all) {
+            Pane p = new Pane(Pane.Kind.FRIEND, f.tag).sub(f.presence);
+            p.friend = f;
+            p.dead = true;
+            p.action = () -> notice(f.tag, f.presence);
+            c.add(p);
+        }
         c.add(dead("Messages", "mail").sub(Gamer.messages() + " New"));
         c.add(dead("Party", "party"));
         c.add(dead("Private Chat", "chat"));
@@ -509,6 +519,7 @@ public final class NxeTheme implements Theme {
             case "Family Settings": sfx.play(inactive); notice("Family Settings aren't", "available on this TV."); return;
             case "Turn Off Console": sfx.play(inactive); notice("Turn off the TV", "with your remote."); return;
             case NxeGuide.SIGN_OUT: sfx.play(inactive); notice("You can't sign out", "on this TV."); return;
+            case "Achievements": guideLibrary("Achievements", gamePanes()); return;
             default: sfx.play(inactive); noLive();
         }
     }
@@ -523,6 +534,19 @@ public final class NxeTheme implements Theme {
         guide.close();
         toChannel(HOME);
         openLibrary(title, panes);
+    }
+
+    /** The Xbox 360 games played, the most recent first, with their box art and achievement progress. */
+    private List<Pane> gamePanes() {
+        List<Pane> l = new ArrayList<>();
+        for (Gamer.Game g : Gamer.games()) {
+            Pane p = new Pane(Pane.Kind.ART, g.name).sub(g.progress());
+            p.game = g;
+            p.dead = true;
+            p.action = () -> notice(g.name, g.achievements + " of " + g.totalAchievements + " achievements");
+            l.add(p);
+        }
+        return l;
     }
 
     /** What was played last, most recent first. */

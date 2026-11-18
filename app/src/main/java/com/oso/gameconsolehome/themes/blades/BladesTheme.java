@@ -169,11 +169,12 @@ public final class BladesTheme implements Theme {
         live.logo = Blade.Logo.LIVE;
         live.liveTile = true;
         live.rows.add(row("Messages", "live_mail.png", LIVE_PITCH, this::noLive));
-        live.rows.add(row("Friends", "live_friends.png", LIVE_PITCH, this::noLive));
+        live.rows.add(friendsRow());
         live.rows.add(row("Chat and IM", "live_chat.png", LIVE_PITCH, this::noLive));
         blades.add(live);
 
         Blade games = new Blade("games", "games", "Games", GAMES);
+        if (!Gamer.games().isEmpty()) games.rows.add(achievementsRow());
         games.bandTones = GAMES_BANDS;
         games.bodyColor = Color.rgb(77, 176, 68);
         games.card = gamerCard();
@@ -467,9 +468,39 @@ public final class BladesTheme implements Theme {
         guide.open();
     }
 
+    /** Friends: the real ones, those online first, each with their picture; Xbox LIVE's answer without a profile. */
+    private Blade.Row friendsRow() {
+        java.util.List<Gamer.Friend> all = Gamer.friends();
+        if (all.isEmpty()) return row("Friends", "live_friends.png", LIVE_PITCH, this::noLive);
+        Blade.Row r = row("Friends", "live_friends.png", Gamer.friendsOnline() + " of " + all.size() + " friends online.", null);
+        r.children = new ArrayList<>();
+        for (Gamer.Friend f : all) {
+            Blade.Row fr = row(f.tag, "ico_32x_Friend.png", f.presence + "\nGamerscore " + f.score, () -> notice(f.tag, f.presence));
+            fr.artSource = f::picture;
+            r.children.add(fr);
+        }
+        return r;
+    }
+
+    /** Achievements: the Xbox 360 games played, the most recent first, with box art and progress. */
+    private Blade.Row achievementsRow() {
+        Blade.Row r = row("Achievements", "games_achievements.png",
+                Gamer.achievements() + " achievements unlocked.\nGamerscore " + Gamer.score() + ".", null);
+        r.children = new ArrayList<>();
+        for (Gamer.Game g : Gamer.games()) {
+            Blade.Row gr = row(g.name, "ico_32x_achievements_white.png",
+                    g.achievements + " of " + g.totalAchievements + " achievements\n" + g.gamerscore + " of " + g.totalGamerscore + " Gamerscore",
+                    () -> notice(g.name, g.achievements + " of " + g.totalAchievements + " achievements"));
+            gr.artSource = g::art;
+            r.children.add(gr);
+        }
+        return r;
+    }
+
     /** The gamer card, as a stop above a blade's rows: A on it opens the Guide, as the console's did. */
     private Blade.Row gamerCard() {
-        Blade.Row r = new Blade.Row(Gamer.tag(), null, "Your gamer card.\nPress A to open the Xbox Guide.");
+        String bio = Gamer.bio().isEmpty() ? "Your gamer card." : Gamer.bio();
+        Blade.Row r = new Blade.Row(Gamer.tag(), null, bio + "\nPress A to open the Xbox Guide.");
         r.action = this::openGuide;
         return r;
     }

@@ -99,7 +99,7 @@ final class MetroView extends View {
     /** Black over everything: launching an app, the screen saver, the boot. */
     final Tween curtain = new Tween();
     private MetroTab page;
-    private boolean longFired;
+    private boolean longFired, pressed;
 
     MetroView(Context c, Listener l) {
         super(c);
@@ -230,13 +230,20 @@ final class MetroView extends View {
         if (tabs.isEmpty()) return false;
         if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_BUTTON_A) {
             Tile t = focused();
-            if (down && e.getRepeatCount() == 0) longFired = false;
+            // a press that began elsewhere (the Guide, which acts on key down) isn't a select here
+            if (down && e.getRepeatCount() == 0) {
+                longFired = false;
+                pressed = true;
+            }
             // held: the options, as the Menu button would
             if (down && e.getRepeatCount() > 0 && !longFired && t != null && t.pkg != null) {
                 longFired = true;
                 listener.onOptions(t);
             }
-            if (!down && !longFired && !e.isCanceled() && t != null) listener.onSelect(t);
+            if (!down) {
+                if (pressed && !longFired && !e.isCanceled() && t != null) listener.onSelect(t);
+                pressed = false;
+            }
             return true;
         }
         if (!down) return k != KeyEvent.KEYCODE_HOME;
@@ -571,7 +578,7 @@ final class MetroView extends View {
     }
 
     private void drawArt(Canvas canvas, Tile t, float x, float y, int alpha, float k) {
-        Bitmap b = t.art;
+        Bitmap b = t.art != null ? t.art : t.game != null ? t.game.art() : t.friend != null ? t.friend.picture() : null;
         if (b == null) {
             drawGreen(canvas, t, x, y, alpha, k);
             return;

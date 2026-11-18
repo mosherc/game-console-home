@@ -773,14 +773,15 @@ final class BladesView extends View {
         }
         // right side: the row's art (or the blade's logo), then what the row is
         float descTop = 128;
-        if (sel != null && sel.art != null) {
-            drawArt(canvas, sel.art, descX, 100, 380, 140, a);
+        Bitmap selArt = sel != null ? sel.art() : null;
+        if (selArt != null) {
+            drawArt(canvas, selArt, descX, 100, 380, 140, a);
             descTop = 279;
         } else if (b.logo != Blade.Logo.NONE) {
             drawLogo(canvas, b.logo, descX, 100, 380, 140, a);
             descTop = 279;
         }
-        if (sel != null) drawDesc(canvas, sel, descX, descTop, faceR - descX - 40, ink, a, b.logo != Blade.Logo.NONE || sel.art != null);
+        if (sel != null) drawDesc(canvas, sel, descX, descTop, faceR - descX - 40, ink, a, b.logo != Blade.Logo.NONE || selArt != null);
         drawHints(canvas, faceL, faceR, sel != null && sel.pkg != null, false, a);
     }
 

@@ -4,7 +4,7 @@ import android.graphics.Bitmap;
 
 /** One pane in an NXE channel: a green pane with a glass icon, an app's art, or the gamer card. */
 final class Pane {
-    enum Kind { GREEN, ART, GAMER_CARD }
+    enum Kind { GREEN, ART, GAMER_CARD, FRIEND }
 
     final Kind kind;
     final String title;
@@ -13,6 +13,9 @@ final class Pane {
     /** An icon in assets/metro/icons, or null. */
     String icon;
     Bitmap art;
+    /** A real game played (its box art, read when first drawn), or a friend; null for anything else. */
+    com.oso.gameconsolehome.xbox.Gamer.Game game;
+    com.oso.gameconsolehome.xbox.Gamer.Friend friend;
     Runnable action;
     /** An app's package, for the options (Information, Delete, Hide); null for anything else. */
     String pkg;

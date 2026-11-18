@@ -24,6 +24,9 @@ final class Tile {
     /** An icon in assets/metro/icons, or null. */
     String icon;
     Bitmap art;
+    /** A real game played or a friend, whose picture is read when first drawn; null for anything else. */
+    com.oso.gameconsolehome.xbox.Gamer.Game game;
+    com.oso.gameconsolehome.xbox.Gamer.Friend friend;
     /** Greyed out (Account and Privacy, signed out): still focusable, as on the console. */
     boolean dim;
     Runnable action;
