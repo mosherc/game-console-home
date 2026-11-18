@@ -62,6 +62,26 @@ adb shell cmd package set-home-activity <your.launcher.package>/.MainActivity
 On recent macOS the stock `adb` can be blocked from the local network; cleanyourtv's
 `tools/tv.py` is a Python ADB client that works around it.
 
+## Controls
+
+A TV remote, a game controller and a computer keyboard all work, at the same time, in every theme.
+On a keyboard (an emulator on a Mac, or a USB or Bluetooth keyboard on the TV) press **H** to see
+the controls:
+
+| Key | Does |
+| --- | --- |
+| Arrow keys | Move |
+| Enter / Space | Select (A) |
+| Esc / Backspace | Back (B) |
+| G | Guide |
+| X, Y | X and Y buttons |
+| M | Menu |
+| Q / E | Previous / next (LB / RB) |
+| Tab | Start |
+
+To try it on a Mac without the TV, run it in an Android TV emulator and install with
+`TV=emulator-5554 sh tools/install-tv.sh`.
+
 ## Making it yours
 
 - `app/src/main/res/values/config.xml`: which packages go in Music and Apps, the first apps in

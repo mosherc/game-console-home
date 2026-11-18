@@ -17,6 +17,8 @@ import androidx.core.content.ContextCompat;
 import com.oso.gameconsolehome.themes.blades.BladesTheme;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.HiddenApps;
+import com.oso.gameconsolehome.core.KeyboardHelp;
+import com.oso.gameconsolehome.core.KeyboardInput;
 import com.oso.gameconsolehome.core.Session;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.themes.gba.GbaTheme;
@@ -61,6 +63,7 @@ public class MainActivity extends Activity implements Theme.Host {
     }
 
     private FrameLayout frame;
+    private KeyboardHelp keyboardHelp;
     private Catalog catalog;
     private Session session;
     private HiddenApps hidden;
@@ -97,7 +100,11 @@ public class MainActivity extends Activity implements Theme.Host {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         frame = new FrameLayout(this);
-        setContentView(frame);
+        FrameLayout root = new FrameLayout(this);
+        root.addView(frame);
+        keyboardHelp = new KeyboardHelp(this);
+        root.addView(keyboardHelp);
+        setContentView(root);
         hidden = new HiddenApps(this);
         loadCatalog();
         List<String> rotation = new ArrayList<>();
@@ -184,8 +191,34 @@ public class MainActivity extends Activity implements Theme.Host {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (KeyboardInput.fromKeyboard(e)) {
+            if (keyboardControls(e)) return true;
+            e = KeyboardInput.translate(e);
+        }
         if (theme != null && theme.dispatchKey(e)) return true;
         return super.dispatchKeyEvent(e);
+    }
+
+    /**
+     * H shows the keyboard's controls and any key hides them; the first time a keyboard is used, a hint
+     * says so. True if the key was used up here.
+     */
+    private boolean keyboardControls(KeyEvent e) {
+        boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        if (keyboardHelp.showing()) {
+            if (down && e.getRepeatCount() == 0) keyboardHelp.hide();
+            return true;
+        }
+        if (e.getKeyCode() == KeyboardInput.HELP) {
+            if (down && e.getRepeatCount() == 0) keyboardHelp.show();
+            return true;
+        }
+        android.content.SharedPreferences p = getSharedPreferences("keyboard", MODE_PRIVATE);
+        if (down && !p.getBoolean("hinted", false)) {
+            p.edit().putBoolean("hinted", true).apply();
+            toast("Using a keyboard? Press H to see its controls.");
+        }
+        return false;
     }
 
     // ---------------------------------------------------------------- Theme.Host
