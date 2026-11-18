@@ -19,6 +19,7 @@ import com.oso.xmbhome.core.Catalog;
 import com.oso.xmbhome.core.HiddenApps;
 import com.oso.xmbhome.core.Session;
 import com.oso.xmbhome.core.Theme;
+import com.oso.xmbhome.gba.GbaTheme;
 import com.oso.xmbhome.metro.MetroTheme;
 import com.oso.xmbhome.xmb.XmbTheme;
 
@@ -50,7 +51,8 @@ public class MainActivity extends Activity implements Theme.Host {
     private static final List<Entry> REGISTRY = Arrays.asList(
             new Entry(XmbTheme.ID, XmbTheme.TITLE, XmbTheme::new),
             new Entry(BladesTheme.ID, BladesTheme.TITLE, BladesTheme::new),
-            new Entry(MetroTheme.ID, MetroTheme.TITLE, MetroTheme::new));
+            new Entry(MetroTheme.ID, MetroTheme.TITLE, MetroTheme::new),
+            new Entry(GbaTheme.ID, GbaTheme.TITLE, GbaTheme::new));
     private static final List<String[]> THEMES = new ArrayList<>();
     static {
         for (Entry e : REGISTRY) THEMES.add(new String[] {e.id, e.title});

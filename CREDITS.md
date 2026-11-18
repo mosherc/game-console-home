@@ -49,3 +49,13 @@ a standard glTF (rig, skin and the built-in animation clips) from **360sona** by
 (https://360sona.com), a clean-room rebuild of the Xbox 360 avatar editor. The avatar items, animations
 and artwork are Microsoft's; 360sona and this project are not affiliated with Microsoft. Used here for
 private use only. Rendered in-app with a small GLES3 skinned-mesh renderer written for this project.
+
+## Game Boy Advance theme
+
+Private, non-commercial fan recreation. Nintendo and Game Boy Advance are trademarks of Nintendo; this
+project isn't affiliated with or endorsed by Nintendo. Nintendo's startup sound is used for private use
+only and isn't covered by this project's licence.
+
+- [Game Boy Advance SP Intro HD (60fps)](https://www.youtube.com/watch?v=g8Z3zrNQjkY): the 60 fps
+  reference capture and startup audio that the layout, colours, trajectories and shine sweep are measured
+  against.
