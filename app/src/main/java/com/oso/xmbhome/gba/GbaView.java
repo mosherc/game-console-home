@@ -1,6 +1,7 @@
 package com.oso.xmbhome.gba;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -248,6 +249,20 @@ final class GbaView extends View {
 
     private final Listener listener;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /**
+     * The intro is drawn at the GBA's own 240 x 160, without anti-aliasing, then blown up with no filtering,
+     * so it shows the hard-edged pixels of the real screen.
+     */
+    private static final int LCD_W = 240, LCD_H = 160;
+    private final Bitmap lcd = Bitmap.createBitmap(LCD_W, LCD_H, Bitmap.Config.ARGB_8888);
+    private final Canvas lcdCanvas = new Canvas(lcd);
+    /** No filtering (on by default since Android 9), so each GBA pixel stays a hard square. */
+    private final Paint pixels = new Paint();
+    {
+        pixels.setFilterBitmap(false);
+        pixels.setDither(false);
+    }
+    private final RectF lcdRect = new RectF();
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final RectF pill = new RectF();
     private final Path[] letters;
@@ -414,9 +429,12 @@ final class GbaView extends View {
         float ox = (w - REF_W * scale) * 0.5f;
         float oy = (h - REF_H * scale) * 0.5f;
 
+        Canvas c0 = c;
+        c = lcdCanvas;
+        c.drawColor(Color.WHITE);
         c.save();
-        c.translate(ox, oy);
-        c.scale(scale, scale);
+        c.scale(LCD_W / REF_W, LCD_H / REF_H);
+        fill.setAntiAlias(false);
 
         // Equivalent frame index in the 59.94 fps reference capture once letters begin at 1384 ms
         float fVid = 29.0f + (elapsed - LETTERS_START_MS) * (FPS / 1000.0f);
@@ -505,6 +523,10 @@ final class GbaView extends View {
         }
 
         c.restore();
+        fill.setAntiAlias(true);
+        c = c0;
+        lcdRect.set(ox, oy, ox + REF_W * scale, oy + REF_H * scale);
+        c.drawBitmap(lcd, null, lcdRect, pixels);
 
         // 3. Hand off to Slateport overworld once intro completes (or keep fallback theme bar standalone)
         if (introDoneListener != null) {
