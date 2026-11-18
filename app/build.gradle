@@ -1,5 +1,11 @@
 plugins { id 'com.android.application' }
 
+// The OpenXBL key for the real Xbox profile: local.properties (never committed) has openxbl.key=...
+def localProps = new Properties()
+def localFile = rootProject.file('local.properties')
+if (localFile.exists()) localFile.withInputStream { localProps.load(it) }
+def openXblKey = localProps.getProperty('openxbl.key', '')
+
 android {
     namespace 'com.oso.gameconsolehome'
     compileSdk 34
@@ -9,7 +15,9 @@ android {
         targetSdk 34
         versionCode 1
         versionName '1.0'
+        buildConfigField 'String', 'OPENXBL_KEY', "\"${openXblKey}\""
     }
+    buildFeatures { buildConfig true }
     androidResources {
         noCompress 'flac', 'ogg', 'm4a', 'webm'   // SoundPool opens res/raw sounds as file descriptors, which needs them stored uncompressed
     }

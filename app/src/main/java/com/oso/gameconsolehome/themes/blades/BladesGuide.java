@@ -17,6 +17,7 @@ import android.view.View;
 import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.xbox.Gamer;
 
 import java.io.InputStream;
 import java.text.DateFormat;
@@ -81,8 +82,6 @@ final class BladesGuide extends View {
     private static final android.graphics.PorterDuffXfermode MULTIPLY =
             new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY);
     private int row, col;
-    private Bitmap gamerpic;
-    private String gamertag = "", gamerscore = "0";
 
     BladesGuide(Context c, Actions a, Typeface t) {
         super(c);
@@ -95,12 +94,6 @@ final class BladesGuide extends View {
                 new float[] {0, 0.25f, 0.75f, 1}, Shader.TileMode.CLAMP);
         slide.set(0);
         setVisibility(GONE);
-    }
-
-    void setPlayer(String tag, String score, Bitmap pic) {
-        gamertag = tag;
-        gamerscore = score;
-        gamerpic = pic;
     }
 
     boolean isOpen() { return getVisibility() == VISIBLE && slide.to > 0; }
@@ -234,7 +227,7 @@ final class BladesGuide extends View {
         text.setColor(INK);
         canvas.save();
         canvas.rotate(90, TAB_X - 16, 338);
-        drawSharp(canvas, gamertag, TAB_X - 16, 338);
+        drawSharp(canvas, Gamer.tag(), TAB_X - 16, 338);
         canvas.restore();
     }
 
@@ -261,7 +254,7 @@ final class BladesGuide extends View {
         boolean on = focused("card");
         if (on) raised(canvas, 97, 111, 474, 193, 8); else inset(canvas, 97, 111, 474, 193, 8);
         rect.set(107, 121, 169, 183);
-        if (gamerpic != null) canvas.drawBitmap(gamerpic, null, rect, img);
+        canvas.drawBitmap(Gamer.picture(), null, rect, img);
         line.setStrokeWidth(2.5f);
         line.setColor(0xB0505250);
         canvas.drawRect(rect, line);
@@ -278,7 +271,7 @@ final class BladesGuide extends View {
         drawSharp(canvas, g != null ? "amerscore" : "Gamerscore", gx, 141);
         drawSharp(canvas, "Achievements", 177, 170);
         text.setTextAlign(Paint.Align.RIGHT);
-        drawSharp(canvas, gamerscore, 464, 141);
+        drawSharp(canvas, Gamer.score(), 464, 141);
         drawSharp(canvas, "0", 464, 170);
         if (on) greenGlow(canvas, 97, 111, 474, 193);
 

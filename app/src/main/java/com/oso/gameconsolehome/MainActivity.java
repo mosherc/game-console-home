@@ -21,6 +21,8 @@ import com.oso.gameconsolehome.core.KeyboardHelp;
 import com.oso.gameconsolehome.core.KeyboardInput;
 import com.oso.gameconsolehome.core.Session;
 import com.oso.gameconsolehome.core.Theme;
+import com.oso.gameconsolehome.xbox.Gamer;
+import com.oso.gameconsolehome.xbox.XboxLive;
 import com.oso.gameconsolehome.themes.gba.GbaTheme;
 import com.oso.gameconsolehome.themes.metro.MetroTheme;
 import com.oso.gameconsolehome.themes.nxe.NxeTheme;
@@ -80,6 +82,7 @@ public class MainActivity extends Activity implements Theme.Host {
             boolean fresh = session.screenOn();
             if (!started) return;
             if (fresh) {
+                refreshXboxProfile();
                 ensureTheme();
                 if (session.takeIntro()) theme.playIntro(); else theme.onScreenOn();
             } else {
@@ -106,6 +109,7 @@ public class MainActivity extends Activity implements Theme.Host {
         root.addView(keyboardHelp);
         setContentView(root);
         hidden = new HiddenApps(this);
+        Gamer.load(this);
         loadCatalog();
         List<String> rotation = new ArrayList<>();
         for (String[] t : THEMES) rotation.add(t[0]);
@@ -119,6 +123,15 @@ public class MainActivity extends Activity implements Theme.Host {
         pk.addDataScheme("package");
         ContextCompat.registerReceiver(this, packageReceiver, pk, ContextCompat.RECEIVER_NOT_EXPORTED);
         ensureTheme();
+        refreshXboxProfile();
+    }
+
+    /** Once a TV session (and at launch): the real Xbox profile, if there's a key for it. */
+    private void refreshXboxProfile() {
+        XboxLive.refresh(this, () -> {
+            if (theme != null) theme.onCatalogChanged();
+            frame.invalidate();
+        });
     }
 
     private void loadCatalog() {

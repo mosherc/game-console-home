@@ -93,7 +93,6 @@ final class BladesView extends View {
     private final Matrix local = new Matrix();
     private final Map<String, Bitmap> assets = new HashMap<>();
     private final Shader highlight, bodyShade, greenGlow, tileGloss, trayGloss;
-    final Bitmap gamerpic;
 
     private List<Blade> blades = new ArrayList<>();
     private int current;
@@ -161,7 +160,6 @@ final class BladesView extends View {
                 new float[] {0, 0.5f, 1}, Shader.TileMode.CLAMP);
         trayGloss = new LinearGradient(0, 0, 0, 1, new int[] {0x1CFFFFFF, 0x12FFFFFF, 0x10FFFFFF},
                 new float[] {0, 0.5f, 1}, Shader.TileMode.CLAMP);
-        gamerpic = Gamer.picture();
         nav.set(1);
         open.set(1);
         deep.set(0);
@@ -1074,7 +1072,7 @@ final class BladesView extends View {
         text.setTextAlign(Paint.Align.LEFT);
         text.setTextSize(27);
         text.setColor(withAlpha(0xFF111111, a));
-        drawSharp(canvas, ellipsize(gamertag, w - 60), x + 12, y + 28);
+        drawSharp(canvas, ellipsize(Gamer.tag(), w - 60), x + 12, y + 28);
         Bitmap friend = asset("icons/live_friends.png");
         if (friend != null) {
             img.setAlpha(a);
@@ -1085,7 +1083,7 @@ final class BladesView extends View {
         float px = x + 14, py = y + 44;
         img.setAlpha(a);
         rect.set(px, py, px + 78, py + 78);
-        canvas.drawBitmap(gamerpic, null, rect, img);
+        canvas.drawBitmap(Gamer.picture(), null, rect, img);
         line.setStrokeWidth(2);
         line.setColor(scaleAlpha(0x7D5F6A62, a));
         canvas.drawRect(rect, line);
@@ -1107,7 +1105,7 @@ final class BladesView extends View {
         drawSharp(canvas, "amerscore", gx, base + row);
         drawSharp(canvas, "Zone", tx, base + row * 2);
         text.setTextAlign(Paint.Align.RIGHT);
-        drawSharp(canvas, gamerscore, right - 5, base + row);
+        drawSharp(canvas, Gamer.score(), right - 5, base + row);
         drawSharp(canvas, "Recreation", right, base + row * 2);
     }
 
@@ -1304,9 +1302,6 @@ final class BladesView extends View {
         return (argb & 0x00FFFFFF) | ((((argb >>> 24) * a) / 255) << 24);
     }
 
-    /** A stereotypical one: gamertags were at most 15 characters. */
-    String gamertag = Gamer.GAMERTAG;
-    String gamerscore = Gamer.GAMERSCORE;
     /** Reputation, out of five stars. */
     int rep = 1;
 

@@ -82,7 +82,6 @@ final class NxeView extends View {
     private final Map<String, Bitmap> glass = new HashMap<>();
     private final Typeface face;
     private final float titleSize, subSize, counterSize, legendSize, tagSize, cardSize;
-    private final Bitmap gamerpic = Gamer.picture();
     private final XboxNotice notices;
     /** A green pane, in its own 420 x 320 space: lime above, deep green below, a yellow glow top right. */
     private final Shader paneShade = new LinearGradient(0, 0, 0, PANE_H,
@@ -501,12 +500,12 @@ final class NxeView extends View {
         text.setTextAlign(Paint.Align.LEFT);
         text.setColor(withAlpha(Color.WHITE, alpha));
         text.setTextSize(cardSize);
-        XboxNotice.sharp(canvas, text, Gamer.GAMERTAG, 16, 38, k);
+        XboxNotice.sharp(canvas, text, Gamer.tag(), 16, 38, k);
         text.setTextSize(cardSize * 0.85f);
-        XboxNotice.sharp(canvas, text, Gamer.GAMERSCORE, 16, 68, k);
+        XboxNotice.sharp(canvas, text, Gamer.score(), 16, 68, k);
         Bitmap g = asset("nxe/icons/gscore.png");
         if (g != null) {
-            float x = 16 + text.measureText(Gamer.GAMERSCORE) + 5;
+            float x = 16 + text.measureText(Gamer.score()) + 5;
             rect.set(x, 52, x + 18, 70);
             img.setAlpha(alpha);
             canvas.drawBitmap(g, null, rect, img);
@@ -575,12 +574,12 @@ final class NxeView extends View {
     private void drawHeader(Canvas canvas, float k) {
         if (!signedIn) return;
         rect.set(1120, 64, 1184, 128);
-        canvas.drawBitmap(gamerpic, null, rect, img);
+        canvas.drawBitmap(Gamer.picture(), null, rect, img);
         text.setTypeface(face);
         text.setTextAlign(Paint.Align.RIGHT);
         text.setColor(Color.WHITE);
         text.setTextSize(tagSize);
-        XboxNotice.sharp(canvas, text, Gamer.GAMERTAG, 1110, 90, k);
+        XboxNotice.sharp(canvas, text, Gamer.tag(), 1110, 90, k);
         Bitmap g = asset("nxe/icons/gscore.png");
         float x = 1110;
         if (g != null) {
@@ -588,7 +587,7 @@ final class NxeView extends View {
             canvas.drawBitmap(g, null, rect, img);
             x -= 25;
         }
-        XboxNotice.sharp(canvas, text, Gamer.GAMERSCORE, x, 120, k);
+        XboxNotice.sharp(canvas, text, Gamer.score(), x, 120, k);
     }
 
     /** A Select, and B Back inside a library. */

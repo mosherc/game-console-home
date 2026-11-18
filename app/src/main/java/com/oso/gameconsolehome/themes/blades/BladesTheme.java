@@ -25,6 +25,7 @@ import com.oso.gameconsolehome.core.IntroVideo;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.xbox.Gamer;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -132,7 +133,6 @@ public final class BladesTheme implements Theme {
         });
         root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         guide = new BladesGuide(ctx, guideActions(), view.typeface);
-        guide.setPlayer(view.gamertag, view.gamerscore, view.gamerpic);
         root.addView(guide, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         guideOpen = sfx.load(R.raw.blades_guide_open);
         guideClose = sfx.load(R.raw.blades_guide_close);
@@ -469,7 +469,7 @@ public final class BladesTheme implements Theme {
 
     /** The gamer card, as a stop above a blade's rows: A on it opens the Guide, as the console's did. */
     private Blade.Row gamerCard() {
-        Blade.Row r = new Blade.Row(view.gamertag, null, "Your gamer card.\nPress A to open the Xbox Guide.");
+        Blade.Row r = new Blade.Row(Gamer.tag(), null, "Your gamer card.\nPress A to open the Xbox Guide.");
         r.action = this::openGuide;
         return r;
     }
@@ -576,7 +576,7 @@ public final class BladesTheme implements Theme {
                 }, BladesView.OPEN_MS);
                 main.postDelayed(() -> {
                     if (!shown) return;
-                    view.notify(view.gamertag, "signed in", true);
+                    view.notify(Gamer.tag(), "signed in", true);
                 }, BladesView.OPEN_MS + 300);
             }
         });

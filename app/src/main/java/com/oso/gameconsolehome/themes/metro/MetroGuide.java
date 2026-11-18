@@ -86,7 +86,6 @@ final class MetroGuide extends View {
     private final Shader listFill = new LinearGradient(0, TOP, 0, BOTTOM, Color.rgb(208, 212, 212), Color.rgb(184, 188, 190),
             Shader.TileMode.CLAMP);
     private final float rowSize, headSize, clockSize, spineSize;
-    private final Bitmap gamerpic = Gamer.picture();
     private final Tween shown = new Tween();
     private final Tween slide = new Tween();
     private final int[] focus = {0, 0, 0, 0};
@@ -220,7 +219,7 @@ final class MetroGuide extends View {
         XboxNotice.sharp(canvas, text, "Xbox Guide", 548 * K, 272 * K, k);
         rect.set(924 * K, 222 * K, 995 * K, 292 * K);
         img.setAlpha(alpha);
-        canvas.drawBitmap(gamerpic, null, rect, img);
+        canvas.drawBitmap(Gamer.picture(), null, rect, img);
         text.setTextSize(clockSize);
         text.setTextAlign(Paint.Align.RIGHT);
         XboxNotice.sharp(canvas, text, clock.format(new Date()), 1370 * K, 291 * K, k);
@@ -272,7 +271,7 @@ final class MetroGuide extends View {
         fill.setColor(withAlpha(SLATE_SEAM, Math.round(alpha * (1 - openness))));
         canvas.drawRect(x, TOP, x + SEAM, BOTTOM, fill);
         // its name, down the spine (the Home tab's is the gamertag), centred in what shows of it
-        String name = i == 1 ? Gamer.GAMERTAG : TABS[i];
+        String name = i == 1 ? Gamer.tag() : TABS[i];
         text.setTextSize(spineSize);
         text.setTextAlign(Paint.Align.LEFT);
         text.setColor(withAlpha(blend(Color.rgb(222, 226, 230), Color.rgb(70, 80, 90), openness), alpha));

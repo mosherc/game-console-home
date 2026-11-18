@@ -168,8 +168,8 @@ public final class NxeTheme implements Theme {
 
     private Channel friends() {
         Channel c = new Channel("friends", "Friends");
-        c.add(dead("Friends", "friends").sub(Gamer.FRIENDS_ONLINE + " Online"));
-        c.add(dead("Messages", "mail").sub(Gamer.MESSAGES + " New"));
+        c.add(dead("Friends", "friends").sub(Gamer.friendsOnline() + " Online"));
+        c.add(dead("Messages", "mail").sub(Gamer.messages() + " New"));
         c.add(dead("Party", "party"));
         c.add(dead("Private Chat", "chat"));
         return c;
@@ -568,7 +568,7 @@ public final class NxeTheme implements Theme {
                     idle.reset();
                 }, 600);
                 main.postDelayed(() -> {
-                    if (shown) view.notify(Gamer.GAMERTAG, "signed in", true);
+                    if (shown) view.notify(Gamer.tag(), "signed in", true);
                 }, 900);
             }
         });

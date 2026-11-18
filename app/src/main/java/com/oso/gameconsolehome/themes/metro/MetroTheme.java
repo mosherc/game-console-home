@@ -635,7 +635,7 @@ public final class MetroTheme implements Theme {
                     idle.reset();
                 }, 600);
                 main.postDelayed(() -> {
-                    if (shown) view.notify(Gamer.GAMERTAG, "signed in", true);
+                    if (shown) view.notify(Gamer.tag(), "signed in", true);
                 }, 900);
             }
         });

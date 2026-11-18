@@ -62,10 +62,9 @@ final class NxeGuide extends View {
     private final Shader rowShade = new LinearGradient(0, ROW_TOP, 0, ROW_TOP + ROW_H,
             new int[] {Color.rgb(140, 204, 44), Color.rgb(98, 172, 24), Color.rgb(74, 148, 16)},
             new float[] {0, 0.5f, 1}, Shader.TileMode.CLAMP);
-    private final Bitmap gamerpic = Gamer.picture();
     private final Tween open = new Tween(), pos = new Tween();
 
-    private final String[] tabs = {"Marketplace", "Games", Gamer.GAMERTAG, "Media", "Settings"};
+    private final String[] tabs = {"Marketplace", "Games", Gamer.tag(), "Media", "Settings"};
     private final String[][] rows = {
             {"Game Marketplace", "Video Marketplace", "Active Downloads", "Redeem Code"},
             {"Active Downloads", "My Games", "Awards", "Achievements"},
@@ -217,7 +216,7 @@ final class NxeGuide extends View {
         if (e < 0) drawBlade(canvas, true, l, top, l + 100, bottom, alpha);
         else drawBlade(canvas, true, r - 100, top, r, bottom, alpha);
         text.setColor(withAlpha(0xFF474C51, alpha));
-        spineText(canvas, tabs[i], (l + r) / 2, (top + bottom) / 2, k);
+        spineText(canvas, tabTitle(i), (l + r) / 2, (top + bottom) / 2, k);
     }
 
     /** The open blade: its spine with the tab's name, then the tab's rows, fading across a turn. */
@@ -234,7 +233,7 @@ final class NxeGuide extends View {
             img.setAlpha(255);
         }
         text.setColor(withAlpha(0xFFD6D6D6, a));
-        spineText(canvas, tabs[near], CX0 + SPINE / 2, (CY0 + CY1) / 2, k);
+        spineText(canvas, tabTitle(near), CX0 + SPINE / 2, (CY0 + CY1) / 2, k);
         String[] r = rows[near];
         for (int j = 0; j < r.length; j++) {
             float top = ROW_TOP + j * ROW_PITCH;
@@ -267,7 +266,7 @@ final class NxeGuide extends View {
         icon(canvas, "nxe/guide/battery.png", 372, 172, 21);
         icon(canvas, "nxe/guide/controller.png", 416, 172, 21);
         rect.set(612, 145, 660, 193);
-        canvas.drawBitmap(gamerpic, null, rect, img);
+        canvas.drawBitmap(Gamer.picture(), null, rect, img);
         img.setAlpha(255);
         text.setTextSize(clockSize);
         text.setTextAlign(Paint.Align.RIGHT);
@@ -305,6 +304,9 @@ final class NxeGuide extends View {
         XboxNotice.sharp(canvas, text, label, x + 23, 544, k);
         return x + 23 + text.measureText(label);
     }
+
+    /** Home's blade carries the gamertag, which can change when the real profile comes in. */
+    private String tabTitle(int i) { return i == HOME ? Gamer.tag() : tabs[i]; }
 
     /** A tab's name down its spine, reading top to bottom. */
     private void spineText(Canvas canvas, String s, float cx, float cy, float k) {

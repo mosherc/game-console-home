@@ -45,6 +45,12 @@ videos are used for private use only and aren't covered by this project's licenc
 - **Rodrigo Copetti**, [Xbox 360 Architecture](https://www.copetti.org/writings/consoles/xbox-360/): the
   console capture of the 2011 Xbox Guide that the Metro Guide is measured against.
 
+## Xbox profile
+
+With a personal key, the Xbox themes show the owner's real gamertag, gamer picture, gamerscore and
+friends online, read once a TV session through **OpenXBL** (https://xbl.io), an unofficial Xbox Live API.
+Not affiliated with Microsoft.
+
 ## Xbox 360 avatar (Metro and NXE)
 
 The animated avatar on the Metro social pivot and the NXE dashboard is a real Xbox 360 avatar: a user's own figure, exported as

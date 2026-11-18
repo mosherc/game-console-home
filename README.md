@@ -82,6 +82,18 @@ the controls:
 To try it on a Mac without the TV, run it in an Android TV emulator and install with
 `TV=emulator-5554 sh tools/install-tv.sh`.
 
+## Your Xbox profile
+
+The Xbox themes show a made-up gamer until you give them yours: sign in at https://xbl.io with your
+Microsoft account, create a personal API key, and add it to `local.properties` (never committed):
+
+```properties
+openxbl.key=YOUR_KEY
+```
+
+Rebuild and install. Your gamertag, gamer picture, gamerscore and friends online are fetched once each
+time the TV turns on, and kept on the TV in between.
+
 ## Making it yours
 
 - `app/src/main/res/values/config.xml`: which packages go in Music and Apps, the first apps in

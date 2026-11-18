@@ -75,7 +75,6 @@ final class MetroView extends View {
     private final Typeface light, regular;
     /** Text sizes, fitted so a sample string measures what it does on the console's captures. */
     private final float tabSize, tileSize, tagSize, legendSize, searchSize, logoSize;
-    private final Bitmap gamerpic = Gamer.picture();
     private final XboxNotice notices;
     private final Shader artShade = new LinearGradient(0, 0, 0, 1, new int[] {0, 0x8C000000}, null, Shader.TileMode.CLAMP);
     /** Over a green tile: a touch lighter at the top, a touch darker at the bottom. */
@@ -519,9 +518,9 @@ final class MetroView extends View {
                 text.setTextAlign(Paint.Align.LEFT);
                 text.setTextSize(tileSize);
                 text.setColor(withAlpha(Color.WHITE, alpha));
-                XboxNotice.sharp(canvas, text, Gamer.GAMERTAG, x, y + 22, k);
+                XboxNotice.sharp(canvas, text, Gamer.tag(), x, y + 22, k);
                 text.setTextSize(tileSize * 0.7f);
-                XboxNotice.sharp(canvas, text, Gamer.GAMERSCORE + " G", x, y + 44, k);
+                XboxNotice.sharp(canvas, text, Gamer.score() + " G", x, y + 44, k);
                 break;
             }
             default:
@@ -634,15 +633,15 @@ final class MetroView extends View {
     /** Top right, as the console: friends online, messages, gamerscore and the gamer picture. */
     private void drawHeader(Canvas canvas, float k) {
         rect.set(1146, 60, 1176, 90);
-        canvas.drawBitmap(gamerpic, null, rect, img);
+        canvas.drawBitmap(Gamer.picture(), null, rect, img);
         text.setTypeface(regular);
         text.setTextSize(tagSize);
         text.setTextAlign(Paint.Align.RIGHT);
         text.setColor(Color.WHITE);
         float x = 1134;
-        x = headerItem(canvas, k, x, "blades/icons/gscore.png", Gamer.GAMERSCORE, true);
-        x = headerItem(canvas, k, x - 22, "metro/icons/mail.png", String.valueOf(Gamer.MESSAGES), false);
-        headerItem(canvas, k, x - 22, "metro/icons/friends.png", String.valueOf(Gamer.FRIENDS_ONLINE), false);
+        x = headerItem(canvas, k, x, "blades/icons/gscore.png", Gamer.score(), true);
+        x = headerItem(canvas, k, x - 22, "metro/icons/mail.png", String.valueOf(Gamer.messages()), false);
+        headerItem(canvas, k, x - 22, "metro/icons/friends.png", String.valueOf(Gamer.friendsOnline()), false);
     }
 
     /**
