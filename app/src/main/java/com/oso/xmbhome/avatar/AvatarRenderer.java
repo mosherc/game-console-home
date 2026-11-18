@@ -42,7 +42,9 @@ public final class AvatarRenderer {
             "void main(){\n" +
             "  vec4 c = texture(uTex, vUV);\n" +
             "  if (c.a < 0.5) discard;\n" +
-            "  frag = vec4(c.rgb, 1.0);\n" +
+            // the baked textures come out washed and bright; a gamma lift adds back contrast and depth
+            "  vec3 col = pow(c.rgb, vec3(1.42));\n" +
+            "  frag = vec4(col, 1.0);\n" +
             "}\n";
 
     private final Context ctx;
@@ -54,7 +56,7 @@ public final class AvatarRenderer {
     /** Tuning: vertical field of view, how loosely the figure is framed, and the camera's aim/height. */
     private float fovy = 20f, fit = 1.32f, aimBias = 0.5f, eyeBias = 0.1f;
     /** Degrees the figure is turned about its vertical axis to face the camera. */
-    private float faceYaw = 180f;
+    private float faceYaw = 0f;
 
     public AvatarRenderer(Context ctx, String asset) {
         this.ctx = ctx;

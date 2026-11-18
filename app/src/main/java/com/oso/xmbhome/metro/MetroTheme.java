@@ -69,7 +69,6 @@ public final class MetroTheme implements Theme {
     private int pageLeft, pageRight, notifySound, guideOpen, guideClose;
     private MetroGuide guide;
     private AvatarView avatar;
-    private boolean avatarArrived;
     private final Idle idle = new Idle(10 * 60_000);
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean shown, introRunning, launching;
@@ -493,7 +492,6 @@ public final class MetroTheme implements Theme {
         avatar.setRendering(show);
         if (!show) {
             if (avatar.getVisibility() != View.INVISIBLE) avatar.setVisibility(View.INVISIBLE);
-            avatarArrived = false;
             return;
         }
         final int iw = Math.round(w), ih = Math.round(h);
@@ -512,11 +510,6 @@ public final class MetroTheme implements Theme {
         avatar.setY(y);
         avatar.setAlpha(Math.min(1, alpha));
         if (avatar.getVisibility() != View.VISIBLE) avatar.setVisibility(View.VISIBLE);
-        if (alpha > 0.9f && !avatarArrived) {
-            avatarArrived = true;
-            avatar.playFlourish();
-        }
-        if (alpha < 0.5f) avatarArrived = false;
     }
 
     // ---------------------------------------------------------------- the guide

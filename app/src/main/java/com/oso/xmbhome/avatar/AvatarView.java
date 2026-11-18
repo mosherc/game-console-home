@@ -90,6 +90,11 @@ public final class AvatarView extends TextureView implements TextureView.Surface
             running = false;
         }
 
+        /** Nanoseconds of idle before the next prop flourish: a comfortable 30 to 50 seconds. */
+        private long floGap(java.util.Random rnd) {
+            return (30_000L + rnd.nextInt(20_000)) * 1_000_000L;
+        }
+
         @Override
         public void run() {
             EGLDisplay display = EGL14.EGL_NO_DISPLAY;
@@ -119,23 +124,33 @@ public final class AvatarView extends TextureView implements TextureView.Surface
                 Gltf.Animation idle = renderer.animation(idleName);
                 Gltf.Animation flo = flourishName != null ? renderer.animation(flourishName) : null;
 
+                java.util.Random rnd = new java.util.Random();
                 long start = System.nanoTime(), floStart = 0;
-                boolean playingFlo = false;
+                long nextFlo = start + floGap(rnd);
+                boolean playingFlo = false, wasPaused = false;
                 while (running) {
                     if (!active) {
                         try {
                             Thread.sleep(60);
                         } catch (InterruptedException ignored) { }
-                        start = System.nanoTime() - 1;   // resume the idle where it paused-ish
+                        wasPaused = true;
                         continue;
+                    }
+                    long now = System.nanoTime();
+                    if (wasPaused) {
+                        // resume with a fresh idle; don't fire the flourish straight away
+                        wasPaused = false;
+                        start = now;
+                        playingFlo = false;
+                        nextFlo = now + floGap(rnd);
                     }
                     if (pendingW != w || pendingH != h) {
                         w = pendingW;
                         h = pendingH;
                         renderer.resize(w, h);
                     }
-                    long now = System.nanoTime();
-                    if (flourish && flo != null && !playingFlo) {
+                    // the prop clip is an occasional treat; the idle plays most of the time
+                    if (!playingFlo && flo != null && (flourish || now >= nextFlo)) {
                         flourish = false;
                         playingFlo = true;
                         floStart = now;
@@ -146,8 +161,10 @@ public final class AvatarView extends TextureView implements TextureView.Surface
                         t = (now - floStart) / 1e9f;
                         if (t >= flo.duration) {
                             playingFlo = false;
+                            start = now;
+                            nextFlo = now + floGap(rnd);
                             clip = idle;
-                            t = (now - start) / 1e9f;
+                            t = 0;
                         } else {
                             clip = flo;
                         }
