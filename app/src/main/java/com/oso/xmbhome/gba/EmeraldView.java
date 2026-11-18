@@ -90,6 +90,13 @@ final class EmeraldView extends View {
     private final EnumMap<MapId, Bitmap> mapBmps = new EnumMap<>(MapId.class);
     private final Bitmap mayBmp;
     private final Bitmap npcsBmp;
+    private final Bitmap umbrellasBmp;
+
+    private static final int[][] UMBRELLAS = {
+        {18, 62, 0}, {24, 62, 0}, {12, 66, 0},
+        {9,  64, 1}, {15, 64, 1}, {21, 64, 1}, {27, 64, 1}, {16, 70, 1}, {24, 70, 1},
+        {13, 72, 2}, {20, 72, 2}, {27, 72, 2},
+    };
 
     private final Paint bmpPaint = new Paint();
     private final Paint overlayPaint = new Paint();
@@ -158,6 +165,7 @@ final class EmeraldView extends View {
         }
         mayBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/may.png");
         npcsBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/npcs.png");
+        umbrellasBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/umbrellas.png");
 
         curtain.set(0);
         bannerStartMs = SystemClock.uptimeMillis();
@@ -398,6 +406,13 @@ final class EmeraldView extends View {
             blitMapPatch(c, mapBmp, 17 * TILE, 7 * TILE, 21 * TILE, 8 * TILE + 13);
             // Slateport Market North Gatehouse peach canopy roof
             blitMapPatch(c, mapBmp, 8 * TILE, 30 * TILE, 13 * TILE, 31 * TILE + 13);
+            // Route 109 beach umbrella canopies drawn above May and strolling beachgoers
+            for (int[] u : UMBRELLAS) {
+                int sx = u[2] * 32;
+                srcR.set(sx, 0, sx + 32, 29);
+                dstR.set(u[0] * TILE, u[1] * TILE, u[0] * TILE + 32, u[1] * TILE + 29);
+                c.drawBitmap(umbrellasBmp, srcR, dstR, bmpPaint);
+            }
         } else if (curMap == MapId.PC) {
             // Nurse Joy's counter rim (y=46..64) so her upper body & hands show cleanly behind it
             blitMapPatch(c, mapBmp, 4 * TILE, 46, 10 * TILE, 64);
