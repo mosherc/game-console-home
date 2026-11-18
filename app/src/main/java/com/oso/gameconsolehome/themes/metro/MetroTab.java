@@ -10,8 +10,10 @@ final class MetroTab {
     /** A full-screen photo behind this tab (Bing's), an asset path; null for the dashboard's grey. */
     String background;
     int focus = -1;
-    /** Pages only: the first tile row on screen. */
+    /** Pages only: the first tile row on screen (on a shelf, the first case). */
     int scroll;
+    /** A page shown as My Games' shelf of game cases, one row, instead of a grid of tiles. */
+    boolean shelf;
 
     MetroTab(String id, String label) {
         this.id = id;

@@ -186,10 +186,14 @@ final class MetroView extends View {
     }
 
     void openPage(MetroTab p) {
+        if (p.shelf) {
+            // one row of cases, side by side
+            for (int i = 0; i < p.tiles.size(); i++) p.tiles.get(i).at(i * (CASE_W + CASE_GAP), 0, CASE_W, CASE_H);
+        }
         // four across, from the pivots' tile top
         int n = 0;
         float left = (W - (PAGE_W * PAGE_COLS + GAP * (PAGE_COLS - 1))) / 2;
-        for (Tile t : p.tiles) {
+        for (Tile t : p.shelf ? java.util.Collections.<Tile>emptyList() : p.tiles) {
             int col = n % (int) PAGE_COLS, row = n / (int) PAGE_COLS;
             t.at(left + col * (PAGE_W + GAP), row * (ROW + GAP), PAGE_W, ROW);
             n++;
@@ -281,7 +285,11 @@ final class MetroView extends View {
         int n = t.neighbour(dx, dy);
         if (n >= 0) {
             t.focus = n;
-            if (page != null) {
+            if (page != null && page.shelf) {
+                // keep the focused case second from the left, as the console's shelf did
+                page.scroll = Math.max(0, Math.min(n - 1, page.tiles.size() - SHELF_SHOWN));
+                pageScroll.to(page.scroll, 260, Tween.EASE);
+            } else if (page != null) {
                 int row = Math.round(page.tiles.get(n).y / (ROW + GAP));
                 if (row < page.scroll) page.scroll = row;
                 if (row > page.scroll + 1) page.scroll = row - 1;
@@ -479,9 +487,125 @@ final class MetroView extends View {
         canvas.restore();
     }
 
+    /** My Games' shelf, measured on a capture: cases 220 x 290, their names and platform under them. */
+    private static final float CASE_W = 220, CASE_H = 290, CASE_GAP = 6, SHELF_X = 100, SHELF_Y = 184;
+    private static final int SHELF_SHOWN = 5;
+
+    private void drawShelf(Canvas canvas, MetroTab p, float k, int alpha) {
+        text.setTypeface(regular);
+        text.setTextAlign(Paint.Align.LEFT);
+        // "show me / all games" and "sort / titles", top left
+        // on this dashboard's dark grey, in its own light greys (the 2012 capture's darks were for a pale one)
+        text.setTextSize(legendSize * 0.8f);
+        text.setColor(withAlpha(TAB_OFF, alpha));
+        XboxNotice.sharp(canvas, text, "\u02c5 show me", SHELF_X, 112, k);
+        XboxNotice.sharp(canvas, text, "\u02c5 sort", SHELF_X + 260, 112, k);
+        text.setTextSize(legendSize * 1.15f);
+        text.setColor(withAlpha(Color.WHITE, alpha));
+        XboxNotice.sharp(canvas, text, "all games", SHELF_X + 14, 140, k);
+        XboxNotice.sharp(canvas, text, "titles", SHELF_X + 274, 140, k);
+        // the page's name and where you are, top right
+        text.setTextAlign(Paint.Align.RIGHT);
+        text.setTypeface(light);
+        text.setTextSize(tabSize * 0.55f);
+        text.setColor(withAlpha(Color.WHITE, alpha));
+        XboxNotice.sharp(canvas, text, p.label, 1184, 112, k);
+        text.setTypeface(regular);
+        text.setTextSize(legendSize * 0.8f);
+        text.setColor(withAlpha(TAB_OFF, alpha));
+        XboxNotice.sharp(canvas, text, (p.focus + 1) + " of " + p.tiles.size(), 1184, 136, k);
+        float ox = SHELF_X - pageScroll.value * (CASE_W + CASE_GAP);
+        for (int i = 0; i < p.tiles.size(); i++) {
+            Tile t = p.tiles.get(i);
+            float x = ox + t.x;
+            if (x > W || x + CASE_W < 0) continue;
+            boolean on = i == p.focus;
+            float grow = on ? 6 : 0, top = SHELF_Y - grow;
+            drawCase(canvas, t, x - grow / 2, top, CASE_W + grow, CASE_H + grow, on, alpha);
+            // its name (two lines at most), then its platform
+            text.setTextAlign(Paint.Align.LEFT);
+            text.setTextSize(legendSize * 0.82f);
+            text.setColor(withAlpha(on ? Color.WHITE : 0xFFD8DADC, alpha));
+            String name = t.name != null ? t.name : t.title != null ? t.title.replace('\n', ' ') : "";
+            float ty = SHELF_Y + CASE_H + 22;
+            for (String ln : twoLines(name, CASE_W - 8)) {
+                XboxNotice.sharp(canvas, text, ln, x + 4, ty, k);
+                ty += legendSize;
+            }
+            text.setTextSize(legendSize * 0.7f);
+            text.setColor(withAlpha(TAB_OFF, alpha));
+            XboxNotice.sharp(canvas, text, t.game != null ? "Xbox 360" : "This TV", x + 4, SHELF_Y + CASE_H + 72, k);
+        }
+    }
+
+    /** A game's case: a white rim round its cover; raised (lighter rim, a shadow) when it's selected. */
+    private void drawCase(Canvas canvas, Tile t, float x, float y, float w, float h, boolean on, int alpha) {
+        if (on) {
+            shadow.setColor(Color.argb(alpha * 110 / 255, 0, 0, 0));
+            shadow.setShadowLayer(14, 0, 5, Color.argb(alpha * 110 / 255, 0, 0, 0));
+            canvas.drawRect(x, y, x + w, y + h, shadow);
+        }
+        fill.setColor(withAlpha(on ? Color.WHITE : 0xFFEDEFF0, alpha));
+        canvas.drawRect(x, y, x + w, y + h, fill);
+        rect.set(x + 4, y + 4, x + w - 4, y + h - 4);
+        Bitmap b = t.art != null ? t.art : t.game != null ? t.game.art() : null;
+        canvas.save();
+        canvas.clipRect(rect);
+        if (b != null) {
+            float s = t.game != null ? Math.max(rect.width() / b.getWidth(), rect.height() / b.getHeight())
+                    : Banners.halfFill(b, rect.width(), rect.height());
+            if (t.game == null) {
+                if (!t.fillKnown) {
+                    t.fill = Banners.edgeColour(b);
+                    t.fillKnown = true;
+                }
+                fill.setColor(withAlpha(t.fill, alpha));
+                canvas.drawRect(rect, fill);
+            }
+            float bw = b.getWidth() * s, bh = b.getHeight() * s, cx = rect.centerX(), cy = rect.centerY();
+            img.setAlpha(alpha);
+            caseArt.set(cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2);
+            canvas.drawBitmap(b, null, caseArt, img);
+            img.setAlpha(255);
+        } else {
+            fill.setColor(withAlpha(GREEN, alpha));
+            canvas.drawRect(rect, fill);
+            Bitmap icon = t.icon != null ? asset("metro/icons/" + t.icon + ".png") : null;
+            if (icon != null) {
+                float iw = rect.width() * 0.45f, ih = iw * icon.getHeight() / icon.getWidth();
+                caseArt.set(rect.centerX() - iw / 2, rect.centerY() - ih / 2, rect.centerX() + iw / 2, rect.centerY() + ih / 2);
+                img.setAlpha(alpha);
+                canvas.drawBitmap(icon, null, caseArt, img);
+                img.setAlpha(255);
+            }
+        }
+        canvas.restore();
+    }
+
+    private final RectF caseArt = new RectF();
+
+    /** A name broken into at most two lines that fit, the second ellipsized. */
+    private java.util.List<String> twoLines(String s, float w) {
+        java.util.List<String> out = new ArrayList<>();
+        if (text.measureText(s) <= w) {
+            out.add(s);
+            return out;
+        }
+        int cut = s.length();
+        while (cut > 0 && (text.measureText(s, 0, cut) > w || (cut < s.length() && s.charAt(cut) != ' '))) cut--;
+        if (cut <= 0) cut = Math.max(1, text.breakText(s, true, w, null));
+        out.add(s.substring(0, cut).trim());
+        out.add(XboxNotice.ellipsize(text, s.substring(cut).trim(), w));
+        return out;
+    }
+
     private void drawPage(Canvas canvas, float k, int alpha) {
         MetroTab p = page;
         if (p == null || alpha <= 0) return;
+        if (p.shelf) {
+            drawShelf(canvas, p, k, alpha);
+            return;
+        }
         text.setTypeface(light);
         text.setTextSize(tabSize);
         text.setTextAlign(Paint.Align.LEFT);

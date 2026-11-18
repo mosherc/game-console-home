@@ -24,6 +24,8 @@ final class Tile {
     /** An icon in assets/metro/icons, or null. */
     String icon;
     Bitmap art;
+    /** Its name on a shelf, under its case, when the title isn't shown (an app's banner already says it). */
+    String name;
     /** A real game played or a friend, whose picture is read when first drawn; null for anything else. */
     com.oso.gameconsolehome.xbox.Gamer.Game game;
     com.oso.gameconsolehome.xbox.Gamer.Friend friend;

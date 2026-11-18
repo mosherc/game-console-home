@@ -326,10 +326,12 @@ final class EmeraldUi {
                 MenuItem item = items.get(idx);
                 int rowY = curY + (idx - scrollTop) * rowH;
                 boolean isSel = (idx == sel);
+                int cursorY = rowY + (rowH - 8) / 2;
+                int rowTextY = cursorY - 1;
                 if (isSel) {
                     fillPaint.setColor(0xFFE8EEF8);
                     c.drawRect(x + 7, rowY, x + w - 7, rowY + rowH - 1, fillPaint);
-                    blit(c, 60, 0, 7, 10, innerX, rowY + (rowH - 10) / 2, 7, 10);
+                    blit(c, 60, 0, 7, 10, innerX, cursorY, 7, 10);
                 }
 
                 int textX = innerX + 10;
@@ -344,12 +346,12 @@ final class EmeraldUi {
                 int badgeW = 0;
                 if (item.badge != null && !item.badge.isEmpty()) {
                     badgeW = measureText(item.badge) + 8;
-                    drawText(c, item.badge, x + w - 10 - measureText(item.badge), rowY + (rowH - 13) / 2);
+                    drawText(c, item.badge, x + w - 10 - measureText(item.badge), rowTextY);
                 }
 
                 int maxLabelW = (x + w - 10 - badgeW) - textX;
                 String clipped = clipToWidth(item.label, maxLabelW);
-                drawText(c, clipped, textX, rowY + (rowH - 13) / 2);
+                drawText(c, clipped, textX, rowTextY);
             }
         }
 
@@ -385,7 +387,7 @@ final class EmeraldUi {
         int slideY = Math.round(-h * (1f - alpha)) + 6;
         c.saveLayerAlpha(4, slideY - 2, 4 + w + 4, slideY + h + 4, Math.round(alpha * 255));
         drawMenuBox(c, 6, slideY, w, h);
-        drawText(c, label, 16, slideY + 5);
+        drawText(c, label, 16, slideY + 7);
         c.restore();
     }
 
@@ -399,7 +401,7 @@ final class EmeraldUi {
         c.drawRect(x0 - 1, y - 2, x0 + w + 1, y + 12, fillPaint);
         fillPaint.setColor(0xFFF8F8F0);
         c.drawRect(x0, y - 1, x0 + w, y + 11, fillPaint);
-        drawText(c, tag, cx - tw / 2, y - 1);
+        drawText(c, tag, cx - tw / 2, y + 1);
     }
 
     void drawHintPill(Canvas c, String hint) {
@@ -412,6 +414,6 @@ final class EmeraldUi {
         c.drawRect(x - 1, y - 1, x + w + 1, y + 14, fillPaint);
         fillPaint.setColor(Color.WHITE);
         c.drawRect(x, y, x + w, y + 13, fillPaint);
-        drawText(c, hint, x + 6, y);
+        drawText(c, hint, x + 6, y + 2);
     }
 }

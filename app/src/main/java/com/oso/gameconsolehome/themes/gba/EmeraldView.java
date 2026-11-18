@@ -148,6 +148,8 @@ final class EmeraldView extends View {
     // Saved parent catalog menu so backing out of AppActions returns seamlessly
     private Role savedRole;
     private int savedSel, savedScroll;
+    private boolean catalogFromStart;
+    private int savedStartSel;
     private boolean longPressHandled;
 
     EmeraldView(Context ctx, Theme.Host host, Callbacks callbacks) {
@@ -671,6 +673,7 @@ final class EmeraldView extends View {
         postDialogRole = null;
         if (nextRole != null) {
             sfx.confirm();
+            catalogFromStart = false;
             openRoleMenu(nextRole);
         } else {
             uiMode = UiMode.WORLD;
@@ -683,9 +686,10 @@ final class EmeraldView extends View {
         sfx.winOpen();
         menuKind = MenuKind.START;
         activeRole = null;
-        menuTitle = "SLATEPORT";
+        catalogFromStart = false;
+        menuTitle = (curMap == MapId.EXT && playerY >= 58) ? "ROUTE 109" : curMap.bannerTitle;
         menuWide = false;
-        menuFooter = "";
+        menuFooter = "OK: Open   Back: Close";
         List<MenuItem> items = new ArrayList<>();
         items.add(new MenuItem("APPS", "", null, Role.APPS));
         items.add(new MenuItem("GAMES", "", null, Role.GAMES));
@@ -695,7 +699,11 @@ final class EmeraldView extends View {
         items.add(new MenuItem("SETTINGS", "", null, Role.SETTINGS));
         items.add(new MenuItem("POKECENTER", "", null, new SpecialPayload("warp_pc")));
         items.add(new MenuItem("POKE MART", "", null, new SpecialPayload("warp_mart")));
-        items.add(new MenuItem("ROUTE 109", "", null, new SpecialPayload("warp_beach")));
+        if (curMap != MapId.EXT || playerY >= 58) {
+            items.add(new MenuItem("SLATEPORT", "", null, new SpecialPayload("warp_slateport")));
+        } else {
+            items.add(new MenuItem("ROUTE 109", "", null, new SpecialPayload("warp_beach")));
+        }
         items.add(new MenuItem("REPLAY INTRO", "", null, new SpecialPayload("replay_intro")));
         menuItems = items;
         menuSel = 0;
@@ -873,28 +881,29 @@ final class EmeraldView extends View {
             }
         }
 
-        if (k == KeyEvent.KEYCODE_DPAD_UP && !menuItems.isEmpty()) {
+        int dir = dirFromKey(k);
+        if (dir == SlateportMap.DIR_UP && !menuItems.isEmpty()) {
             menuSel = (menuSel - 1 + menuItems.size()) % menuItems.size();
             clampScroll();
             sfx.blip();
             invalidate();
             return true;
         }
-        if (k == KeyEvent.KEYCODE_DPAD_DOWN && !menuItems.isEmpty()) {
+        if (dir == SlateportMap.DIR_DOWN && !menuItems.isEmpty()) {
             menuSel = (menuSel + 1) % menuItems.size();
             clampScroll();
             sfx.blip();
             invalidate();
             return true;
         }
-        if (k == KeyEvent.KEYCODE_DPAD_LEFT && menuWide && !menuItems.isEmpty()) {
+        if (dir == SlateportMap.DIR_LEFT && menuWide && !menuItems.isEmpty()) {
             menuSel = Math.max(0, menuSel - 5);
             clampScroll();
             sfx.blip();
             invalidate();
             return true;
         }
-        if (k == KeyEvent.KEYCODE_DPAD_RIGHT && menuWide && !menuItems.isEmpty()) {
+        if (dir == SlateportMap.DIR_RIGHT && menuWide && !menuItems.isEmpty()) {
             menuSel = Math.min(menuItems.size() - 1, menuSel + 5);
             clampScroll();
             sfx.blip();
@@ -904,12 +913,17 @@ final class EmeraldView extends View {
 
         if (e.getRepeatCount() > 0) return true;
 
-        if (isBackKey(k) || (k == KeyEvent.KEYCODE_MENU && menuKind == MenuKind.START)) {
+        if (isBackKey(k) || isMenuKey(k)) {
             sfx.blip();
-            if (menuKind == MenuKind.ACTION_SUBMENU && savedRole != null) {
+            if (isBackKey(k) && menuKind == MenuKind.ACTION_SUBMENU && savedRole != null) {
                 openRoleMenu(savedRole);
                 menuSel = Math.min(savedSel, Math.max(0, menuItems.size() - 1));
                 menuScroll = savedScroll;
+                clampScroll();
+            } else if (isBackKey(k) && menuKind == MenuKind.CATALOG && catalogFromStart) {
+                int restore = savedStartSel;
+                openStartMenu();
+                menuSel = Math.min(restore, Math.max(0, menuItems.size() - 1));
                 clampScroll();
             } else {
                 uiMode = UiMode.WORLD;
@@ -937,6 +951,10 @@ final class EmeraldView extends View {
         Object p = item.payload;
         if (p instanceof Role) {
             sfx.confirm();
+            if (menuKind == MenuKind.START) {
+                catalogFromStart = true;
+                savedStartSel = menuSel;
+            }
             openRoleMenu((Role) p);
         } else if (p instanceof Catalog.App) {
             Catalog.App app = (Catalog.App) p;
@@ -1030,6 +1048,10 @@ final class EmeraldView extends View {
                 uiMode = UiMode.WORLD;
                 startWarp(new Warp(MapId.EXT, 19, 64, SlateportMap.DIR_DOWN), SystemClock.uptimeMillis());
                 break;
+            case "warp_slateport":
+                uiMode = UiMode.WORLD;
+                startWarp(new Warp(MapId.EXT, 13, 28, SlateportMap.DIR_DOWN), SystemClock.uptimeMillis());
+                break;
             default:
                 uiMode = UiMode.WORLD;
                 invalidate();
@@ -1039,10 +1061,18 @@ final class EmeraldView extends View {
 
     private static int dirFromKey(int k) {
         switch (k) {
-            case KeyEvent.KEYCODE_DPAD_DOWN: return SlateportMap.DIR_DOWN;
-            case KeyEvent.KEYCODE_DPAD_UP: return SlateportMap.DIR_UP;
-            case KeyEvent.KEYCODE_DPAD_LEFT: return SlateportMap.DIR_LEFT;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: return SlateportMap.DIR_RIGHT;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+            case KeyEvent.KEYCODE_S:
+                return SlateportMap.DIR_DOWN;
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_W:
+                return SlateportMap.DIR_UP;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_A:
+                return SlateportMap.DIR_LEFT;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+            case KeyEvent.KEYCODE_D:
+                return SlateportMap.DIR_RIGHT;
             default: return -1;
         }
     }
@@ -1070,6 +1100,9 @@ final class EmeraldView extends View {
     private static boolean isMenuKey(int k) {
         return k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_GUIDE
                 || k == KeyEvent.KEYCODE_BOOKMARK || k == KeyEvent.KEYCODE_BUTTON_Y
-                || k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_I;
+                || k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_BUTTON_MODE
+                || k == KeyEvent.KEYCODE_BUTTON_X || k == KeyEvent.KEYCODE_I
+                || k == KeyEvent.KEYCODE_INFO || k == KeyEvent.KEYCODE_SETTINGS
+                || k == KeyEvent.KEYCODE_MEDIA_TOP_MENU || k == KeyEvent.KEYCODE_TV_CONTENTS_MENU;
     }
 }

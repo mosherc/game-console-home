@@ -144,7 +144,7 @@ public final class MetroTheme implements Theme {
         tabs.add(social());
         tabs.add(tv(cat, inputs));
         tabs.add(media("video", "My Video Apps", "video", "Video\nMarketplace", video));
-        tabs.add(media("games", "My Games", "controller", "Game\nMarketplace", games));
+        tabs.add(gamesTab(games));
         tabs.add(media("music", "My Music Apps", "music", "Music\nMarketplace", music));
         tabs.add(appsTab(apps));
         tabs.add(settings(cat));
@@ -207,6 +207,40 @@ public final class MetroTheme implements Theme {
         tiles.addAll(items.subList(0, Math.min(3, items.size())));
         place(t, tiles, MEDIA);
         return t;
+    }
+
+    /**
+     * Games, as the console's: My Games, Game Marketplace, then the last game played big and the two
+     * before it beside it (the real Xbox 360 games once a profile is in; the games here until then).
+     */
+    private MetroTab gamesTab(List<Tile> games) {
+        MetroTab t = new MetroTab("games", "games");
+        List<Tile> tiles = new ArrayList<>();
+        tiles.add(green("My Games", "controller", () -> openMyGames(games)));
+        tiles.add(green("Game\nMarketplace", "bag", this::openStore));
+        List<Tile> recent = gameTiles();
+        tiles.addAll((recent.isEmpty() ? games : recent).subList(0, Math.min(3, (recent.isEmpty() ? games : recent).size())));
+        place(t, tiles, MEDIA);
+        return t;
+    }
+
+    /** My Games: a shelf of cases, the games on this TV first, then the Xbox 360 games played, by title. */
+    private void openMyGames(List<Tile> games) {
+        List<Tile> all = new ArrayList<>(games);
+        List<Tile> real = gameTiles();
+        real.sort((x, y) -> x.name.compareToIgnoreCase(y.name));
+        all.addAll(real);
+        if (all.isEmpty()) {
+            notice("There are no games", "on this TV yet.");
+            return;
+        }
+        view.openPage(shelf("My Games", all));
+    }
+
+    private static MetroTab shelf(String title, List<Tile> tiles) {
+        MetroTab p = page(title, tiles);
+        p.shelf = true;
+        return p;
     }
 
     private MetroTab appsTab(List<Tile> items) {
@@ -300,6 +334,7 @@ public final class MetroTheme implements Theme {
         Tile c = new Tile(t.kind, t.title);
         c.icon = t.icon;
         c.art = t.art;
+        c.name = t.name;
         c.game = t.game;
         c.friend = t.friend;
         c.dim = t.dim;
@@ -319,6 +354,7 @@ public final class MetroTheme implements Theme {
     private Tile appTile(Catalog.App a) {
         Tile t = new Tile(Tile.Kind.ART, a.banner == null ? a.label : null);
         t.art = a.banner != null ? a.banner : a.icon;
+        t.name = a.label;
         t.pkg = a.pkg;
         t.removable = a.removable;
         t.action = () -> launch(a.intent, null, a.pkg);
@@ -390,6 +426,7 @@ public final class MetroTheme implements Theme {
         for (Gamer.Game g : Gamer.games()) {
             Tile t = new Tile(Tile.Kind.ART, g.name);
             t.game = g;
+            t.name = g.name;
             t.action = () -> notice(g.name, g.achievements + " of " + g.totalAchievements + " achievements");
             l.add(t);
         }
@@ -575,7 +612,7 @@ public final class MetroTheme implements Theme {
                 }
                 guide.close();
                 view.showTab("games");
-                view.openPage(page("achievements", games));
+                view.openPage(shelf("Achievements", games));
                 break;
             }
             case "Xbox Home":
