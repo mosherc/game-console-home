@@ -6,6 +6,7 @@ import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
+import android.widget.FrameLayout;
 
 import com.oso.xmbhome.R;
 import com.oso.xmbhome.core.Idle;
@@ -14,18 +15,21 @@ import com.oso.xmbhome.core.Theme;
 import com.oso.xmbhome.core.Tween;
 
 /**
- * Game Boy Advance: the BIOS startup screen (matched frame-by-frame to
- * youtube.com/watch?v=g8Z3zrNQjkY), with a simple theme-switcher bar underneath once settled.
+ * Game Boy Advance theme: plays the authentic GBA BIOS startup screen and transitions
+ * into Pokemon Emerald's Slateport City (Market Vendors, enterable Pokemon Center and
+ * PokeMart, dynamic Catalog menus, AppActions, and quick Start Menu).
  */
 public final class GbaTheme implements Theme {
     public static final String ID = "gba", TITLE = "Game Boy Advance";
 
     private Host host;
-    private GbaView view;
-    private Sfx sfx;
+    private FrameLayout root;
+    private GbaView bootView;
+    private EmeraldView worldView;
+    private Sfx bootSfx;
     private final Idle idle = new Idle(10 * 60_000);
     private final Handler main = new Handler(Looper.getMainLooper());
-    private boolean shown, playedOnce;
+    private boolean shown, playedOnce, inBoot;
 
     @Override public String id() { return ID; }
 
@@ -35,14 +39,31 @@ public final class GbaTheme implements Theme {
     public View createView(Host h) {
         host = h;
         Context ctx = h.context();
-        sfx = new Sfx(ctx, 0, 0, 0, R.raw.gba_boot);
-        view = new GbaView(ctx, id -> {
+        bootSfx = new Sfx(ctx, 0, 0, 0, R.raw.gba_boot);
+
+        root = new FrameLayout(ctx);
+        worldView = new EmeraldView(ctx, host, new EmeraldView.Callbacks() {
+            @Override public void replayBootIntro() { playIntro(); }
+            @Override public void refreshCatalog() {
+                if (worldView != null) worldView.onCatalogChanged();
+            }
+        });
+        bootView = new GbaView(ctx, id -> {
             if (ID.equals(id)) playIntro();
             else host.switchTheme(id);
         });
-        view.setThemes(host.themes(), ID);
+        bootView.setThemes(host.themes(), ID);
+        bootView.setOnIntroDone(this::enterWorldFromBoot);
+
+        root.addView(worldView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(bootView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
         playedOnce = false;
-        return view;
+        inBoot = false;
+        bootView.setVisibility(View.GONE);
+        return root;
     }
 
     @Override
@@ -51,11 +72,18 @@ public final class GbaTheme implements Theme {
         idle.reset();
         if (!fromApp && !playedOnce) {
             playIntro();
-        } else if (fromApp || view.curtain.to > 0) {
-            view.curtain.set(1);
-            view.curtain.to(0, 450, Tween.EASE);
+        } else {
+            inBoot = false;
+            bootView.animate().cancel();
+            bootView.setVisibility(View.GONE);
+            worldView.setVisibility(View.VISIBLE);
+            worldView.resetBanner();
+            if (fromApp || worldView.curtain.to > 0) {
+                worldView.curtain.set(1);
+                worldView.curtain.to(0, 450, Tween.EASE);
+            }
+            worldView.invalidate();
         }
-        view.invalidate();
         main.removeCallbacks(tick);
         main.post(tick);
     }
@@ -64,52 +92,89 @@ public final class GbaTheme implements Theme {
     public void onHidden() {
         shown = false;
         main.removeCallbacks(tick);
-        sfx.stopBoot();
+        bootSfx.stopBoot();
+        bootView.animate().cancel();
     }
 
     @Override
     public void onDestroy() {
         main.removeCallbacksAndMessages(null);
-        sfx.release();
+        bootSfx.release();
+        if (worldView != null) worldView.release();
     }
 
     @Override
     public void playIntro() {
         playedOnce = true;
+        inBoot = true;
         idle.reset();
-        view.curtain.set(0);
-        view.playIntro();
-        sfx.boot(1f);
+        bootView.animate().cancel();
+        bootView.setAlpha(1f);
+        bootView.setVisibility(View.VISIBLE);
+        bootView.curtain.set(0);
+        bootView.playIntro();
+        bootSfx.boot(1f);
+    }
+
+    private void enterWorldFromBoot() {
+        if (!inBoot) return;
+        inBoot = false;
+        bootSfx.stopBoot();
+        idle.reset();
+        bootView.setVisibility(View.GONE);
+        worldView.setVisibility(View.VISIBLE);
+        worldView.curtain.set(1f);
+        worldView.curtain.to(0f, 300, Tween.EASE);
+        worldView.resetBanner();
+        worldView.invalidate();
     }
 
     @Override
     public void onScreenOn() {
-        if (shown) {
-            view.curtain.set(1);
-            view.curtain.to(0, 700, new LinearInterpolator());
-            view.invalidate();
+        if (!shown) return;
+        if (inBoot) {
+            bootView.curtain.set(1);
+            bootView.curtain.to(0, 700, new LinearInterpolator());
+            bootView.invalidate();
+        } else {
+            worldView.curtain.set(1);
+            worldView.curtain.to(0, 700, new LinearInterpolator());
+            worldView.invalidate();
         }
     }
 
     @Override
     public boolean dispatchKey(KeyEvent e) {
         if (idle.consume(e.getAction() == KeyEvent.ACTION_DOWN, () -> {
-            view.curtain.to(0, 400, new LinearInterpolator());
-            view.invalidate();
+            if (inBoot) {
+                bootView.curtain.to(0, 400, new LinearInterpolator());
+                bootView.invalidate();
+            } else {
+                worldView.curtain.to(0, 400, new LinearInterpolator());
+                worldView.invalidate();
+            }
         })) return true;
-        return view.key(e);
+
+        return inBoot ? bootView.key(e) : worldView.handleKey(e);
     }
 
     @Override
-    public void onCatalogChanged() { }
+    public void onCatalogChanged() {
+        if (worldView != null) worldView.onCatalogChanged();
+    }
 
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
             if (!shown) return;
             if (idle.tick()) {
-                view.curtain.to(0.7f, 2000, new LinearInterpolator());
-                view.invalidate();
+                if (inBoot) {
+                    bootView.curtain.to(0.7f, 2000, new LinearInterpolator());
+                    bootView.invalidate();
+                } else {
+                    worldView.curtain.to(0.7f, 2000, new LinearInterpolator());
+                    worldView.invalidate();
+                }
             }
             main.postDelayed(this, 250);
         }

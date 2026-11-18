@@ -263,6 +263,8 @@ final class GbaView extends View {
     private int focus;
     final Tween curtain = new Tween();
     private long startMs;
+    private Runnable introDoneListener;
+    private boolean introDoneFired;
 
     GbaView(Context c, Listener l) {
         super(c);
@@ -353,7 +355,12 @@ final class GbaView extends View {
         invalidate();
     }
 
+    void setOnIntroDone(Runnable r) {
+        introDoneListener = r;
+    }
+
     void playIntro() {
+        introDoneFired = false;
         startMs = SystemClock.uptimeMillis();
         invalidate();
     }
@@ -361,6 +368,18 @@ final class GbaView extends View {
     boolean key(KeyEvent e) {
         if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
         int k = e.getKeyCode();
+        if (introDoneListener != null) {
+            if (!introDoneFired && e.getRepeatCount() == 0
+                    && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
+                    || k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_SPACE
+                    || k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_BACK
+                    || k == KeyEvent.KEYCODE_ESCAPE)) {
+                introDoneFired = true;
+                post(introDoneListener);
+                return true;
+            }
+            return true;
+        }
         if (themes.isEmpty()) return false;
         if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_UP) {
             focus = (focus - 1 + themes.size()) % themes.size();
@@ -487,8 +506,13 @@ final class GbaView extends View {
 
         c.restore();
 
-        // 3. Simple theme-switcher bar once the startup sequence completes
-        if (!themes.isEmpty() && elapsed > INTRO_DONE_MS) {
+        // 3. Hand off to Slateport overworld once intro completes (or keep fallback theme bar standalone)
+        if (introDoneListener != null) {
+            if (elapsed >= INTRO_DONE_MS && !introDoneFired) {
+                introDoneFired = true;
+                post(introDoneListener);
+            }
+        } else if (!themes.isEmpty() && elapsed > INTRO_DONE_MS) {
             long menuElapsed = elapsed - INTRO_DONE_MS;
             float menuAlpha = Math.min(1f, (float) menuElapsed / MENU_FADE_MS);
             drawThemeBar(c, w, h, menuAlpha);

@@ -62,3 +62,11 @@ only and isn't covered by this project's licence.
 - **Game Boy 1989** by **NotSoArtisty** (`app/src/main/assets/gba/fonts/game_boy_1989.ttf`,
   [font.download/font/game-boy-1989](https://font.download/font/game-boy-1989)): bundled for future
   custom Game Boy style logos.
+- **The Spriters Resource** ([Pokemon Emerald](https://www.spriters-resource.com/game_boy_advance/pokemonemerald/)
+  and [Pokemon Ruby / Sapphire](https://www.spriters-resource.com/game_boy_advance/pokemonrubysapphire/),
+  private non-commercial fan use; Pokemon is a trademark of Nintendo, Creatures Inc., and GAME FREAK inc.):
+  - **BadAssBill**: Slateport City exterior and interior tilesets (`slateport_ext.png`, `pokecenter.png`, `pokemart.png`).
+  - **Marnic**: May playable overworld walking and running sprites (`may.png`).
+  - **Furs The Fox**: Hoenn NPC overworld sprites (`npcs.png`).
+  - **Jackster**: Pokemon Emerald dialogue bitmap font and grey menu box frame (`emerald_font.png`, `ui.png`).
+  - **Aquatics64**: Ruby/Sapphire speech dialogue frame and red advance cursor (`ui.png`).
