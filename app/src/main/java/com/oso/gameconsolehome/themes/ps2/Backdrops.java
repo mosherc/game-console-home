@@ -6,15 +6,14 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
-import android.graphics.RadialGradient;
 import android.graphics.Shader;
 
 import java.util.Random;
 
 /**
  * The screens' grounds, made once at a low resolution and stretched (as the console's own were): the
- * Browser's grey-khaki fog lit from the top left, System Configuration's cloudy violet; plus the CRT the
- * picture is shown through. Colours sampled from console captures.
+ * Browser's grey-khaki fog lit from the top left, System Configuration's cloudy violet. Colours sampled from
+ * console captures.
  */
 final class Backdrops {
     static final int W = 1280, H = 720;
@@ -22,9 +21,6 @@ final class Backdrops {
 
     final Bitmap fog, nebula;
     private final Paint stretch = new Paint(Paint.FILTER_BITMAP_FLAG);
-    private final Paint scan = new Paint(), vignette = new Paint(), flicker = new Paint();
-    private int scanHeight = -1;
-    private long flickerAt;
 
     Backdrops() {
         Random r = new Random(2000);
@@ -43,9 +39,6 @@ final class Backdrops {
             int base = mix(lift, new float[] {0, 0.55f, 1}, new int[] {Color.rgb(24, 20, 40), Color.rgb(52, 42, 80), Color.rgb(74, 61, 112)});
             return base;
         });
-        vignette.setShader(new RadialGradient(W / 2f, H / 2f, (float) Math.hypot(W / 2f, H / 2f),
-                new int[] {0, 0, Color.argb(110, 0, 0, 0)}, new float[] {0, 0.55f, 1}, Shader.TileMode.CLAMP));
-        flicker.setColor(Color.rgb(18, 16, 16));
     }
 
     interface Shade { int at(float x, float y, float n); }
@@ -65,36 +58,6 @@ final class Backdrops {
         c.scale(W / (float) LW, H / (float) LH);
         c.drawBitmap(ground, 0, 0, stretch);
         c.restore();
-    }
-
-    /**
-     * The tube, over everything, in device pixels: a dark line every few rows (so about 360 show, as on
-     * an interlaced set), a faint red-green-blue stripe, darker corners, and a slight flicker.
-     */
-    void crt(Canvas c, int w, int h, long now) {
-        int pitch = Math.max(2, Math.round(h / 360f));
-        if (pitch != scanHeight) {
-            scanHeight = pitch;
-            int[] px = new int[3 * pitch];
-            for (int y = 0; y < pitch; y++) {
-                for (int x = 0; x < 3; x++) {
-                    int tint = x == 0 ? Color.argb(14, 255, 0, 0) : x == 1 ? Color.argb(5, 0, 255, 0) : Color.argb(14, 0, 0, 255);
-                    px[y * 3 + x] = y == pitch - 1 ? Color.argb(70, 0, 0, 0) : tint;
-                }
-            }
-            Bitmap tile = Bitmap.createBitmap(px, 3, pitch, Bitmap.Config.ARGB_8888);
-            scan.setShader(new BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
-        }
-        c.drawRect(0, 0, w, h, scan);
-        c.save();
-        c.scale(w / (float) W, h / (float) H);
-        c.drawRect(0, 0, W, H, vignette);
-        c.restore();
-        if (now - flickerAt > 150) {
-            flickerAt = now;
-            flicker.setAlpha(5 + (int) (now / 150 % 4) * 3);
-        }
-        c.drawRect(0, 0, w, h, flicker);
     }
 
     // ---------------------------------------------------------------- noise

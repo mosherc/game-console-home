@@ -294,7 +294,7 @@ public final class XmbTheme implements Theme {
         };
         theme.pick = i -> {
             List<String[]> all = host.themes();
-            if (i >= 0 && i < all.size() && !all.get(i)[0].equals(ID)) host.switchTheme(all.get(i)[0]);
+            if (i >= 0 && i < all.size()) host.switchTheme(all.get(i)[0]);
         };
         t.children.add(theme);
 

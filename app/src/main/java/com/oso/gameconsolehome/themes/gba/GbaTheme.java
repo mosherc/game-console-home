@@ -48,10 +48,7 @@ public final class GbaTheme implements Theme {
                 if (worldView != null) worldView.onCatalogChanged();
             }
         });
-        bootView = new GbaView(ctx, id -> {
-            if (ID.equals(id)) playIntro();
-            else host.switchTheme(id);
-        });
+        bootView = new GbaView(ctx, host::switchTheme);
         bootView.setThemes(host.themes(), ID);
         bootView.setOnIntroDone(this::enterWorldFromBoot);
 

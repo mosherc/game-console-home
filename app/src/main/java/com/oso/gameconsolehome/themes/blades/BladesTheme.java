@@ -298,9 +298,9 @@ public final class BladesTheme implements Theme {
         themes.children = new ArrayList<>();
         for (String[] t : host.themes()) {
             String id = t[0];
-            Blade.Row r = new Blade.Row(t[1], null, id.equals(ID) ? "The theme you're using." : "Switch to this theme until the TV turns off.");
+            Blade.Row r = new Blade.Row(t[1], null, id.equals(ID) ? "The theme you're using. Pick it to start it again." : "Switch to this theme until the TV turns off.");
             r.value = () -> id.equals(ID) ? "Current" : null;
-            r.action = () -> { if (!id.equals(ID)) host.switchTheme(id); };
+            r.action = () -> host.switchTheme(id);
             themes.children.add(r);
         }
         s.rows.add(themes);

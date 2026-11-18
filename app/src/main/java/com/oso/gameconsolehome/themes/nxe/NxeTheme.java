@@ -272,10 +272,7 @@ public final class NxeTheme implements Theme {
         setting(l, "All Settings", cat.setting(Settings.ACTION_SETTINGS, ".MainSettings"));
         for (String[] th : host.themes()) {
             String id = th[0];
-            Pane t = green(th[1], "preferences", () -> {
-                if (id.equals(ID)) notice("You're using", "this theme.");
-                else host.switchTheme(id);
-            }).sub(id.equals(ID) ? "Current Theme" : "Theme");
+            Pane t = green(th[1], "preferences", () -> host.switchTheme(id)).sub(id.equals(ID) ? "Current Theme" : "Theme");
             l.add(t);
         }
         int n = host.hiddenApps().count();

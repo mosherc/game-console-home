@@ -35,7 +35,8 @@ import java.util.Locale;
 /**
  * The PlayStation 2's system menu (OSDSYS): the startup's towers, the main menu's ring of lights, the
  * Browser (devices, a memory card's saves, an opened save), System Configuration with its crystal clock,
- * and Version Information. Drawn in a 1280 x 720 space laid out from console captures, through a CRT.
+ * and Version Information. Drawn in a 1280 x 720 space laid out from console captures.
+ * The theme shows it through a CRT ({@link Crt}).
  * Every change of screen goes through black, as the console's do, except the ones that don't on the
  * console either (the main menu's own words, and System Configuration growing out of the ring).
  */
@@ -76,6 +77,7 @@ final class Ps2View extends View {
     /** Where the crystal clock (and the ring in it) sits. */
     private static final float CRYSTAL_X = 520, CRYSTAL_Y = 360;
     private static final float HINT_Y = 672;
+    private static final float TEXT_SCALE = 0.86f;
     private static final int GRID_COLS = 5, GRID_ROWS = 4;
     private static final float[] GRID_X = {310, 475, 640, 805, 970};
     private static final float GRID_Y0 = 218, GRID_DY = 110, ICON = 98;
@@ -147,10 +149,11 @@ final class Ps2View extends View {
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeJoin(Paint.Join.ROUND);
         add.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
-        big = fit("System Configuration", 617);
-        mid = fit("Memory Card (PS2)/1", 450);
-        small = fit("Version Information", 300);
-        hintSize = fit("Enter", 120);
+        // measured on captures, then set a little smaller to sit comfortably on a big TV
+        big = fit("System Configuration", 617) * TEXT_SCALE;
+        mid = fit("Memory Card (PS2)/1", 450) * TEXT_SCALE;
+        small = fit("Version Information", 300) * TEXT_SCALE;
+        hintSize = fit("Enter", 120) * TEXT_SCALE;
         bloom = bloomSprite();
         curtain.set(0);
         itemScroll.set(1);
@@ -568,7 +571,6 @@ final class Ps2View extends View {
         float black = Math.max(veil, curtain.value);
         if (black > 0) canvas.drawColor(Color.argb(Math.round(255 * Math.min(1, black)), 0, 0, 0));
         canvas.restore();
-        grounds.crt(canvas, getWidth(), getHeight(), now);
         postInvalidateOnAnimation();
     }
 

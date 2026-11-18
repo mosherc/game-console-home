@@ -85,7 +85,7 @@ public final class Ps2Theme implements Theme {
             @Override public void introDone() { endIntro(); }
         });
         rebuild();
-        return view;
+        return new Crt(c, view);
     }
 
     private final AppActions.Feedback feedback = new AppActions.Feedback() {
@@ -167,11 +167,7 @@ public final class Ps2Theme implements Theme {
             names[i] = themes.get(i)[1];
             if (themes.get(i)[0].equals(ID)) at = i;
         }
-        l.add(new Setting("Console", names, at, choice -> {
-            String id = themes.get(choice)[0];
-            if (id.equals(ID)) host.toast("This is the PlayStation 2 already.");
-            else host.switchTheme(id);
-        }));
+        l.add(new Setting("Console", names, at, choice -> host.switchTheme(themes.get(choice)[0])));
         l.add(new Setting("Hidden Apps", () -> {
             int n = host.hiddenApps().count();
             return n == 0 ? "None" : String.valueOf(n);

@@ -295,10 +295,7 @@ public final class MetroTheme implements Theme {
         List<Tile> l = new ArrayList<>();
         for (String[] th : host.themes()) {
             String id = th[0];
-            Tile t = green(th[1].replace(" (", "\n("), "preferences", () -> {
-                if (id.equals(ID)) notice("You're using", "this theme.");
-                else host.switchTheme(id);
-            });
+            Tile t = green(th[1].replace(" (", "\n("), "preferences", () -> host.switchTheme(id));
             t.dim = id.equals(ID);
             l.add(t);
         }

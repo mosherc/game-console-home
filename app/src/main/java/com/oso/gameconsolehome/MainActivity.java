@@ -142,9 +142,12 @@ public class MainActivity extends Activity implements Theme.Host {
     }
 
     /** Show the session's theme, if it isn't the one showing. */
-    private void ensureTheme() {
+    private void ensureTheme() { ensureTheme(false); }
+
+    /** fresh: make the theme anew even if it's the one showing (picking the current theme restarts it). */
+    private void ensureTheme(boolean fresh) {
         String id = session.theme();
-        if (theme != null && theme.id().equals(id)) return;
+        if (!fresh && theme != null && theme.id().equals(id)) return;
         if (theme != null) {
             if (started) theme.onHidden();
             theme.onDestroy();
@@ -251,7 +254,7 @@ public class MainActivity extends Activity implements Theme.Host {
     @Override
     public void switchTheme(String id) {
         session.pick(id);
-        ensureTheme();
+        ensureTheme(true);
         if (started) {
             theme.onShown(false);
             theme.playIntro();
