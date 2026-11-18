@@ -364,7 +364,7 @@ final class NxeView extends View {
 
     /** When the last pane of a row coming in has settled, in ms from its start. */
     private static long revealEnd(Channel c) {
-        int behind = Math.min(c.panes.size(), DEPTH_S.length) - 1;
+        int behind = Math.min(c.panes.size(), c.boxes ? BOX_S.length : DEPTH_S.length) - 1;
         return behind <= 0 ? FRONT_MS : NEXT_AT_MS + (behind - 1) * NEXT_EVERY_MS + SLIDE_MS;
     }
 
@@ -377,7 +377,7 @@ final class NxeView extends View {
         int n = c.panes.size();
         if (n == 0) return;
         int first = Math.max(0, (int) Math.floor(s) - 1);
-        int last = Math.min(n - 1, (int) Math.ceil(s) + DEPTH_S.length - 1);
+        int last = Math.min(n - 1, (int) Math.ceil(s) + (c.boxes ? BOX_S.length : DEPTH_S.length) - 1);
         for (int i = last; i >= first; i--) {
             float rel = i - s, a = alpha;
             if (t >= 0) {
@@ -395,9 +395,94 @@ final class NxeView extends View {
                     a *= Math.min(1, u * 3);
                 }
             }
-            drawPane(canvas, c.panes.get(i), rel, 0, a, k);
+            if (c.boxes) drawCase(canvas, c.panes.get(i), rel, a, k);
+            else drawPane(canvas, c.panes.get(i), rel, 0, a, k);
         }
     }
+
+    /**
+     * The shelf of game cases (Marketplace's Arcade, measured on a capture): the front case, then each
+     * further back smaller and overlapping the last, all on one centre line.
+     */
+    private static final float BOX_W = 232, BOX_H = 306, BOX_X = 104;
+    private static final float[] BOX_S = {1, 0.876f, 0.758f, 0.706f, 0.627f, 0.575f, 0.536f, 0.497f, 0.457f, 0.418f, 0.392f};
+    private static final float[] BOX_R = {336, 532, 686, 794, 890, 962, 1024, 1080, 1136, 1200, 1248};
+    private static final float BOX_CY = 390, CASE_EDGE = 4, CASE_DEPTH = 10;
+
+    private void drawCase(Canvas canvas, Pane p, float rel, float alpha, float k) {
+        float scale, right, a = alpha;
+        if (rel >= 0) {
+            if (rel > BOX_S.length - 1) return;
+            scale = interp(rel, BOX_S);
+            right = interp(rel, BOX_R);
+            float far = BOX_S.length - 1 - rel;
+            if (far < 1) a *= far;
+        } else {
+            scale = 1 - 0.06f * rel;
+            right = BOX_X + BOX_W + rel * 260;
+            a *= Math.max(0, 1 + rel * 1.4f);
+        }
+        if (a <= 0.01f) return;
+        float w = BOX_W * scale, h = BOX_H * scale;
+        float left = right - w, top = BOX_CY - h / 2;
+        if (left > W) return;
+        int ai = Math.round(255 * a);
+        canvas.save();
+        canvas.translate(left, top);
+        canvas.scale(scale, scale);
+        // the case's edge, turned a little away, then its white rim (the cover carries the Xbox 360 band)
+        fill.setColor(withAlpha(Color.rgb(170, 174, 176), ai));
+        caseEdge.rewind();
+        caseEdge.moveTo(BOX_W, 0);
+        caseEdge.lineTo(BOX_W + CASE_DEPTH, CASE_DEPTH * 0.6f);
+        caseEdge.lineTo(BOX_W + CASE_DEPTH, BOX_H - CASE_DEPTH * 0.6f);
+        caseEdge.lineTo(BOX_W, BOX_H);
+        caseEdge.close();
+        canvas.drawPath(caseEdge, fill);
+        fill.setColor(withAlpha(Color.rgb(238, 240, 240), ai));
+        canvas.drawRect(0, 0, BOX_W, BOX_H, fill);
+        rect.set(CASE_EDGE, CASE_EDGE, BOX_W - CASE_EDGE, BOX_H - CASE_EDGE);
+        Bitmap b = p.art != null ? p.art : p.game != null ? p.game.art() : null;
+        canvas.save();
+        canvas.clipRect(rect);
+        if (b != null) {
+            // a cover fills its case; anything else (an app's banner) sits on its own edge colour
+            float sw = rect.width(), sh = rect.height();
+            float s = p.game != null ? Math.max(sw / b.getWidth(), sh / b.getHeight()) : Banners.halfFill(b, sw, sh);
+            if (p.game == null) {
+                if (!p.fillKnown) {
+                    p.fill = Banners.edgeColour(b);
+                    p.fillKnown = true;
+                }
+                fill.setColor(withAlpha(p.fill, ai));
+                canvas.drawRect(rect, fill);
+            }
+            float bw = b.getWidth() * s, bh = b.getHeight() * s;
+            img.setAlpha(ai);
+            caseRect.set(rect.centerX() - bw / 2, rect.centerY() - bh / 2, rect.centerX() + bw / 2, rect.centerY() + bh / 2);
+            canvas.drawBitmap(b, null, caseRect, img);
+            img.setAlpha(255);
+        } else {
+            // a console or anything without art: the theme's green, with its glass icon
+            fill.setShader(paneShade);
+            fill.setAlpha(ai);
+            canvas.drawRect(rect, fill);
+            fill.setShader(null);
+            Bitmap g = p.icon != null ? glassIcon(p.icon) : null;
+            if (g != null) {
+                float gw = 140, gh = gw * g.getHeight() / g.getWidth();
+                img.setAlpha(ai);
+                caseRect.set(BOX_W / 2 - gw / 2, 70, BOX_W / 2 + gw / 2, 70 + gh);
+                canvas.drawBitmap(g, null, caseRect, img);
+                img.setAlpha(255);
+            }
+        }
+        canvas.restore();
+        canvas.restore();
+    }
+
+    private final android.graphics.Path caseEdge = new android.graphics.Path();
+    private final RectF caseRect = new RectF();
 
     /** One pane at a depth rel (0 the front, 1 the next back, below 0 leaving off the left). */
     private void drawPane(Canvas canvas, Pane p, float rel, float dy, float alpha, float k) {
@@ -607,11 +692,33 @@ final class NxeView extends View {
         // dark grey on the bright floor, as the console
         float a = 1 - Math.min(1, Math.abs(current - list.value) * 2);
         text.setColor(withAlpha(Color.rgb(84, 90, 84), Math.round(255 * a)));
-        XboxNotice.sharp(canvas, text, (c.focus + 1) + " of " + c.panes.size(), 96, 594, k);
+        String count = (c.focus + 1) + " of " + c.panes.size();
+        if (c.boxes) {
+            // under the front case: "8 of 20 | Castle Crashers | Arcade Game"
+            Pane f = c.focused();
+            String line = count + "  |  " + f.title + (f.type != null ? "  |  " + f.type : "");
+            XboxNotice.sharp(canvas, text, XboxNotice.ellipsize(text, line, 900), 104, 566, k);
+            return;
+        }
+        XboxNotice.sharp(canvas, text, count, 96, 594, k);
     }
 
     /** Signed in: the gamertag, gamerscore and gamer picture, top right. */
     private void drawHeader(Canvas canvas, float k) {
+        Channel cur = channels.isEmpty() ? null : channels.get(current);
+        if (cur != null && cur.heading != null) {
+            // a shelf's heading, where the gamer would be
+            text.setTypeface(face);
+            text.setTextAlign(Paint.Align.RIGHT);
+            text.setColor(Color.WHITE);
+            text.setTextSize(tagSize);
+            XboxNotice.sharp(canvas, text, cur.heading, 1196, 80, k);
+            if (cur.subheading != null) {
+                text.setTextSize(subSize);
+                XboxNotice.sharp(canvas, text, cur.subheading, 1196, 108, k);
+            }
+            return;
+        }
         if (!signedIn) return;
         rect.set(1120, 64, 1184, 128);
         canvas.drawBitmap(Gamer.picture(), null, rect, img);

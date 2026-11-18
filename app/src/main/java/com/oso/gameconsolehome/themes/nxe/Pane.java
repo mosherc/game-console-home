@@ -8,6 +8,8 @@ final class Pane {
 
     final Kind kind;
     final String title;
+    /** On a shelf, what it is ("Xbox 360 Game", "Arcade Game"), in the line under the front case. */
+    String type;
     /** A second line under the title ("13.9 GB free", "Xbox LIVE"), or null. */
     String subtitle;
     /** An icon in assets/metro/icons, or null. */

@@ -10,6 +10,10 @@ final class Channel {
     final String id, title;
     final List<Pane> panes = new ArrayList<>();
     int focus;
+    /** A shelf of game cases (as Marketplace's game lists) instead of panes. */
+    boolean boxes;
+    /** At the top right of a shelf, in place of the gamer: what it is ("Most Popular") and a line on it. */
+    String heading, subheading;
     /** The row's position: the focused pane's index, animated as it slides. */
     final Tween scroll = new Tween();
 

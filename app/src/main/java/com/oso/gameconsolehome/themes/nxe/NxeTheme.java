@@ -205,7 +205,9 @@ public final class NxeTheme implements Theme {
         card.action = this::noLive;
         card.dead = true;
         c.add(card);
-        c.add(library("Game Library", "controller", s.games));
+        Pane gameLib = green("Game Library", "controller", this::openGameLibrary);
+        int nGames = s.games.size() + Gamer.games().size();
+        c.add(gameLib.sub(nGames == 1 ? "1 game" : nGames + " games"));
         c.add(library("Video Library", "video", s.video));
         c.add(library("Music Library", "music", s.music));
         c.add(library("App Library", "myapps", s.apps));
@@ -224,6 +226,28 @@ public final class NxeTheme implements Theme {
             else openLibrary(title, items);
         });
         return p.sub(items.size() == 1 ? "1 item" : items.size() + " items");
+    }
+
+    /** Game Library: a shelf of game cases, what can be started on this TV first, then the Xbox 360 games played. */
+    private void openGameLibrary() {
+        List<Pane> l = new ArrayList<>(shelves.games);
+        for (Pane p : l) if (p.type == null) p.type = p.kind == Pane.Kind.ART ? "Game" : "Game Console";
+        l.addAll(gamePanes());
+        if (l.isEmpty()) {
+            notice("There's nothing in", "Game Library yet.");
+            return;
+        }
+        openShelf("Game Library", "Game Library", "Your games, on this TV and on Xbox 360", l);
+    }
+
+    private void openShelf(String title, String heading, String subheading, List<Pane> panes) {
+        Channel lib = new Channel("lib:" + title, title);
+        lib.boxes = true;
+        lib.heading = heading;
+        lib.subheading = subheading;
+        for (Pane p : panes) lib.add(p);
+        sfx.play(libraryOpen);
+        view.openLibrary(lib);
     }
 
     private void openLibrary(String title, List<Pane> panes) {
@@ -509,7 +533,7 @@ public final class NxeTheme implements Theme {
             case "Quick Launch": guideLibrary(row, recentPanes(cat)); return;
             case "Game Marketplace": sfx.select(); guide.close(); toChannel("games"); return;
             case "Video Marketplace": sfx.select(); guide.close(); toChannel("video"); return;
-            case "My Games": guideLibrary("Game Library", shelves.games); return;
+            case "My Games": guide.close(); toChannel(HOME); openGameLibrary(); return;
             case "Video Library": guideLibrary(row, shelves.video); return;
             case "Music Library": guideLibrary(row, shelves.music); return;
             case "Windows Media Center": guideLibrary(row, shelves.tv); return;
@@ -519,7 +543,18 @@ public final class NxeTheme implements Theme {
             case "Family Settings": sfx.play(inactive); notice("Family Settings aren't", "available on this TV."); return;
             case "Turn Off Console": sfx.play(inactive); notice("Turn off the TV", "with your remote."); return;
             case NxeGuide.SIGN_OUT: sfx.play(inactive); notice("You can't sign out", "on this TV."); return;
-            case "Achievements": guideLibrary("Achievements", gamePanes()); return;
+            case "Achievements": {
+                List<Pane> games = gamePanes();
+                if (games.isEmpty()) {
+                    sfx.play(inactive);
+                    noLive();
+                    return;
+                }
+                guide.close();
+                toChannel(HOME);
+                openShelf("Achievements", "Achievements", Gamer.achievements() + " unlocked, Gamerscore " + Gamer.score(), games);
+                return;
+            }
             default: sfx.play(inactive); noLive();
         }
     }
@@ -542,6 +577,7 @@ public final class NxeTheme implements Theme {
         for (Gamer.Game g : Gamer.games()) {
             Pane p = new Pane(Pane.Kind.ART, g.name).sub(g.progress());
             p.game = g;
+            p.type = g.totalGamerscore > 0 && g.totalGamerscore <= 400 ? "Arcade Game" : "Xbox 360 Game";
             p.dead = true;
             p.action = () -> notice(g.name, g.achievements + " of " + g.totalAchievements + " achievements");
             l.add(p);
