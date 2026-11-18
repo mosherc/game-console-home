@@ -1,10 +1,10 @@
 plugins { id 'com.android.application' }
 
 android {
-    namespace 'com.oso.xmbhome'
+    namespace 'com.oso.gameconsolehome'
     compileSdk 34
     defaultConfig {
-        applicationId 'com.oso.xmbhome'
+        applicationId 'com.oso.gameconsolehome'
         minSdk 31        // Sony BRAVIA VH1 runs Android 12 (upstream was 34)
         targetSdk 34
         versionCode 1

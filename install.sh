@@ -8,6 +8,6 @@ DEV="$TV_HOST:5555"
 ./gradlew -q assembleDebug
 adb connect "$DEV"
 adb -s "$DEV" install -r app/build/outputs/apk/debug/app-debug.apk
-adb -s "$DEV" shell cmd package set-home-activity com.oso.xmbhome/.MainActivity
+adb -s "$DEV" shell cmd package set-home-activity com.oso.gameconsolehome/.MainActivity
 adb -s "$DEV" shell input keyevent KEYCODE_HOME
 echo "Done. To go back: adb -s $DEV shell cmd package set-home-activity <previous.launcher>/.MainActivity"

@@ -6,21 +6,21 @@
             android:name=".DebugSnapshot"
             android:exported="true">
             <intent-filter>
-                <action android:name="com.oso.xmbhome.SNAPSHOT" />
+                <action android:name="com.oso.gameconsolehome.SNAPSHOT" />
             </intent-filter>
         </receiver>
         <receiver
             android:name=".DebugVideoProbe"
             android:exported="true">
             <intent-filter>
-                <action android:name="com.oso.xmbhome.PROBE_VIDEO" />
+                <action android:name="com.oso.gameconsolehome.PROBE_VIDEO" />
             </intent-filter>
         </receiver>
         <receiver
             android:name=".DebugAvatar"
             android:exported="true">
             <intent-filter>
-                <action android:name="com.oso.xmbhome.AVATAR" />
+                <action android:name="com.oso.gameconsolehome.AVATAR" />
             </intent-filter>
         </receiver>
     </application>

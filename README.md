@@ -37,7 +37,7 @@ small accessibility service that only listens for that key and opens TV Settings
 content and stays off unless you turn it on:
 
 ```bash
-adb shell settings put secure enabled_accessibility_services com.oso.xmbhome/com.oso.xmbhome.KeyHelperService
+adb shell settings put secure enabled_accessibility_services com.oso.gameconsolehome/com.oso.gameconsolehome.KeyHelperService
 adb shell settings put secure accessibility_enabled 1
 ```
 
