@@ -18,6 +18,7 @@ import androidx.core.graphics.PathParser;
 
 import com.oso.xmbhome.core.Tween;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -35,6 +36,9 @@ final class GbaView extends View {
     interface Listener {
         void onPickTheme(String id);
     }
+
+    /** Set to a string (e.g. "GAME BOY") to render with game_boy_1989.ttf, or null for the BIOS paths. */
+    private static final String LOGO_TEXT = "GAME BOY";
 
     /** Reference capture coordinate space (1076 x 720, 59.94 fps). */
     private static final float REF_W = 1076f, REF_H = 720f;
@@ -246,9 +250,11 @@ final class GbaView extends View {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final RectF pill = new RectF();
-    private final Path[] letters = new Path[LETTER_PATHS.length];
-    private final float[] letterCx = new float[LETTER_PATHS.length];
-    private final float[] letterCy = new float[LETTER_PATHS.length];
+    private final Path[] letters;
+    private final float[] letterCx;
+    private final float[] letterCy;
+    private final float[] dxInit;
+    private final float[] dxOver;
     private final Path nintendoPath = new Path();
     private final Path gameboyPath = new Path();
     private final Path tempPath = new Path();
@@ -264,14 +270,51 @@ final class GbaView extends View {
         fill.setStyle(Paint.Style.FILL);
         text.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
 
-        RectF bounds = new RectF();
-        for (int i = 0; i < LETTER_PATHS.length; i++) {
-            Path p = PathParser.createPathFromPathData(LETTER_PATHS[i]);
-            p.setFillType(Path.FillType.WINDING);
-            p.computeBounds(bounds, true);
-            letterCx[i] = bounds.centerX();
-            letterCy[i] = bounds.centerY();
-            letters[i] = p;
+        if (LOGO_TEXT != null) {
+            List<Path> built = buildFontLetters(c, LOGO_TEXT);
+            int n = built.size();
+            letters = built.toArray(new Path[0]);
+            letterCx = new float[n];
+            letterCy = new float[n];
+            dxInit = new float[n];
+            dxOver = new float[n];
+            RectF bounds = new RectF();
+            float minX = Float.MAX_VALUE, maxX = -Float.MAX_VALUE;
+            for (int i = 0; i < n; i++) {
+                letters[i].computeBounds(bounds, true);
+                letterCx[i] = bounds.centerX();
+                letterCy[i] = bounds.centerY();
+                minX = Math.min(minX, bounds.left);
+                maxX = Math.max(maxX, bounds.right);
+            }
+            float midX = (minX + maxX) * 0.5f;
+            float halfSpan = Math.max(1f, (maxX - minX) * 0.5f);
+            for (int i = 0; i < n; i++) {
+                float u = (letterCx[i] - midX) / halfSpan;
+                dxInit[i] = u * 175f;
+                dxOver[i] = -u * 110f;
+            }
+        } else {
+            int n = LETTER_PATHS.length;
+            letters = new Path[n];
+            letterCx = new float[n];
+            letterCy = new float[n];
+            dxInit = DX_INIT;
+            dxOver = DX_OVER;
+            RectF bounds = new RectF();
+            for (int i = 0; i < n; i++) {
+                Path p = PathParser.createPathFromPathData(LETTER_PATHS[i]);
+                p.setFillType(Path.FillType.WINDING);
+                mat.reset();
+                mat.postTranslate(80f + LETTER_X[i], 0f);
+                mat.postScale(GB_SX, GB_SY);
+                mat.postTranslate(GB_TX, GB_TY);
+                p.transform(mat);
+                p.computeBounds(bounds, true);
+                letterCx[i] = bounds.centerX();
+                letterCy[i] = bounds.centerY();
+                letters[i] = p;
+            }
         }
 
         nintendoPath.setFillType(Path.FillType.WINDING);
@@ -394,7 +437,7 @@ final class GbaView extends View {
                     float dy = interp(kc, K_STOPS, DY_VALS);
                     float wi = interp(kc, K_STOPS, W_INIT);
                     float wo = interp(kc, K_STOPS, W_OVER);
-                    float dx = DX_INIT[i] * wi + DX_OVER[i] * wo;
+                    float dx = dxInit[i] * wi + dxOver[i] * wo;
 
                     fill.setColor(sampleRainbow(k));
                     buildLetterPath(i, s, dx, dy, tempPath);
@@ -466,11 +509,57 @@ final class GbaView extends View {
         mat.reset();
         mat.postTranslate(-lcx, -lcy);
         mat.postScale(s, s);
-        mat.postTranslate(80f + LETTER_X[i] + lcx, lcy);
-        mat.postScale(GB_SX, GB_SY);
-        mat.postTranslate(GB_TX + dxVid, GB_TY + dyVid);
+        mat.postTranslate(lcx + dxVid, lcy + dyVid);
         letters[i].transform(mat, out);
         out.setFillType(Path.FillType.WINDING);
+    }
+
+    private List<Path> buildFontLetters(Context c, String word) {
+        Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tp.setTypeface(Typeface.createFromAsset(c.getAssets(), "gba/fonts/game_boy_1989.ttf"));
+        tp.setTextSize(180f);
+
+        // Measure reference cap height using "B" so any word aligns to y = 221..357 in 1076 x 720 space
+        Path refCap = new Path();
+        tp.getTextPath("B", 0, 1, 0f, 0f, refCap);
+        RectF refBounds = new RectF();
+        refCap.computeBounds(refBounds, true);
+        float sy = 136f / Math.max(1f, refBounds.height());
+        float sx = sy * 0.94f;
+
+        float[] widths = new float[word.length()];
+        tp.getTextWidths(word, widths);
+
+        List<Path> out = new ArrayList<>();
+        float advance = 0f;
+        float minX = Float.MAX_VALUE, maxX = -Float.MAX_VALUE;
+        for (int i = 0; i < word.length(); i++) {
+            char ch = word.charAt(i);
+            if (ch != ' ') {
+                Path p = new Path();
+                tp.getTextPath(word, i, i + 1, advance, 0f, p);
+                p.setFillType(Path.FillType.WINDING);
+                RectF b = new RectF();
+                p.computeBounds(b, true);
+                minX = Math.min(minX, b.left);
+                maxX = Math.max(maxX, b.right);
+                out.add(p);
+                // Slightly tighten inter-letter spacing to match the GBA BIOS wordmark
+                advance += widths[i] * 0.88f;
+            } else {
+                advance += widths[i] * 0.72f;
+            }
+        }
+
+        float midX = (minX + maxX) * 0.5f;
+        float targetMidX = 539.5f;
+        float targetTopY = 221f;
+        mat.reset();
+        mat.postTranslate(-midX, -refBounds.top);
+        mat.postScale(sx, sy);
+        mat.postTranslate(targetMidX, targetTopY);
+        for (Path p : out) p.transform(mat);
+        return out;
     }
 
     private static float interp(float x, float[] xs, float[] ys) {
