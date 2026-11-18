@@ -363,8 +363,11 @@ public final class NxeTheme implements Theme {
             view.curtain.set(1);
             view.curtain.to(0, 450, Tween.EASE);
         }
-        // back from an app: the tray and gamer card show what was played
-        if (fromApp) rebuild();
+        // back from an app: the tray and gamer card show what was played, the row coming in pane by pane
+        if (fromApp) {
+            rebuild();
+            view.reveal();
+        }
         view.invalidate();
         main.removeCallbacks(tick);
         main.post(tick);
@@ -558,6 +561,7 @@ public final class NxeTheme implements Theme {
 
             @Override public void onDone(boolean skipped) {
                 view.curtain.to(0, 600, Tween.EASE);
+                view.reveal();
                 view.invalidate();
                 main.postDelayed(() -> {
                     introRunning = false;

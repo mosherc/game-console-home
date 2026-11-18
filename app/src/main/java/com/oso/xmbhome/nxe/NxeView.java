@@ -53,7 +53,13 @@ final class NxeView extends View {
 
     static final float W = 1280, H = 720;
     /** The front pane, and how far the next channel's row sits below this one's. */
-    private static final float PANE_X = 96, PANE_W = 420, PANE_H = 320, ROW_DROP = 380;
+    private static final float PANE_X = 96, PANE_W = 420, PANE_H = 320;
+    /**
+     * A row arriving (measured at 10 fps on a capture): the old row fades where it is, a blank beat, the
+     * front pane fades up, then each pane behind it slides out from behind the one in front, one by one.
+     */
+    private static final long LEAVE_MS = 180, GAP_MS = 60, FRONT_MS = 150, NEXT_AT_MS = 110, NEXT_EVERY_MS = 90,
+            SLIDE_MS = 220;
     /** The row in depth, front to back: each pane's scale, right edge and vertical centre. */
     private static final float[] DEPTH_S = {1, 0.743f, 0.594f, 0.48f, 0.41f, 0.36f, 0.32f, 0.29f};
     private static final float[] DEPTH_R = {516, 828, 1010, 1133, 1220, 1285, 1340, 1390};
@@ -98,6 +104,9 @@ final class NxeView extends View {
     final Tween curtain = new Tween();
     private boolean longFired;
     private boolean signedIn = true;
+    /** The row fading out, and when; when the current row started (or starts) coming in. */
+    private Channel leaving;
+    private long leftAt, revealAt;
 
     NxeView(Context c, Listener l) {
         super(c);
@@ -168,6 +177,7 @@ final class NxeView extends View {
         lib.scroll.set(lib.focus);
         channels = shown;
         lockedBelow = current;
+        leave(channels.get(current));
         current++;
         list.to(current, 420, Tween.EASE);
         invalidate();
@@ -179,7 +189,9 @@ final class NxeView extends View {
     void closeLibrary(List<Channel> base) {
         if (lockedBelow < 0) return;
         String parent = channels.get(lockedBelow).id;
+        Channel lib = channels.get(current);
         setChannels(base, parent);
+        leave(lib);
         list.set(current + 1);
         list.to(current, 380, Tween.EASE);
         invalidate();
@@ -190,6 +202,7 @@ final class NxeView extends View {
     void showChannel(String id) {
         for (int i = 0; i < channels.size(); i++) {
             if (channels.get(i).id.equals(id)) {
+                if (i != current) leave(channels.get(current));
                 current = i;
                 list.to(i, 420, Tween.EASE);
                 invalidate();
@@ -261,6 +274,7 @@ final class NxeView extends View {
     private boolean moveChannel(int d) {
         int to = current + d;
         if (to < 0 || to >= channels.size() || locked(to)) return true;
+        leave(channels.get(current));
         current = to;
         list.to(to, 420, Tween.EASE);
         listener.onChannel();
@@ -268,12 +282,25 @@ final class NxeView extends View {
         return true;
     }
 
+    /** The current row fades out where it is and the next comes in after it. */
+    private void leave(Channel c) {
+        long now = SystemClock.uptimeMillis();
+        leaving = c;
+        leftAt = now;
+        revealAt = now + LEAVE_MS + GAP_MS;
+    }
+
+    /** Brings the current row in pane by pane, as on arriving at the dashboard. */
+    void reveal() {
+        leaving = null;
+        revealAt = SystemClock.uptimeMillis();
+        invalidate();
+    }
+
     private boolean locked(int to) { return lockedBelow >= 0 && to <= lockedBelow; }
 
     /** While a library is open the channels above it are only its path, not somewhere to go. */
     private int lockedBelow = -1;
-
-    void lockAbove(int index) { lockedBelow = index; }
 
     // ---------------------------------------------------------------- drawing
 
@@ -289,10 +316,15 @@ final class NxeView extends View {
             canvas.save();
             canvas.scale(k, getHeight() / H);
             drawBackground(canvas);
-            for (int i = 0; i < channels.size(); i++) {
-                float d = i - list.value;
-                if (Math.abs(d) < 1) drawRow(canvas, channels.get(i), d * ROW_DROP, 1 - Math.abs(d), k);
+            if (leaving != null) {
+                float out = (now - leftAt) / (float) LEAVE_MS;
+                if (out < 1) drawRow(canvas, leaving, 1 - out, -1, k);
+                else leaving = null;
             }
+            long t = now - revealAt;
+            long end = revealEnd(channels.get(current));
+            if (t >= 0) drawRow(canvas, channels.get(current), 1, t < end ? t : -1, k);
+            anim |= leaving != null || t < end;
             drawList(canvas, k);
             drawCounter(canvas, k);
             drawHeader(canvas, k);
@@ -324,16 +356,40 @@ final class NxeView extends View {
         else canvas.drawColor(Color.rgb(96, 160, 30));
     }
 
-    /** A channel's panes, the farthest first, dy below where the current row sits. */
-    private void drawRow(Canvas canvas, Channel c, float dy, float alpha, float k) {
+    /** When the last pane of a row coming in has settled, in ms from its start. */
+    private static long revealEnd(Channel c) {
+        int behind = Math.min(c.panes.size(), DEPTH_S.length) - 1;
+        return behind <= 0 ? FRONT_MS : NEXT_AT_MS + (behind - 1) * NEXT_EVERY_MS + SLIDE_MS;
+    }
+
+    /**
+     * A channel's panes, the farthest first. t: ms since the row started coming in (front pane fading up,
+     * the rest sliding out from behind it in turn), or below 0 for a row simply shown.
+     */
+    private void drawRow(Canvas canvas, Channel c, float alpha, long t, float k) {
         float s = c.scroll.value;
         int n = c.panes.size();
         if (n == 0) return;
         int first = Math.max(0, (int) Math.floor(s) - 1);
         int last = Math.min(n - 1, (int) Math.ceil(s) + DEPTH_S.length - 1);
         for (int i = last; i >= first; i--) {
-            float rel = i - s;
-            drawPane(canvas, c.panes.get(i), rel, dy, alpha, k);
+            float rel = i - s, a = alpha;
+            if (t >= 0) {
+                int j = i - c.focus;
+                if (j < 0) continue;
+                if (j == 0) {
+                    a *= Math.min(1, t / (float) FRONT_MS);
+                } else {
+                    float u = (t - NEXT_AT_MS - (j - 1) * NEXT_EVERY_MS) / (float) SLIDE_MS;
+                    if (u <= 0) continue;
+                    u = Math.min(1, u);
+                    u = 1 - (1 - u) * (1 - u);
+                    // out from behind the pane in front of it
+                    rel = (j - 1) + u;
+                    a *= Math.min(1, u * 3);
+                }
+            }
+            drawPane(canvas, c.panes.get(i), rel, 0, a, k);
         }
     }
 
