@@ -30,6 +30,8 @@ import java.util.List;
  */
 public final class DebugSnapshot extends BroadcastReceiver {
     private static final String TAG = "DebugSnapshot";
+    /** Debug only: the moment of the startup to draw, in seconds (read by the PS2 theme). */
+    static final String INTRO_AT = "gch.introAt";
     private static final long KEY_GAP_MS = 1000, SETTLE_MS = 1500, FRAME_MS = 33;
 
     @Override
@@ -49,7 +51,11 @@ public final class DebugSnapshot extends BroadcastReceiver {
         };
         Theme theme = MainActivity.create(i.getStringExtra("theme"));
         View v = theme.createView(host);
-        // "intro": capture the startup instead of the menu ("settle" picks the moment)
+        // "intro": capture the startup instead of the menu ("settle" picks the moment, or "at" fixes it in
+        // seconds, for a theme that reads it, however slowly the frames come)
+        String at = i.getStringExtra("at");
+        if (at != null) System.setProperty(INTRO_AT, at);
+        else System.clearProperty(INTRO_AT);
         if (i.getBooleanExtra("intro", false)) theme.playIntro();
         int w = i.getIntExtra("width", 1920), h = i.getIntExtra("height", 1080);
         v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
@@ -96,6 +102,7 @@ public final class DebugSnapshot extends BroadcastReceiver {
                 } catch (Exception e) {
                     Log.w(TAG, "can't save", e);
                 }
+                System.clearProperty(INTRO_AT);
                 theme.onDestroy();
                 done.finish();
             }

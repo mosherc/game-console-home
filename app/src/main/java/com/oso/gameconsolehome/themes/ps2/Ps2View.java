@@ -110,7 +110,7 @@ final class Ps2View extends View {
             saveFormat = new SimpleDateFormat("yyyy/MM/dd   H:mm:ss", Locale.US);
     private final SimpleDateFormat clock24 = new SimpleDateFormat("HH:mm:ss", Locale.US), clock12 = new SimpleDateFormat("h:mm:ss", Locale.US);
     private final Date date = new Date();
-    private final float big, mid, small, hintSize;
+    private final float big, mid, small, hintSize, sceSize;
 
     private Screen screen = Screen.MAIN;
     private long enteredAt, bootAt;
@@ -154,6 +154,10 @@ final class Ps2View extends View {
         mid = fit("Memory Card (PS2)/1", 450) * TEXT_SCALE;
         small = fit("Version Information", 300) * TEXT_SCALE;
         hintSize = fit("Enter", 120) * TEXT_SCALE;
+        // 352 px of the capture's 640, bold, before the stretch
+        text.setFakeBoldText(true);
+        sceSize = fit(SCE, 704 / STRETCH);
+        text.setFakeBoldText(false);
         bloom = bloomSprite();
         curtain.set(0);
         itemScroll.set(1);
@@ -577,24 +581,44 @@ final class Ps2View extends View {
     // ------------------------------------------------ the startup
 
     private static final String SCE = "Sony Computer Entertainment";
+    /** A 4:3 picture stretched across a 16:9 screen. */
+    private static final float STRETCH = 4 / 3f;
 
     private void drawBoot(Canvas c, long now) {
         float t = (now - bootAt) / 1000f;
-        towers.draw(c, t, W / 2, H / 2);
-        float words = ramp(t, 2.35f, 2.8f) * (1 - ramp(t, 4.4f, 4.9f));
+        // debug snapshots can fix the moment (see DebugSnapshot); never set otherwise
+        String at = System.getProperty("gch.introAt");
+        if (at != null) t = Float.parseFloat(at);
+        // the towers are drawn in the console's 640 x 480 and stretched to the screen, as a PS2 fills a 16:9 set
+        if (Towers.showing(t)) {
+            c.save();
+            c.scale(W / 640f, H / 480f);
+            towers.draw(c, t, getWidth() / 640f, getHeight() / 480f);
+            c.restore();
+        }
+        // the maker's name, measured on the capture: in from 2.4 s to 2.7 s, out from 4.5 s to 4.7 s
+        float words = ramp(t, 2.4f, 2.7f) * (1 - ramp(t, 4.5f, 4.7f));
         if (words > 0) {
             text.setFakeBoldText(true);
-            label(c, SCE, W / 2, 367, fit(SCE, 548), WHITE, words, Paint.Align.CENTER);
+            text.setTextScaleX(STRETCH);
+            outline.setTextScaleX(STRETCH);
+            label(c, SCE, 632, 366, sceSize, WHITE, words, Paint.Align.CENTER);
+            text.setTextScaleX(1);
+            outline.setTextScaleX(1);
             text.setFakeBoldText(false);
         }
         // the lights: sparks in the dark that find each other and make the ring
-        orbs.alpha = ramp(t, 6.0f, 6.6f);
-        orbs.gather = ease(ramp(t, 6.3f, 8.2f));
+        orbs.alpha = ramp(t, 6.1f, 6.6f);
+        orbs.gather = ease(ramp(t, 6.3f, 8.25f));
         orbs.trails = orbs.gather;
         orbs.draw(c, now);
-        float menuWords = ramp(t, 8.3f, 8.8f);
-        if (menuWords > 0) drawMainWords(c, menuWords);
-        if (t >= 8.8f) {
+        float menuWords = ramp(t, 8.3f, 8.6f);
+        if (menuWords > 0) {
+            drawMainWords(c, menuWords);
+            hint(c, 'x', "Enter", 450, menuWords);
+            hint(c, 't', "Version", 1025, menuWords);
+        }
+        if (t >= 8.6f) {
             screen = Screen.MAIN;
             enteredAt = now - 2000;
             gathering = false;
