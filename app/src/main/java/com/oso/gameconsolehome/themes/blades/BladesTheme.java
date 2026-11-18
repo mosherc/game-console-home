@@ -174,13 +174,13 @@ public final class BladesTheme implements Theme {
         blades.add(live);
 
         Blade games = new Blade("games", "games", "Games", GAMES);
-        if (!Gamer.games().isEmpty()) games.rows.add(achievementsRow());
         games.bandTones = GAMES_BANDS;
         games.bodyColor = Color.rgb(77, 176, 68);
         games.card = gamerCard();
         games.selected = -1;
         games.logo = Blade.Logo.XBOX360;
-        games.empty = "Consoles and games you add show up here.";
+        // what can be started here (consoles on the TV's inputs, Android games): in Games Library's My Games
+        List<Blade.Row> playable = new ArrayList<>();
         Blade media = new Blade("media", "media", "Media", MEDIA);
         media.bandTones = MEDIA_BANDS;
         media.bodyColor = Color.rgb(84, 140, 210);
@@ -198,8 +198,13 @@ public final class BladesTheme implements Theme {
                 String track = "xmb/music/" + in.console + "_home.m4a";
                 if (HoverMusic.exists(ctx, track)) r.music = track;
             }
-            if (in.game) pinnable(r, "input:" + in.id);
-            (in.game ? games : media).rows.add(r);
+            if (in.game) {
+                pinnable(r, "input:" + in.id);
+                r.kind = "Game Console";
+                playable.add(r);
+            } else {
+                media.rows.add(r);
+            }
         }
         // apps: games to Games; video, then music, then the rest to Media
         List<Blade.Row> video = new ArrayList<>(), audio = new ArrayList<>(), other = new ArrayList<>();
@@ -207,7 +212,11 @@ public final class BladesTheme implements Theme {
             if (host.hiddenApps().contains(a.pkg)) continue;
             Blade.Row r = appRow(a);
             switch (a.kind) {
-                case GAME: pinnable(r, "app:" + a.pkg); games.rows.add(r); break;
+                case GAME:
+                    pinnable(r, "app:" + a.pkg);
+                    r.kind = "Game";
+                    playable.add(r);
+                    break;
                 case VIDEO: video.add(r); break;
                 case MUSIC: audio.add(r); break;
                 default: other.add(r); break;
@@ -220,7 +229,11 @@ public final class BladesTheme implements Theme {
         blades.add(media);
         blades.add(systemBlade(cat));
         // the Open Tray bar, on the blades that have it: holds the last game played, like a disc in the drive
-        Blade.Row inTray = trayRow(games);
+        // as the console's Games blade: Games Library, Achievements, Played Games
+        games.rows.add(gamesLibraryRow(playable));
+        games.rows.add(achievementsRow());
+        games.rows.add(playedGamesRow());
+        Blade.Row inTray = trayRow(playable);
         live.tray = inTray;
         games.tray = inTray;
         media.tray = inTray;
@@ -241,9 +254,9 @@ public final class BladesTheme implements Theme {
         };
     }
 
-    private Blade.Row trayRow(Blade games) {
+    private Blade.Row trayRow(List<Blade.Row> playable) {
         String key = prefs.getString("tray", null);
-        for (Blade.Row r : games.rows) {
+        for (Blade.Row r : playable) {
             if (key != null && key.equals(r.trayKey)) {
                 Blade.Row t = new Blade.Row(r.title, null, "Play " + r.title + ".");
                 t.action = r.action;
@@ -482,19 +495,90 @@ public final class BladesTheme implements Theme {
         return r;
     }
 
-    /** Achievements: the Xbox 360 games played, the most recent first, with box art and progress. */
+    /** Games Library, as the console's: My Games, the last game played, friends playing, the store, downloads. */
+    private Blade.Row gamesLibraryRow(List<Blade.Row> playable) {
+        List<Gamer.Game> real = Gamer.games();
+        Blade.Row lib = row("Games Library", "games_library.png", "Your games, and the games your friends are playing.", null);
+        lib.children = new ArrayList<>();
+
+        Blade.Row mine = row("My Games", "games_played.png", "All your games: on this TV, and on Xbox 360.", null);
+        int count = playable.size() + real.size();
+        mine.value = () -> String.valueOf(count);
+        // the console's tabs, wrapping round; what can be started here leads All Games
+        List<Blade.Row> all = new ArrayList<>(playable), arcade = new ArrayList<>(), recent = new ArrayList<>();
+        List<Gamer.Game> byName = new ArrayList<>(real);
+        byName.sort((x, y) -> x.name.compareToIgnoreCase(y.name));
+        for (Gamer.Game g : byName) {
+            all.add(gameRow(g, null));
+            // Xbox LIVE Arcade games had 200 (later 400) Gamerscore to earn
+            if (g.totalGamerscore > 0 && g.totalGamerscore <= 400) arcade.add(gameRow(g, null));
+        }
+        for (Gamer.Game g : real) recent.add(gameRow(g, null));
+        mine.tabNames = java.util.Arrays.asList("All Games", "Arcade", "Demos", "Recently Downloaded", "Recently Played");
+        mine.tabRows = java.util.Arrays.asList(all, arcade, new ArrayList<>(), new ArrayList<>(playable), recent);
+        lib.children.add(mine);
+
+        if (!real.isEmpty()) {
+            Gamer.Game g = real.get(0);
+            Blade.Row last = gameRow(g, () -> "Last Played Game");
+            lib.children.add(last);
+        }
+
+        Blade.Row playing = row("Friends Playing Now", "live_friends.png", "Friends online and in a game.", null);
+        List<Blade.Row> inGame = new ArrayList<>();
+        for (Gamer.Friend f : Gamer.friends()) {
+            if (!f.online || f.presence.isEmpty() || "Online".equalsIgnoreCase(f.presence)) continue;
+            Blade.Row fr = row(f.tag, "ico_32x_Friend.png", f.presence, () -> notice(f.tag, f.presence));
+            fr.artSource = f::picture;
+            inGame.add(fr);
+        }
+        if (inGame.isEmpty()) playing.action = () -> notice("None of your friends", "are playing right now.");
+        else playing.children = inGame;
+        lib.children.add(playing);
+
+        lib.children.add(row("Game Store", "mkt_store.png", "Get games for your TV.", this::openStore));
+        Blade.Row auto = row("Auto Downloads", "mkt_downloads.png", "Download demos and trailers automatically.",
+                () -> notice("Auto Downloads", "aren't available on this TV."));
+        auto.value = () -> "Off";
+        lib.children.add(auto);
+        return lib;
+    }
+
+    /** Achievements: every Xbox 360 game played, the most recent first, with achievements earned of all. */
     private Blade.Row achievementsRow() {
         Blade.Row r = row("Achievements", "games_achievements.png",
                 Gamer.achievements() + " achievements unlocked.\nGamerscore " + Gamer.score() + ".", null);
-        r.children = new ArrayList<>();
-        for (Gamer.Game g : Gamer.games()) {
-            Blade.Row gr = row(g.name, "ico_32x_achievements_white.png",
-                    g.achievements + " of " + g.totalAchievements + " achievements\n" + g.gamerscore + " of " + g.totalGamerscore + " Gamerscore",
-                    () -> notice(g.name, g.achievements + " of " + g.totalAchievements + " achievements"));
-            gr.artSource = g::art;
-            r.children.add(gr);
-        }
+        List<Blade.Row> rows = new ArrayList<>();
+        for (Gamer.Game g : Gamer.games()) rows.add(gameRow(g, () -> g.achievements + "/" + g.totalAchievements));
+        if (rows.isEmpty()) r.action = this::noLive;
+        else r.children = rows;
         return r;
+    }
+
+    /** Played Games: the same games, with the Gamerscore earned in each. */
+    private Blade.Row playedGamesRow() {
+        Blade.Row r = row("Played Games", "games_played.png", "Games you've played on Xbox 360.", null);
+        List<Blade.Row> rows = new ArrayList<>();
+        for (Gamer.Game g : Gamer.games()) rows.add(gameRow(g, () -> g.gamerscore + "/" + g.totalGamerscore));
+        if (rows.isEmpty()) r.action = this::noLive;
+        else r.children = rows;
+        return r;
+    }
+
+    /** A real Xbox 360 game: its box art at the row's left, its achievements in the panel. */
+    private Blade.Row gameRow(Gamer.Game g, java.util.function.Supplier<String> value) {
+        Blade.Row r = row(g.name, null, null, () -> notice(g.name, g.achievements + " of " + g.totalAchievements + " achievements"));
+        r.game = g;
+        r.kind = g.totalGamerscore > 0 && g.totalGamerscore <= 400 ? "Arcade Game" : "Xbox 360 Game";
+        r.artSource = g::art;
+        r.value = value;
+        return r;
+    }
+
+    private void openStore() {
+        Intent store = host.catalog().launchIntentFor("com.android.vending");
+        if (store != null) launch(store, "com.android.vending");
+        else notice("The Game Store isn't", "available on this TV.");
     }
 
     /** The gamer card, as a stop above a blade's rows: A on it opens the Guide, as the console's did. */

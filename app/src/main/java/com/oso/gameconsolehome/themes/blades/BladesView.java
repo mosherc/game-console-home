@@ -112,8 +112,12 @@ final class BladesView extends View {
     /** A page opened from a row: its own title and rows. */
     private static final class Page {
         final String title;
-        final List<Blade.Row> rows;
+        List<Blade.Row> rows;
         int selected, scroll;
+        /** Tabs across the top (My Games' All Games, Arcade...), or null. */
+        List<String> tabs;
+        List<List<Blade.Row>> tabRows;
+        int tab;
 
         Page(String title, List<Blade.Row> rows) {
             this.title = title;
@@ -270,9 +274,11 @@ final class BladesView extends View {
         switch (k) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
                 if (page == null) step(-1);
+                else if (page.tabs != null) switchTab(-1);
                 return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT:
                 if (page == null) step(1);
+                else if (page.tabs != null) switchTab(1);
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:
                 moveRow(-1);
@@ -317,6 +323,18 @@ final class BladesView extends View {
         invalidate();
     }
 
+    /** A tabbed page's next tab, wrapping round as the console's did. */
+    private void switchTab(int d) {
+        Page p = page;
+        int n = p.tabs.size();
+        p.tab = ((p.tab + d) % n + n) % n;
+        p.rows = p.tabRows.get(p.tab);
+        p.selected = 0;
+        p.scroll = 0;
+        listener.onMove();
+        invalidate();
+    }
+
     private void moveRow(int d) {
         int sel, lo, hi;
         if (page != null) { sel = page.selected; lo = 0; hi = page.rows.size() - 1; }
@@ -332,7 +350,12 @@ final class BladesView extends View {
         if (open.value < 1 || deep.value != deep.to || navFrom >= 0) return;
         Blade.Row r = focusedRow();
         if (r == null) return;
-        if (r.children != null) {
+        if (r.tabRows != null && !r.tabRows.isEmpty()) {
+            Page p = new Page(r.title, r.tabRows.get(0));
+            p.tabs = r.tabNames;
+            p.tabRows = r.tabRows;
+            openPage(p);
+        } else if (r.children != null) {
             openPage(new Page(r.title, r.children));
         } else {
             listener.onSelect(r);
@@ -795,11 +818,93 @@ final class BladesView extends View {
         drawSharp(canvas, pg.title, 180, 73);
         text.clearShadowLayer();
         float listX = 165, listW = 488, top = 104;
+        if (pg.tabs != null) {
+            drawTabs(canvas, pg, a);
+            top = 150;
+        }
         pg.scroll = scrollFor(pg.selected, pg.scroll, pg.rows.size(), top, LIST_BOTTOM);
         drawRows(canvas, pg.rows, pg.selected, false, pg.scroll, listX, listW, top, LIST_BOTTOM, ink, a);
         Blade.Row sel = pg.rows.isEmpty() ? null : pg.rows.get(pg.selected);
-        if (sel != null) drawDesc(canvas, sel, 685, 128, 430, ink, a, false);
+        if (pg.rows.isEmpty()) {
+            text.setTextAlign(Paint.Align.LEFT);
+            text.setTextSize(22);
+            text.setColor(withAlpha(ink, a));
+            drawSharp(canvas, "No games are available at this time.", listX + 14, top + 34);
+        }
+        if (sel != null && sel.kind != null) drawGamePanel(canvas, sel, 685, top, 1115, top + 345, ink, a);
+        else if (sel != null) drawDesc(canvas, sel, 685, 128, 430, ink, a, false);
+        if (pg.tabs != null && pg.rows.size() > 1) {
+            // "3 of 4", under the list's right end
+            text.setTextAlign(Paint.Align.RIGHT);
+            text.setTextSize(20);
+            text.setColor(withAlpha(ink, a * 210 / 255));
+            drawSharp(canvas, (pg.selected + 1) + " of " + pg.rows.size(), listX + listW - 12, LIST_BOTTOM + 24);
+        }
         drawHints(canvas, 120, W - 120, false, true, a);
+    }
+
+    /** My Games' tabs: the current one bright, the one before it showing at the left, the rest after. */
+    private void drawTabs(Canvas canvas, Page pg, int a) {
+        int n = pg.tabs.size();
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setTextSize(26);
+        float gap = 38;
+        String prev = pg.tabs.get((pg.tab - 1 + n) % n);
+        float x = 230 - text.measureText(prev) - gap;
+        canvas.save();
+        canvas.clipRect(150, 90, W - 150, 140);
+        for (int k = -1; k < n - 1; k++) {
+            String t = pg.tabs.get(((pg.tab + k) % n + n) % n);
+            text.setColor(withAlpha(Color.WHITE, k == 0 ? a : a * 120 / 255));
+            text.setShadowLayer(2, 0, 1, Color.argb(a / 4, 0, 0, 0));
+            drawSharp(canvas, t, x, 126);
+            x += text.measureText(t) + gap;
+        }
+        text.clearShadowLayer();
+        canvas.restore();
+    }
+
+    /**
+     * The panel right of My Games and the achievement lists: what the game is, its box art, its
+     * Gamerscore and achievements; for a game on the TV, what A does.
+     */
+    private void drawGamePanel(Canvas canvas, Blade.Row r, float l, float t, float rt, float b, int ink, int a) {
+        recess(canvas, l, t, rt, b, true, a);
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setTextSize(24);
+        text.setColor(withAlpha(ink, a));
+        drawSharp(canvas, r.kind, l + 16, t + 34);
+        Bitmap art = r.art();
+        float y = t + 52;
+        if (art != null) {
+            float h = 120, w = Math.min(160, h * art.getWidth() / art.getHeight());
+            rect.set(l + 16, y, l + 16 + w, y + h);
+            drawFit(canvas, art, rect);
+        }
+        Gamer.Game g = r.game;
+        if (g != null) {
+            float tx = l + 190, vx = rt - 18;
+            text.setTextSize(22);
+            drawSharp(canvas, "Gamerscore", tx, y + 26);
+            drawSharp(canvas, "Achievements", tx, y + 62);
+            text.setTextAlign(Paint.Align.RIGHT);
+            drawSharp(canvas, g.gamerscore + "/" + g.totalGamerscore, vx, y + 26);
+            drawSharp(canvas, g.achievements + "/" + g.totalAchievements, vx, y + 62);
+            text.setTextAlign(Paint.Align.LEFT);
+            // progress, as the achievements' share
+            float pw = vx - tx, pct = g.totalAchievements == 0 ? 0 : (float) g.achievements / g.totalAchievements;
+            fill.setColor(withAlpha(0x40000000, a));
+            canvas.drawRect(tx, y + 80, tx + pw, y + 90, fill);
+            fill.setColor(withAlpha(Color.rgb(120, 200, 40), a));
+            canvas.drawRect(tx, y + 80, tx + pw * pct, y + 90, fill);
+            if (g.lastPlayed.length() >= 10) {
+                text.setTextSize(20);
+                drawSharp(canvas, "Last played " + g.lastPlayed.substring(0, 10), tx, y + 118);
+            }
+        } else if (r.desc != null) {
+            text.setTextSize(22);
+            drawWrapped(canvas, r.desc, l + 16, y + (art != null ? 150 : 20), rt - l - 32, 30, 6);
+        }
     }
 
     private static int scrollFor(int sel, int scroll, int n, float top, float bottom) {
@@ -828,7 +933,7 @@ final class BladesView extends View {
         // when a list mixes glyphs and app icons, the glyphs sit centred in the app icons' slot so all the
         // titles start at one indent
         boolean apps = false;
-        for (Blade.Row r : rows) apps |= r.icon == null && r.art != null;
+        for (Blade.Row r : rows) apps |= r.icon == null && (r.art != null || r.artSource != null);
         float glyphX = apps ? x + 38 : x + 28, textX = apps ? x + 76 : x + 60;
         for (int k = 0; k < visible && scroll + k < rows.size(); k++) {
             int i = scroll + k;
@@ -846,11 +951,12 @@ final class BladesView extends View {
                 if (on) rect.offset(-2, 0);
                 canvas.drawBitmap(ic, null, rect, img);
                 tx = textX;
-            } else if (r.art != null) {
+            } else if (r.art() != null) {
                 img.setAlpha(a);
-                float h = 34, wArt = h * r.art.getWidth() / r.art.getHeight();
+                Bitmap ra = r.art();
+                float h = 34, wArt = h * ra.getWidth() / ra.getHeight();
                 rect.set(x + 8, y + ROW_H / 2 - h / 2, x + 8 + Math.min(wArt, 60), y + ROW_H / 2 + h / 2);
-                drawFit(canvas, r.art, rect);
+                drawFit(canvas, ra, rect);
                 tx = x + 76;
             }
             text.setTextAlign(Paint.Align.LEFT);

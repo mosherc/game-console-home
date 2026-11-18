@@ -21,7 +21,14 @@ final class Blade {
         String desc;
         /** A setting's current value, at the right of the row. */
         Supplier<String> value;
-        /** What A does; null when the row opens its children as a page. */
+        /** A real game played: its page shows a panel of its achievements and box art. */
+        com.oso.gameconsolehome.xbox.Gamer.Game game;
+        /** What the game panel calls it ("Xbox 360 Game", "Arcade Game", "Game Console"), or null for no panel. */
+        String kind;
+        /** Opened, these show as tabs across the page (left and right move between them, wrapping round). */
+        List<String> tabNames;
+        List<List<Row>> tabRows;
+        /** What A does; null when the row opens its children (or tabs) as a page. */
         Runnable action;
         List<Row> children;
         String pkg;

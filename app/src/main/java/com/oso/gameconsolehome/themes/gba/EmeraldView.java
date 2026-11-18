@@ -85,6 +85,8 @@ final class EmeraldView extends View {
     private final Callbacks callbacks;
     private final EmeraldUi ui;
     private final GbaSfx sfx;
+    private final GbaBgm bgm;
+    private GbaBgm.Zone curMusicZone;
     private final SlateportMap world = new SlateportMap();
 
     private final EnumMap<MapId, Bitmap> mapBmps = new EnumMap<>(MapId.class);
@@ -154,6 +156,9 @@ final class EmeraldView extends View {
         this.callbacks = callbacks;
         this.ui = new EmeraldUi(ctx);
         this.sfx = new GbaSfx(ctx);
+        this.bgm = new GbaBgm(ctx);
+        this.curMusicZone = GbaBgm.zoneFor(curMap, playerY);
+        this.bgm.setZone(curMap, playerY);
 
         bmpPaint.setFilterBitmap(false);
         bmpPaint.setAntiAlias(false);
@@ -177,10 +182,33 @@ final class EmeraldView extends View {
     void release() {
         removeCallbacks(patrolPulse);
         sfx.release();
+        bgm.release();
+    }
+
+    void setBgmActive(boolean active) {
+        if (active) {
+            bgm.setZone(curMap, playerY);
+        }
+        bgm.setActive(active);
+    }
+
+    void setBgmDucked(boolean ducked) {
+        bgm.setDucked(ducked);
+    }
+
+    private void syncZoneMusic(boolean fromStep) {
+        GbaBgm.Zone next = GbaBgm.zoneFor(curMap, playerY);
+        if (next != curMusicZone) {
+            curMusicZone = next;
+            bgm.setZone(curMap, playerY);
+            if (fromStep && curMap == MapId.EXT) {
+                resetBanner();
+            }
+        }
     }
 
     void resetBanner() {
-        bannerText = curMap.bannerTitle;
+        bannerText = (curMap == MapId.EXT && playerY >= 58) ? "ROUTE 109" : curMap.bannerTitle;
         bannerStartMs = SystemClock.uptimeMillis();
         invalidate();
     }
@@ -537,6 +565,7 @@ final class EmeraldView extends View {
             startWarp(w, now);
             return;
         }
+        syncZoneMusic(true);
         if (heldDir != -1 && uiMode == UiMode.WORLD) {
             tryStartStep(heldDir, now);
         }
@@ -565,6 +594,7 @@ final class EmeraldView extends View {
         moveFromX = w.dstX;
         moveFromY = w.dstY;
         playerDir = w.dstDir;
+        syncZoneMusic(false);
         resetBanner();
     }
 

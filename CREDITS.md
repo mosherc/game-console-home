@@ -77,3 +77,5 @@ only and isn't covered by this project's licence.
   - **Aquatics64**: Ruby/Sapphire speech dialogue frame and red advance cursor (`ui.png`).
   - **The Sounds Resource** ([Pokemon Emerald Sound Effects](https://www.sounds-resource.com/game_boy_advance/pokemonemerald/)):
     authentic GBA UI, door, wall bump, escalator, PC, and shop sound effects (`res/raw/gba_*.wav`).
+  - **KHInsider** ([Pokemon Emerald Remastered Complete Original Soundtrack](https://downloads.khinsider.com/game-soundtracks/album/pokemon-emerald-remastered-complete-original-soundtrack)):
+    Slateport City, Route 104 (for Route 109), Pokemon Center, and Poke Mart background music (`res/raw/gba_bgm_*.m4a`).

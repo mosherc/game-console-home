@@ -78,6 +78,8 @@ public final class GbaTheme implements Theme {
             bootView.setVisibility(View.GONE);
             worldView.setVisibility(View.VISIBLE);
             worldView.resetBanner();
+            worldView.setBgmDucked(false);
+            worldView.setBgmActive(true);
             if (fromApp || worldView.curtain.to > 0) {
                 worldView.curtain.set(1);
                 worldView.curtain.to(0, 450, Tween.EASE);
@@ -94,6 +96,7 @@ public final class GbaTheme implements Theme {
         main.removeCallbacks(tick);
         bootSfx.stopBoot();
         bootView.animate().cancel();
+        if (worldView != null) worldView.setBgmActive(false);
     }
 
     @Override
@@ -108,6 +111,7 @@ public final class GbaTheme implements Theme {
         playedOnce = true;
         inBoot = true;
         idle.reset();
+        if (worldView != null) worldView.setBgmActive(false);
         bootView.animate().cancel();
         bootView.setAlpha(1f);
         bootView.setVisibility(View.VISIBLE);
@@ -126,6 +130,8 @@ public final class GbaTheme implements Theme {
         worldView.curtain.set(1f);
         worldView.curtain.to(0f, 300, Tween.EASE);
         worldView.resetBanner();
+        worldView.setBgmDucked(false);
+        worldView.setBgmActive(true);
         worldView.invalidate();
     }
 
@@ -151,6 +157,7 @@ public final class GbaTheme implements Theme {
                 bootView.invalidate();
             } else {
                 worldView.curtain.to(0, 400, new LinearInterpolator());
+                worldView.setBgmDucked(false);
                 worldView.invalidate();
             }
         })) return true;
@@ -173,6 +180,7 @@ public final class GbaTheme implements Theme {
                     bootView.invalidate();
                 } else {
                     worldView.curtain.to(0.7f, 2000, new LinearInterpolator());
+                    worldView.setBgmDucked(true);
                     worldView.invalidate();
                 }
             }
