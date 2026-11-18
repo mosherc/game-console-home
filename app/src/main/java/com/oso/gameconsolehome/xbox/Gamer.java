@@ -22,7 +22,7 @@ public final class Gamer {
     private static final String DEFAULT_TAG = "XxN00bSl4yerxX", DEFAULT_SCORE = "42069";
 
     private static volatile String tag = DEFAULT_TAG, score = DEFAULT_SCORE;
-    private static volatile int friendsOnline, messages;
+    private static volatile int friendsOnline, messages, achievements;
     private static volatile Bitmap picture;
     private static Bitmap fallbackPicture;
 
@@ -35,6 +35,9 @@ public final class Gamer {
     public static int friendsOnline() { return friendsOnline; }
 
     public static int messages() { return messages; }
+
+    /** Achievements unlocked, across every game. */
+    public static int achievements() { return achievements; }
 
     /** The real gamer picture once fetched; the dashboard's default green rings until then. */
     public static Bitmap picture() {
@@ -51,19 +54,22 @@ public final class Gamer {
         score = p.getString("score", DEFAULT_SCORE);
         friendsOnline = p.getInt("friendsOnline", 0);
         messages = p.getInt("messages", 0);
+        achievements = p.getInt("achievements", 0);
         File pic = new File(c.getFilesDir(), PIC_FILE);
         if (pic.exists()) picture = BitmapFactory.decodeFile(pic.getPath());
     }
 
     /** A freshly fetched profile: shown at once and kept for the next session. pic may be null. */
-    static void save(Context c, String newTag, String newScore, int online, int unread, Bitmap pic) {
+    static void save(Context c, String newTag, String newScore, int online, int unread, int unlocked, Bitmap pic) {
         tag = newTag;
         score = newScore;
         friendsOnline = online;
         messages = unread;
+        achievements = unlocked;
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putString("tag", newTag).putString("score", newScore)
-                .putInt("friendsOnline", online).putInt("messages", unread).apply();
+                .putInt("friendsOnline", online).putInt("messages", unread)
+                .putInt("achievements", unlocked).apply();
         if (pic != null) {
             picture = pic;
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(new File(c.getFilesDir(), PIC_FILE))) {

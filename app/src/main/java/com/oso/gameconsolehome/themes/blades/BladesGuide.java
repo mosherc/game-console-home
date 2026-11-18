@@ -272,7 +272,7 @@ final class BladesGuide extends View {
         drawSharp(canvas, "Achievements", 177, 170);
         text.setTextAlign(Paint.Align.RIGHT);
         drawSharp(canvas, Gamer.score(), 464, 141);
-        drawSharp(canvas, "0", 464, 170);
+        drawSharp(canvas, String.valueOf(Gamer.achievements()), 464, 170);
         if (on) greenGlow(canvas, 97, 111, 474, 193);
 
         // Community, with its three buttons

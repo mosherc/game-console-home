@@ -43,9 +43,11 @@ final class MetroGuide extends View {
 
     /** A row: its label, the count shown at its right (or null), and the icon after it (or null). */
     private static final class Row {
-        final String label, count, icon;
+        final String label, icon;
+        /** Read as it's drawn, so the real profile's counts show as soon as they're in. */
+        final java.util.function.Supplier<String> count;
 
-        Row(String label, String count, String icon) {
+        Row(String label, java.util.function.Supplier<String> count, String icon) {
             this.label = label;
             this.count = count;
             this.icon = icon;
@@ -57,8 +59,8 @@ final class MetroGuide extends View {
     private static final Row[][] ROWS = {
             {new Row("Achievements", null, null), new Row("Awards", null, null), new Row("Recently Played", null, null),
                     new Row("My Games & Apps", null, "controller"), new Row("Redeem Code", null, null)},
-            {new Row("Xbox Home", null, null), new Row("Friends", "0", "friends"), new Row("Party", "0", "party"),
-                    new Row("Messages", "0", "mail"), new Row("Beacons & Activity", null, null), new Row("Chat", null, "chat"),
+            {new Row("Xbox Home", null, null), new Row("Friends", () -> String.valueOf(Gamer.friendsOnline()), "friends"), new Row("Party", () -> "0", "party"),
+                    new Row("Messages", () -> String.valueOf(Gamer.messages()), "mail"), new Row("Beacons & Activity", null, null), new Row("Chat", null, "chat"),
                     new Row("Open Tray", null, "tray")},
             {new Row("Select Music", null, "music"), new Row("Music Player", null, null), new Row("Video Player", null, "video"),
                     new Row("Picture Viewer", null, null), new Row("Windows Media Center", null, null)},
@@ -318,7 +320,7 @@ final class MetroGuide extends View {
             }
             if (rows[r].count != null) {
                 text.setTextAlign(Paint.Align.RIGHT);
-                XboxNotice.sharp(canvas, text, rows[r].count, x + w - 72 * K, base, k);
+                XboxNotice.sharp(canvas, text, rows[r].count.get(), x + w - 72 * K, base, k);
             }
         }
     }

@@ -77,14 +77,26 @@ public final class XboxLive {
         } catch (Exception e) {
             Log.w(TAG, "couldn't fetch friends", e);
         }
+        int unlocked = 0;
+        try {
+            JSONArray titles = content(get("achievements")).optJSONArray("titles");
+            if (titles != null) {
+                for (int i = 0; i < titles.length(); i++) {
+                    JSONObject a = titles.getJSONObject(i).optJSONObject("achievement");
+                    if (a != null) unlocked += a.optInt("currentAchievements");
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "couldn't fetch achievements", e);
+        }
         Bitmap picture = null;
         if (pic != null && !pic.isEmpty()) {
             String url = pic + (pic.contains("?") ? "&" : "?") + "format=png&w=128&h=128";
             byte[] b = read(open(url, false));
             picture = BitmapFactory.decodeByteArray(b, 0, b.length);
         }
-        Gamer.save(c, tag, score != null ? score : "0", online, 0, picture);
-        Log.i(TAG, "signed in as " + tag + ", " + online + " friends online");
+        Gamer.save(c, tag, score != null ? score : "0", online, 0, unlocked, picture);
+        Log.i(TAG, "signed in as " + tag + ", " + online + " friends online, " + unlocked + " achievements");
         return true;
     }
 
