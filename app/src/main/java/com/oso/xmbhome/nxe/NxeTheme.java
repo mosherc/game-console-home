@@ -51,8 +51,11 @@ public final class NxeTheme implements Theme {
     private NxeView view;
     private Sfx sfx;
     private IntroVideo intro;
-    private int channelSound, libraryOpen, notifySound, inactive;
+    private int channelSound, libraryOpen, notifySound, inactive, guideOpen, guideClose;
+    private final int[] bladeSwitch = new int[3];
     private AvatarView avatar;
+    private NxeGuide guide;
+    private Shelves shelves = new Shelves();
     private List<Channel> channels = new ArrayList<>();
     private final Idle idle = new Idle(10 * 60_000);
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -101,6 +104,13 @@ public final class NxeTheme implements Theme {
         avatar = new AvatarView(ctx, "xbox/avatar/avatar.glb", "standing", "Warhorse");
         avatar.setVisibility(View.INVISIBLE);
         root.addView(avatar, new FrameLayout.LayoutParams(10, 10));
+        guideOpen = sfx.load(R.raw.nxe_hud_open);
+        guideClose = sfx.load(R.raw.nxe_hud_close);
+        bladeSwitch[0] = sfx.load(R.raw.nxe_blade_switch_1);
+        bladeSwitch[1] = sfx.load(R.raw.nxe_blade_switch_2);
+        bladeSwitch[2] = sfx.load(R.raw.nxe_blade_switch_3);
+        guide = new NxeGuide(ctx, guideActions(), view.face(), view::asset);
+        root.addView(guide, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         intro = new IntroVideo(ctx, root, BOOT_VIDEO, VIDEO_TIMEOUT_MS, DISSOLVE_MS);
         rebuild();
         return root;
@@ -136,6 +146,7 @@ public final class NxeTheme implements Theme {
 
     private void rebuild() {
         Shelves s = shelves();
+        shelves = s;
         List<Channel> l = new ArrayList<>();
         l.add(insideXbox());
         l.add(friends());
@@ -393,14 +404,10 @@ public final class NxeTheme implements Theme {
             return true;
         }
         if (launching) return true;
+        if (guide.isOpen()) return guide.key(e);
         int k = e.getKeyCode();
         if (k == KeyEvent.KEYCODE_BUTTON_MODE || k == KeyEvent.KEYCODE_GUIDE || k == KeyEvent.KEYCODE_PROG_YELLOW) {
-            // until the NXE Guide is built: the Guide's "Xbox Dashboard", back to My Xbox
-            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
-                if (view.inLibrary()) view.closeLibrary(channels);
-                view.showChannel(HOME);
-                sfx.play(channelSound);
-            }
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) openGuide();
             return true;
         }
         if (idle.consume(e.getAction() == KeyEvent.ACTION_DOWN, () -> {
@@ -441,6 +448,88 @@ public final class NxeTheme implements Theme {
         avatar.setY(y);
         avatar.setAlpha(Math.min(1, alpha));
         if (avatar.getVisibility() != View.VISIBLE) avatar.setVisibility(View.VISIBLE);
+    }
+
+    // ---------------------------------------------------------------- the guide
+
+    private void openGuide() {
+        idle.reset();
+        view.curtain.to(0, 200, new LinearInterpolator());
+        Catalog.App last = lastPlayed(host.catalog());
+        guide.setTray(last != null ? last.label : null, last != null ? last.icon : null);
+        sfx.play(guideOpen);
+        guide.open();
+    }
+
+    private NxeGuide.Actions guideActions() {
+        return new NxeGuide.Actions() {
+            private int next;
+
+            @Override public void onMove() { sfx.move(); }
+
+            @Override public void onTab() { sfx.play(bladeSwitch[next++ % bladeSwitch.length]); }
+
+            @Override public void onClose() { sfx.play(guideClose); }
+
+            @Override public void onSelect(String row) { guideRow(row); }
+        };
+    }
+
+    /** Back on the dashboard's own channels, on one of them. */
+    private void toChannel(String id) {
+        if (view.inLibrary()) view.closeLibrary(channels);
+        view.showChannel(id);
+    }
+
+    /** What each of the Guide's rows does here; Xbox LIVE's answer with a notification. */
+    private void guideRow(String row) {
+        Catalog cat = host.catalog();
+        if (row.startsWith("Play ")) {
+            Catalog.App last = lastPlayed(cat);
+            sfx.select();
+            guide.close();
+            if (last != null) launch(last.intent, null, last.pkg);
+            return;
+        }
+        switch (row) {
+            case NxeGuide.DASHBOARD: sfx.select(); guide.close(); toChannel(HOME); return;
+            case "Quick Launch": guideLibrary(row, recentPanes(cat)); return;
+            case "Game Marketplace": sfx.select(); guide.close(); toChannel("games"); return;
+            case "Video Marketplace": sfx.select(); guide.close(); toChannel("video"); return;
+            case "My Games": guideLibrary("Game Library", shelves.games); return;
+            case "Video Library": guideLibrary(row, shelves.video); return;
+            case "Music Library": guideLibrary(row, shelves.music); return;
+            case "Windows Media Center": guideLibrary(row, shelves.tv); return;
+            case "Preferences": case "System Settings": guideLibrary("System Settings", settingsPanes(cat)); return;
+            case "Disc in Tray": sfx.play(inactive); notice("There's no disc in the tray.", "Play something to put it here."); return;
+            case "Picture Library": sfx.play(inactive); notice("Picture Library isn't", "available on this TV."); return;
+            case "Family Settings": sfx.play(inactive); notice("Family Settings aren't", "available on this TV."); return;
+            case "Turn Off Console": sfx.play(inactive); notice("Turn off the TV", "with your remote."); return;
+            case NxeGuide.SIGN_OUT: sfx.play(inactive); notice("You can't sign out", "on this TV."); return;
+            default: sfx.play(inactive); noLive();
+        }
+    }
+
+    /** Closes the Guide on My Xbox with a library open. */
+    private void guideLibrary(String title, List<Pane> panes) {
+        if (panes.isEmpty()) {
+            sfx.play(inactive);
+            notice("There's nothing in", title + " yet.");
+            return;
+        }
+        guide.close();
+        toChannel(HOME);
+        openLibrary(title, panes);
+    }
+
+    /** What was played last, most recent first. */
+    private List<Pane> recentPanes(Catalog cat) {
+        List<Pane> l = new ArrayList<>();
+        for (String p : recentPkgs()) {
+            Catalog.App a = cat.app(p);
+            if (a != null && !host.hiddenApps().contains(p)) l.add(appPane(a));
+        }
+        return l;
     }
 
     /** The screen saver. */
