@@ -156,7 +156,7 @@ public final class MetroTheme implements Theme {
         t.background = "metro/bg/bing.webp";
         // measured on a capture of Bing's pivot: the logo, then the box, centred on the tile rows
         t.add(new Tile(Tile.Kind.BING_LOGO, null).at(0, 105, 112, 84));
-        Tile box = t.add(new Tile(Tile.Kind.SEARCH, null).at(131, 105, 802, 84));
+        Tile box = t.add(new Tile(Tile.Kind.SEARCH, null).at(171, 105, 762, 84));
         box.action = () -> launch(new Intent(ctx, BrowserActivity.class).setData(Uri.parse("https://www.bing.com/")), null, null);
         return t;
     }
