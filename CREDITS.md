@@ -72,3 +72,5 @@ only and isn't covered by this project's licence.
   - **Furs The Fox**: Hoenn NPC overworld sprites (`npcs.png`).
   - **Jackster**: Pokemon Emerald dialogue bitmap font and grey menu box frame (`emerald_font.png`, `ui.png`).
   - **Aquatics64**: Ruby/Sapphire speech dialogue frame and red advance cursor (`ui.png`).
+  - **The Sounds Resource** ([Pokemon Emerald Sound Effects](https://www.sounds-resource.com/game_boy_advance/pokemonemerald/)):
+    authentic GBA UI, door, wall bump, escalator, PC, and shop sound effects (`res/raw/gba_*.wav`).

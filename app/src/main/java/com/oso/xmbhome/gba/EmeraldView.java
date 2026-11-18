@@ -548,7 +548,13 @@ final class EmeraldView extends View {
         pendingWarp = w;
         warpOut = true;
         warpPhaseStartMs = now;
-        sfx.door();
+        if ((curMap == MapId.PC && w.dstMap == MapId.PC2) || (curMap == MapId.PC2 && w.dstMap == MapId.PC)) {
+            sfx.escalator();
+        } else if (w.dstMap == MapId.EXT && curMap != MapId.EXT) {
+            sfx.exit();
+        } else {
+            sfx.door();
+        }
         invalidate();
     }
 
@@ -579,7 +585,11 @@ final class EmeraldView extends View {
         int ty = playerY + SlateportMap.DY[playerDir];
         Sign sign = world.signAt(curMap, tx, ty);
         if (sign != null) {
-            sfx.confirm();
+            if ((curMap == MapId.PC && tx == 10 && ty == 2) || (curMap == MapId.PC2 && tx == 2 && ty == 2)) {
+                sfx.pcOn();
+            } else {
+                sfx.confirm();
+            }
             startDialogue(sign.text, sign.actionRole);
             return;
         }
@@ -640,7 +650,7 @@ final class EmeraldView extends View {
 
     private void openStartMenu() {
         heldDir = -1;
-        sfx.confirm();
+        sfx.winOpen();
         menuKind = MenuKind.START;
         activeRole = null;
         menuTitle = "SLATEPORT";
@@ -900,7 +910,7 @@ final class EmeraldView extends View {
             openRoleMenu((Role) p);
         } else if (p instanceof Catalog.App) {
             Catalog.App app = (Catalog.App) p;
-            sfx.confirm();
+            sfx.shop();
             if (!host.launch(app.intent, app.pkg)) {
                 PackageManager pm = getContext().getPackageManager();
                 Intent fallback = pm.getLeanbackLaunchIntentForPackage(app.pkg);
