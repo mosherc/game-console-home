@@ -99,11 +99,13 @@ final class GbcShell {
         c.drawRect(0, 0, viewW, viewH, p);
         p.setShader(null);
 
-        // Fit 350 x 585 (including curved bottom chin) cleanly with vertical padding
-        float padY = Math.max(12f, viewH * 0.028f);
-        float scale = Math.min((viewW - 40f) / DEV_W, (viewH - padY * 2f) / (DEV_H + 18f));
+        // Frame everything from the D-pad / A / B and up (y = -5 .. 454) so the GBC display is
+        // much larger on TV while the lower Grape body extends cleanly to the bottom edge.
+        float visibleH = 456f;
+        float padTop = Math.max(14f, viewH * 0.022f);
+        float scale = Math.min((viewW - 40f) / DEV_W, (viewH - padTop) / visibleH);
         float ox = (viewW - DEV_W * scale) * 0.5f;
-        float oy = (viewH - (DEV_H + 14f) * scale) * 0.5f;
+        float oy = padTop + 5f * scale;
 
         c.save();
         c.translate(ox, oy);

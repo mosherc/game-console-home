@@ -30,29 +30,37 @@ final class GbaBgm {
     private static final String TAG = "GbaBgm";
 
     enum Zone {
-        SLATEPORT(R.raw.gba_bgm_slateport, 168771, 4089879, 4092279),
-        ROUTE_109(R.raw.gba_bgm_route104, 270997, 2088037, 2090437),
-        POKECENTER(R.raw.gba_bgm_pokecenter, 218265, 1999129, 2001529),
-        POKEMART(R.raw.gba_bgm_pokemart, 310511, 2195087, 2197487);
+        INTRO_1(R.raw.gba_bgm_intro1, 0, 1767744, 1767744, true),
+        INTRO_2(R.raw.gba_bgm_intro2, 0, 763200, 763200, true),
+        TITLE(R.raw.gba_bgm_title, 0, 4831250, 4833650, false),
+        SLATEPORT(R.raw.gba_bgm_slateport, 168771, 4089879, 4092279, false),
+        ROUTE_109(R.raw.gba_bgm_route104, 270997, 2088037, 2090437, false),
+        CYCLING(R.raw.gba_bgm_cycling, 94080, 2442272, 2444672, false),
+        POKECENTER(R.raw.gba_bgm_pokecenter, 218265, 1999129, 2001529, false),
+        POKEMART(R.raw.gba_bgm_pokemart, 310511, 2195087, 2197487, false);
 
         final int rawResId;
         final int loopStartFrame;
         final int loopEndFrame;
         final int validFrames;
+        final boolean oneShot;
 
-        Zone(int rawResId, int loopStartFrame, int loopEndFrame, int validFrames) {
+        Zone(int rawResId, int loopStartFrame, int loopEndFrame, int validFrames, boolean oneShot) {
             this.rawResId = rawResId;
             this.loopStartFrame = loopStartFrame;
             this.loopEndFrame = loopEndFrame;
             this.validFrames = validFrames;
+            this.oneShot = oneShot;
         }
     }
 
-    static Zone zoneFor(MapId map, int playerY) {
+    static Zone zoneFor(MapId map, int playerY, boolean onBike) {
         if (map == MapId.PC || map == MapId.PC2) return Zone.POKECENTER;
         if (map == MapId.MART) return Zone.POKEMART;
         if (map == MapId.SHOUSE) return Zone.ROUTE_109;
-        return playerY >= 58 ? Zone.ROUTE_109 : Zone.SLATEPORT;
+        if (map == MapId.EXT && onBike) return Zone.CYCLING;
+        if (map == MapId.MUSEUM || map == MapId.HARBOR) return Zone.SLATEPORT;
+        return playerY >= 60 ? Zone.ROUTE_109 : Zone.SLATEPORT;
     }
 
     private static final float BASE_VOLUME = 0.36f;
@@ -93,6 +101,7 @@ final class GbaBgm {
     private boolean ducked;
     private boolean released;
     private Zone desiredZone;
+    private boolean forceImmediate;
 
     private DecodedTrack current;
     private int framePos;
@@ -108,11 +117,25 @@ final class GbaBgm {
         this.worker.start();
     }
 
-    void setZone(MapId map, int playerY) {
-        Zone next = zoneFor(map, playerY);
+    void setZone(MapId map, int playerY, boolean onBike) {
+        setDirectZone(zoneFor(map, playerY, onBike));
+    }
+
+    void setDirectZone(Zone next) {
         synchronized (lock) {
             if (released || desiredZone == next) return;
             desiredZone = next;
+            lock.notifyAll();
+        }
+    }
+
+    /** Immediately cuts to a zone from frame 0 with zero fade-out lag (used for intro/title cuts). */
+    void playImmediateZone(Zone next) {
+        synchronized (lock) {
+            if (released) return;
+            desiredZone = next;
+            forceImmediate = true;
+            active = true;
             lock.notifyAll();
         }
     }
@@ -155,6 +178,7 @@ final class GbaBgm {
                 boolean wantActive;
                 boolean wantDucked;
                 Zone wantZone;
+                boolean wantImmediate;
                 synchronized (lock) {
                     while (!released && (!active || desiredZone == null)
                             && (current == null || fadeGain <= 0.001f)) {
@@ -166,6 +190,8 @@ final class GbaBgm {
                     wantActive = active;
                     wantDucked = ducked;
                     wantZone = desiredZone;
+                    wantImmediate = forceImmediate;
+                    forceImmediate = false;
                 }
 
                 // If paused before fading to zero, stop cleanly immediately.
@@ -176,8 +202,8 @@ final class GbaBgm {
                 }
 
                 // Zone transition: fade out current track before switching to the new zone.
-                if (wantZone != null && (current == null || current.zone != wantZone)) {
-                    if (current != null && fadeGain > 0.001f && audioTrack != null) {
+                if (wantZone != null && (wantImmediate || current == null || current.zone != wantZone)) {
+                    if (!wantImmediate && current != null && fadeGain > 0.001f && audioTrack != null) {
                         writeChunk(mixBuf, false, wantDucked);
                         continue;
                     }
@@ -193,7 +219,7 @@ final class GbaBgm {
                         current = decoded;
                         framePos = 0;
                         xfadePos = -1;
-                        fadeGain = 0f;
+                        fadeGain = (wantImmediate || wantZone.oneShot) ? 1f : 0f;
                     }
                     if (decoded == null) {
                         // Avoid busy spin if decode fails.
@@ -260,8 +286,14 @@ final class GbaBgm {
             }
 
             float vol = BASE_VOLUME * fadeGain * duckGain;
+            if (tr.zone.oneShot && framePos >= totalFrames) {
+                for (int c = 0; c < ch; c++) {
+                    buf[f * ch + c] = 0;
+                }
+                continue;
+            }
             int base = framePos * ch;
-            boolean doXfade = xfadePos >= 0 && xfadePos < XFADE_FRAMES
+            boolean doXfade = !tr.zone.oneShot && xfadePos >= 0 && xfadePos < XFADE_FRAMES
                     && (loopEnd + xfadePos) < totalFrames;
             float alpha = doXfade ? (xfadePos / (float) XFADE_FRAMES) : 1f;
             int contBase = doXfade ? (loopEnd + xfadePos) * ch : 0;
@@ -281,7 +313,7 @@ final class GbaBgm {
             else xfadePos = -1;
 
             framePos++;
-            if (framePos >= loopEnd) {
+            if (!tr.zone.oneShot && framePos >= loopEnd) {
                 framePos = loopStart;
                 xfadePos = 0;
             }

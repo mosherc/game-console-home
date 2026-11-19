@@ -2,10 +2,13 @@ package com.oso.gameconsolehome.themes.gba;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.LightingColorFilter;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -26,6 +29,7 @@ import com.oso.gameconsolehome.themes.gba.SlateportMap.Sign;
 import com.oso.gameconsolehome.themes.gba.SlateportMap.Warp;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -33,19 +37,56 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Interactive Pokemon Emerald Slateport City launcher world (384 x 216 logical pixels,
- * integer-scaled on 1080p TV). Supports free walking inside Slateport City, enterable
- * Pokemon Center and PokeMart interiors, Market vendors, Emerald dialogue boxes,
- * scrollable Catalog menus, AppActions, and a quick Emerald Start Menu.
+ * Interactive Pokemon Emerald Slateport City & Route 109 launcher world.
+ * Features ROM-accurate collisions, 6 enterable interiors (Pokemon Center 1F/2F, PokeMart,
+ * Seashore House, Oceanic Museum 1F, Slateport Harbor), animated ocean water, shoreline surf &
+ * flowers, Route 109 beach sand footprints, Mr. Briney's Boat, gliding Wingulls, Mach Bike mode
+ * with Cycling music, May/Brendan trainer toggle, optional Indigo GBA Shell framing, and optional
+ * sunset/night Hoenn lighting.
  */
 final class EmeraldView extends View {
+    private static final String PREFS = "gba_prefs";
+    private static final String KEY_SHELL = "use_shell";
+    private static final String KEY_BRENDAN = "use_brendan";
+    private static final String KEY_BIKE = "on_bike";
+    private static final String KEY_SKY = "sky_mode";
+
     private static final int TILE = 16;
     private static final long STEP_MS = 135L;
+    private static final long BIKE_STEP_MS = 74L;
     private static final long NPC_STEP_MS = 230L;
     private static final long PATROL_TICK_MS = 120L;
     private static final long WARP_FADE_MS = 180L;
     private static final long TYPEWRITER_CHAR_MS = 22L;
     private static final long BANNER_SHOW_MS = 2200L;
+    private static final long FOOTPRINT_LIFE_MS = 2600L;
+
+    private enum SkyMode {
+        DAY("DAY"),
+        AUTO("AUTO"),
+        SUNSET("SUNSET"),
+        NIGHT("NIGHT");
+
+        final String label;
+        SkyMode(String label) { this.label = label; }
+        SkyMode next() {
+            SkyMode[] v = values();
+            return v[(ordinal() + 1) % v.length];
+        }
+    }
+
+    private static final class Footprint {
+        final int tx, ty, dir;
+        final boolean bike;
+        final long createdMs;
+        Footprint(int tx, int ty, int dir, boolean bike, long createdMs) {
+            this.tx = tx;
+            this.ty = ty;
+            this.dir = dir;
+            this.bike = bike;
+            this.createdMs = createdMs;
+        }
+    }
 
     interface Callbacks {
         void replayBootIntro();
@@ -86,20 +127,34 @@ final class EmeraldView extends View {
     private final EmeraldUi ui;
     private final GbaSfx sfx;
     private final GbaBgm bgm;
+    private final SharedPreferences prefs;
+    private final GbaShell gbaShell = new GbaShell();
+    private final Bitmap shellLcd = Bitmap.createBitmap(GbaShell.LCD_W, GbaShell.LCD_H, Bitmap.Config.ARGB_8888);
+    private final Canvas shellCanvas = new Canvas(shellLcd);
     private GbaBgm.Zone curMusicZone;
     private final SlateportMap world = new SlateportMap();
 
     private final EnumMap<MapId, Bitmap> mapBmps = new EnumMap<>(MapId.class);
+    private final EnumMap<MapId, Bitmap> overBmps = new EnumMap<>(MapId.class);
     private final Bitmap mayBmp;
+    private final Bitmap brendanBmp;
+    private final Bitmap mayBikeBmp;
+    private final Bitmap brendanBikeBmp;
     private final Bitmap npcsBmp;
-    private final Bitmap umbrellasBmp;
-    private final Bitmap roofsBmp;
+    private final Bitmap waterAnimBmp;
+    private final Bitmap flowerAnimBmp;
+    private final Bitmap wingullBmp;
+    private final Bitmap boatBmp;
 
-    private static final int[][] UMBRELLAS = {
-        {18, 62, 0}, {24, 62, 0}, {12, 66, 0},
-        {9,  64, 1}, {15, 64, 1}, {21, 64, 1}, {27, 64, 1}, {16, 70, 1}, {24, 70, 1},
-        {13, 72, 2}, {20, 72, 2}, {27, 72, 2},
-    };
+    private boolean useShell;
+    private boolean useBrendan;
+    private boolean onBike;
+    private SkyMode skyMode;
+
+    private final List<Footprint> footprints = new ArrayList<>();
+    private final long ambientEpochMs = SystemClock.uptimeMillis() - 4000L;
+    private long healFlashEndMs;
+    private final ColorFilter nightSpriteFilter = new LightingColorFilter(0xFFBAC4E8, 0x00040814);
 
     private final Paint bmpPaint = new Paint();
     private final Paint overlayPaint = new Paint();
@@ -152,15 +207,21 @@ final class EmeraldView extends View {
     private int savedStartSel;
     private boolean longPressHandled;
 
-    EmeraldView(Context ctx, Theme.Host host, Callbacks callbacks) {
+    EmeraldView(Context ctx, Theme.Host host, GbaSfx sfx, GbaBgm bgm, Callbacks callbacks) {
         super(ctx);
         this.host = host;
         this.callbacks = callbacks;
         this.ui = new EmeraldUi(ctx);
-        this.sfx = new GbaSfx(ctx);
-        this.bgm = new GbaBgm(ctx);
-        this.curMusicZone = GbaBgm.zoneFor(curMap, playerY);
-        this.bgm.setZone(curMap, playerY);
+        this.sfx = sfx;
+        this.bgm = bgm;
+        this.prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        this.useShell = prefs.getBoolean(KEY_SHELL, false);
+        this.useBrendan = prefs.getBoolean(KEY_BRENDAN, false);
+        this.onBike = prefs.getBoolean(KEY_BIKE, false);
+        this.skyMode = parseSkyMode(prefs.getString(KEY_SKY, SkyMode.DAY.name()));
+
+        this.curMusicZone = GbaBgm.zoneFor(curMap, playerY, onBike);
+        this.bgm.setZone(curMap, playerY, onBike);
 
         bmpPaint.setFilterBitmap(false);
         bmpPaint.setAntiAlias(false);
@@ -170,26 +231,39 @@ final class EmeraldView extends View {
 
         for (MapId id : MapId.values()) {
             mapBmps.put(id, EmeraldUi.loadAssetBitmap(ctx.getAssets(), id.assetPath));
+            overBmps.put(id, EmeraldUi.loadAssetBitmap(ctx.getAssets(), id.overAssetPath));
         }
         mayBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/may.png");
+        brendanBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/brendan.png");
+        mayBikeBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/may_bike.png");
+        brendanBikeBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/brendan_bike.png");
         npcsBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/npcs.png");
-        umbrellasBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/umbrellas.png");
-        roofsBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/roofs.png");
+        waterAnimBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/water_anim.png");
+        flowerAnimBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/flower_anim.png");
+        wingullBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/wingull.png");
+        boatBmp = EmeraldUi.loadAssetBitmap(ctx.getAssets(), "gba/emerald/briney_boat.png");
 
         curtain.set(0);
         bannerStartMs = SystemClock.uptimeMillis();
         setFocusable(true);
     }
 
+    private static SkyMode parseSkyMode(String name) {
+        try {
+            return SkyMode.valueOf(name);
+        } catch (Exception ignored) {
+            return SkyMode.DAY;
+        }
+    }
+
     void release() {
         removeCallbacks(patrolPulse);
-        sfx.release();
-        bgm.release();
     }
 
     void setBgmActive(boolean active) {
         if (active) {
-            bgm.setZone(curMap, playerY);
+            curMusicZone = GbaBgm.zoneFor(curMap, playerY, onBike);
+            bgm.setZone(curMap, playerY, onBike);
         }
         bgm.setActive(active);
     }
@@ -199,18 +273,78 @@ final class EmeraldView extends View {
     }
 
     private void syncZoneMusic(boolean fromStep) {
-        GbaBgm.Zone next = GbaBgm.zoneFor(curMap, playerY);
+        GbaBgm.Zone next = GbaBgm.zoneFor(curMap, playerY, onBike);
         if (next != curMusicZone) {
             curMusicZone = next;
-            bgm.setZone(curMap, playerY);
-            if (fromStep && curMap == MapId.EXT) {
+            bgm.setZone(curMap, playerY, onBike);
+            if (fromStep && curMap == MapId.EXT && !onBike) {
                 resetBanner();
             }
         }
     }
 
+    private void toggleShellFraming() {
+        useShell = !useShell;
+        prefs.edit().putBoolean(KEY_SHELL, useShell).apply();
+        sfx.confirm();
+        invalidate();
+    }
+
+    private void toggleTrainer() {
+        useBrendan = !useBrendan;
+        prefs.edit().putBoolean(KEY_BRENDAN, useBrendan).apply();
+        sfx.confirm();
+        invalidate();
+    }
+
+    private void cycleSkyMode() {
+        skyMode = skyMode.next();
+        prefs.edit().putString(KEY_SKY, skyMode.name()).apply();
+        sfx.confirm();
+        invalidate();
+    }
+
+    private void toggleBike(boolean showMsg) {
+        if (curMap != MapId.EXT && !onBike) {
+            startDialogue("Prof. Birch's words echoed... There's a time and place for everything! Step outside to ride.", null);
+            return;
+        }
+        onBike = !onBike;
+        prefs.edit().putBoolean(KEY_BIKE, onBike).apply();
+        sfx.confirm();
+        syncZoneMusic(false);
+        if (showMsg && uiMode == UiMode.WORLD) {
+            startDialogue(onBike ? "Hopped onto the MACH BIKE! Cruising Hoenn at 2x speed!"
+                    : "Folded the MACH BIKE neatly back into the Bag.", null);
+        } else {
+            invalidate();
+        }
+    }
+
+    private int evaluateSkyTint() {
+        if (curMap != MapId.EXT) return 0;
+        SkyMode eff = skyMode;
+        if (eff == SkyMode.AUTO) {
+            Calendar cal = Calendar.getInstance();
+            float hr = cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60f;
+            if (hr >= 17.5f && hr < 20.0f) eff = SkyMode.SUNSET;
+            else if (hr >= 20.0f || hr < 6.0f) eff = SkyMode.NIGHT;
+            else if (hr >= 6.0f && hr < 7.5f) eff = SkyMode.SUNSET;
+            else eff = SkyMode.DAY;
+        }
+        if (eff == SkyMode.SUNSET) return Color.argb(58, 255, 118, 42);
+        if (eff == SkyMode.NIGHT) return Color.argb(115, 16, 28, 86);
+        return 0;
+    }
+
+    private float evaluateNightBlend() {
+        int tint = evaluateSkyTint();
+        if (tint == 0) return 0f;
+        return Color.blue(tint) > Color.red(tint) ? 0.85f : 0.35f;
+    }
+
     void resetBanner() {
-        bannerText = (curMap == MapId.EXT && playerY >= 58) ? "ROUTE 109" : curMap.bannerTitle;
+        bannerText = (curMap == MapId.EXT && playerY >= 60) ? "ROUTE 109" : curMap.bannerTitle;
         bannerStartMs = SystemClock.uptimeMillis();
         invalidate();
     }
@@ -231,7 +365,16 @@ final class EmeraldView extends View {
         if (w <= 0 || h <= 0) return;
 
         long now = SystemClock.uptimeMillis();
-        boolean needsAnim = false;
+        boolean needsAnim = (curMap == MapId.EXT); // Smooth 60fps ocean, surf, flowers, boat & Wingulls!
+        long stepDuration = (curMap == MapId.EXT && onBike) ? BIKE_STEP_MS : STEP_MS;
+
+        // Prune faded beach sand footprints
+        for (int i = footprints.size() - 1; i >= 0; i--) {
+            if (now - footprints.get(i).createdMs >= FOOTPRINT_LIFE_MS) {
+                footprints.remove(i);
+            }
+        }
+        if (now < healFlashEndMs) needsAnim = true;
 
         // Advance warp transition or tile movement
         if (pendingWarp != null) {
@@ -246,7 +389,7 @@ final class EmeraldView extends View {
             }
         } else if (moving) {
             needsAnim = true;
-            if (now - moveStartMs >= STEP_MS) {
+            if (now - moveStartMs >= stepDuration) {
                 finishStep(now);
             }
         }
@@ -256,52 +399,33 @@ final class EmeraldView extends View {
                 now, NPC_STEP_MS, uiMode != UiMode.WORLD || pendingWarp != null);
         if (npcMoving) needsAnim = true;
 
-        c.drawColor(Color.BLACK);
+        if (useShell) {
+            // Render crisp native 240 x 160 GBA viewport into shellLcd and frame with Indigo GBA Shell
+            renderWorldAndTint(shellCanvas, GbaShell.LCD_W, GbaShell.LCD_H, now, stepDuration);
+            gbaShell.draw(c, w, h, shellLcd, evaluateNightBlend());
 
-        float scale = Math.min((float) w / EmeraldUi.SCREEN_W, (float) h / EmeraldUi.SCREEN_H);
-        float ox = (w - EmeraldUi.SCREEN_W * scale) * 0.5f;
-        float oy = (h - EmeraldUi.SCREEN_H * scale) * 0.5f;
-
-        c.save();
-        c.translate(ox, oy);
-        c.scale(scale, scale);
-        c.clipRect(0, 0, EmeraldUi.SCREEN_W, EmeraldUi.SCREEN_H);
-
-        drawWorld(c, now);
-
-        if (uiMode == UiMode.DIALOGUE) {
-            List<String> page = dialogPages.get(dialogPageIdx);
-            int totalChars = 0;
-            for (String s : page) totalChars += s.length();
-            int revealed = (int) Math.min(totalChars, (now - dialogPageStartMs) / TYPEWRITER_CHAR_MS);
-            boolean complete = revealed >= totalChars;
-            ui.drawDialogue(c, page, revealed, complete, now);
-            needsAnim = true;
-        } else if (uiMode == UiMode.MENU) {
-            ui.drawMenu(c, menuTitle, menuItems, menuSel, menuScroll, menuWide, menuFooter);
+            // Draw Emerald UI crisp at full output resolution clipped inside the GBA LCD screen!
+            gbaShell.getLcdRect(w, h, dstR);
+            c.save();
+            c.clipRect(dstR);
+            c.translate(dstR.left, dstR.top);
+            c.scale(dstR.width() / EmeraldUi.SCREEN_W, dstR.height() / EmeraldUi.SCREEN_H);
+            drawUiOverlays(c, now);
+            c.restore();
         } else {
-            String hint = computeContextHint();
-            ui.drawHintPill(c, hint);
-        }
+            c.drawColor(Color.BLACK);
+            float scale = Math.min((float) w / EmeraldUi.SCREEN_W, (float) h / EmeraldUi.SCREEN_H);
+            float ox = (w - EmeraldUi.SCREEN_W * scale) * 0.5f;
+            float oy = (h - EmeraldUi.SCREEN_H * scale) * 0.5f;
 
-        // Location slide-in banner
-        long bDt = now - bannerStartMs;
-        if (bDt < BANNER_SHOW_MS && uiMode == UiMode.WORLD) {
-            needsAnim = true;
-            float alpha = bDt < 200L ? bDt / 200f
-                    : (bDt > BANNER_SHOW_MS - 280L ? Math.max(0f, (BANNER_SHOW_MS - bDt) / 280f) : 1f);
-            ui.drawLocationBanner(c, bannerText, alpha);
+            c.save();
+            c.translate(ox, oy);
+            c.scale(scale, scale);
+            c.clipRect(0, 0, EmeraldUi.SCREEN_W, EmeraldUi.SCREEN_H);
+            renderWorldAndTint(c, EmeraldUi.SCREEN_W, EmeraldUi.SCREEN_H, now, stepDuration);
+            drawUiOverlays(c, now);
+            c.restore();
         }
-
-        // Warp fade curtain
-        if (pendingWarp != null) {
-            float t = Math.min(1f, (float) (now - warpPhaseStartMs) / WARP_FADE_MS);
-            float a = warpOut ? t : (1f - t);
-            overlayPaint.setColor(Color.argb(Math.round(a * 255f), 0, 0, 0));
-            c.drawRect(0, 0, EmeraldUi.SCREEN_W, EmeraldUi.SCREEN_H, overlayPaint);
-        }
-
-        c.restore();
 
         boolean curtainMoving = curtain.step(now);
         if (curtain.value > 0.001f) {
@@ -309,7 +433,7 @@ final class EmeraldView extends View {
             c.drawRect(0, 0, w, h, overlayPaint);
         }
 
-        if (needsAnim || curtainMoving) {
+        if (uiMode == UiMode.DIALOGUE || needsAnim || curtainMoving || now - bannerStartMs < BANNER_SHOW_MS) {
             postInvalidateOnAnimation();
         } else if (uiMode == UiMode.WORLD && pendingWarp == null) {
             removeCallbacks(patrolPulse);
@@ -317,33 +441,88 @@ final class EmeraldView extends View {
         }
     }
 
-    private void drawWorld(Canvas c, long now) {
+    private void renderWorldAndTint(Canvas c, int sw, int sh, long now, long stepDuration) {
+        drawWorld(c, sw, sh, now, stepDuration);
+
+        // Optional Hoenn sunset / night atmospheric tint
+        int skyTint = evaluateSkyTint();
+        if (skyTint != 0) {
+            overlayPaint.setColor(skyTint);
+            c.drawRect(0, 0, sw, sh, overlayPaint);
+        }
+
+        // Nurse Joy heal sparkle flash
+        if (now < healFlashEndMs) {
+            float ft = (healFlashEndMs - now) / 650f;
+            float pulse = (float) Math.abs(Math.sin(ft * Math.PI * 3.0));
+            overlayPaint.setColor(Color.argb(Math.round(pulse * 120f), 255, 255, 220));
+            c.drawRect(0, 0, sw, sh, overlayPaint);
+        }
+    }
+
+    private void drawUiOverlays(Canvas c, long now) {
+        if (uiMode == UiMode.DIALOGUE) {
+            List<String> page = dialogPages.get(dialogPageIdx);
+            int totalChars = 0;
+            for (String s : page) totalChars += s.length();
+            int revealed = (int) Math.min(totalChars, (now - dialogPageStartMs) / TYPEWRITER_CHAR_MS);
+            boolean complete = revealed >= totalChars;
+            ui.drawDialogue(c, page, revealed, complete, now);
+        } else if (uiMode == UiMode.MENU) {
+            ui.drawMenu(c, menuTitle, menuItems, menuSel, menuScroll, menuWide, menuFooter);
+        } else {
+            ui.drawHintPill(c, computeContextHint());
+        }
+
+        long bDt = now - bannerStartMs;
+        if (bDt < BANNER_SHOW_MS && uiMode == UiMode.WORLD) {
+            float alpha = bDt < 200L ? bDt / 200f
+                    : (bDt > BANNER_SHOW_MS - 280L ? Math.max(0f, (BANNER_SHOW_MS - bDt) / 280f) : 1f);
+            ui.drawLocationBanner(c, bannerText, alpha);
+        }
+
+        if (pendingWarp != null) {
+            float t = Math.min(1f, (float) (now - warpPhaseStartMs) / WARP_FADE_MS);
+            float a = warpOut ? t : (1f - t);
+            overlayPaint.setColor(Color.argb(Math.round(a * 255f), 0, 0, 0));
+            c.drawRect(0, 0, EmeraldUi.SCREEN_W, EmeraldUi.SCREEN_H, overlayPaint);
+        }
+    }
+
+    private void drawWorld(Canvas c, int sw, int sh, long now, long stepDuration) {
         Bitmap mapBmp = mapBmps.get(curMap);
         int mapW = curMap.cols * TILE;
         int mapH = curMap.rows * TILE;
 
-        float frac = moving ? Math.min(1f, (float) (now - moveStartMs) / STEP_MS) : 1f;
+        float frac = moving ? Math.min(1f, (float) (now - moveStartMs) / stepDuration) : 1f;
         float pxPx = moving ? (moveFromX + (playerX - moveFromX) * frac) * TILE : playerX * TILE;
         float pyPx = moving ? (moveFromY + (playerY - moveFromY) * frac) * TILE : playerY * TILE;
 
         int camX, camY;
-        if (mapW <= EmeraldUi.SCREEN_W) {
-            camX = -(EmeraldUi.SCREEN_W - mapW) / 2;
+        if (mapW <= sw) {
+            camX = -(sw - mapW) / 2;
         } else {
-            camX = Math.round(pxPx + 8f - EmeraldUi.SCREEN_W * 0.5f);
-            camX = Math.max(0, Math.min(mapW - EmeraldUi.SCREEN_W, camX));
+            camX = Math.round(pxPx + 8f - sw * 0.5f);
+            camX = Math.max(0, Math.min(mapW - sw, camX));
         }
-        if (mapH <= EmeraldUi.SCREEN_H) {
-            camY = -(EmeraldUi.SCREEN_H - mapH) / 2;
+        if (mapH <= sh) {
+            camY = -(sh - mapH) / 2;
         } else {
-            camY = Math.round(pyPx + 8f - EmeraldUi.SCREEN_H * 0.5f);
-            camY = Math.max(0, Math.min(mapH - EmeraldUi.SCREEN_H, camY));
+            camY = Math.round(pyPx + 8f - sh * 0.5f);
+            camY = Math.max(0, Math.min(mapH - sh, camY));
         }
 
         c.save();
         c.translate(-camX, -camY);
         c.drawColor(Color.BLACK);
         c.drawBitmap(mapBmp, 0, 0, bmpPaint);
+
+        // Animated Hoenn ocean water, breaking beach surf, swaying flowers, sand footprints & Mr. Briney's Boat!
+        if (curMap == MapId.EXT) {
+            drawAnimatedExtTiles(c, camX, camY, sw, sh, now);
+            drawFootprints(c, now);
+            drawBrineyBoat(c, now);
+        }
 
         // Y-sort NPCs + Player smoothly by feet Y for authentic 2.5D depth
         drawSorted.clear();
@@ -353,23 +532,35 @@ final class EmeraldView extends View {
         }
         Collections.sort(drawSorted, Comparator.comparingInt(n -> Math.round(npcWorldY(n, now))));
 
+        boolean nightTint = (curMap == MapId.EXT && evaluateNightBlend() > 0.6f);
+        bmpPaint.setColorFilter(nightTint ? nightSpriteFilter : null);
+
         int pFeetY = Math.round(pyPx) + 15;
         boolean playerDrawn = false;
         for (int i = 0; i < drawSorted.size(); i++) {
             Npc n = drawSorted.get(i);
             int nFeetY = Math.round(npcWorldY(n, now)) + 15;
             if (!playerDrawn && pFeetY <= nFeetY) {
-                drawMay(c, Math.round(pxPx), Math.round(pyPx), frac);
+                drawPlayer(c, Math.round(pxPx), Math.round(pyPx), frac);
                 playerDrawn = true;
             }
             drawNpc(c, n, now);
         }
         if (!playerDrawn) {
-            drawMay(c, Math.round(pxPx), Math.round(pyPx), frac);
+            drawPlayer(c, Math.round(pxPx), Math.round(pyPx), frac);
+        }
+        bmpPaint.setColorFilter(null);
+
+        // Authentic GBA top-layer overhangs (roofs, canopies, beach umbrellas, museum cases, counters)
+        Bitmap overBmp = overBmps.get(curMap);
+        if (overBmp != null) {
+            c.drawBitmap(overBmp, 0, 0, bmpPaint);
         }
 
-        // Foreground canopy overhangs (peach archways) & interior counter fronts above Nurse Joy / Clerks
-        drawForegroundOverlays(c, mapBmp);
+        // Gliding Hoenn Wingulls overhead (above roofs & umbrellas with soft shadows!)
+        if (curMap == MapId.EXT) {
+            drawWingulls(c, camX, camY, sw, sh, now);
+        }
 
         // Stall signboard tags for Market NPCs in view
         if (uiMode == UiMode.WORLD || uiMode == UiMode.DIALOGUE) {
@@ -378,8 +569,8 @@ final class EmeraldView extends View {
                 if (n.tag != null) {
                     int nx = Math.round(npcWorldX(n, now)) + 8;
                     int ny = Math.round(npcWorldY(n, now)) - 20;
-                    if (nx >= camX - 24 && nx <= camX + EmeraldUi.SCREEN_W + 24
-                            && ny >= camY - 14 && ny <= camY + EmeraldUi.SCREEN_H) {
+                    if (nx >= camX - 24 && nx <= camX + sw + 24
+                            && ny >= camY - 14 && ny <= camY + sh) {
                         ui.drawStallTag(c, n.tag, nx, ny);
                     }
                 }
@@ -387,6 +578,128 @@ final class EmeraldView extends View {
         }
 
         c.restore();
+    }
+
+    private void drawAnimatedExtTiles(Canvas c, int camX, int camY, int sw, int sh, long now) {
+        int x0 = Math.max(0, camX / TILE);
+        int x1 = Math.min(curMap.cols - 1, (camX + sw) / TILE + 1);
+        int y0 = Math.max(0, camY / TILE);
+        int y1 = Math.min(curMap.rows - 1, (camY + sh) / TILE + 1);
+
+        int wf = (int) ((now / 260L) & 7);
+        int ff = (int) ((now / 280L) & 3);
+        float surfWave = 0.5f + 0.5f * (float) Math.sin(now * 0.0036);
+
+        for (int y = y0; y <= y1; y++) {
+            int py = y * TILE;
+            for (int x = x0; x <= x1; x++) {
+                char ch = world.tileAt(MapId.EXT, x, y);
+                int px = x * TILE;
+                if (ch == '~') {
+                    srcR.set(wf * TILE, 0, (wf + 1) * TILE, TILE);
+                    dstR.set(px, py, px + TILE, py + TILE);
+                    c.drawBitmap(waterAnimBmp, srcR, dstR, bmpPaint);
+                } else if (ch == 'f') {
+                    srcR.set(ff * TILE, 0, (ff + 1) * TILE, TILE);
+                    dstR.set(px, py, px + TILE, py + TILE);
+                    c.drawBitmap(flowerAnimBmp, srcR, dstR, bmpPaint);
+                } else if (ch == 's' && y >= 60) {
+                    // Subtle breaking shoreline sea-foam when beach sand borders water/shoreline directly below
+                    char below = world.tileAt(MapId.EXT, x, y + 1);
+                    if (below == '#' || below == '~') {
+                        int foamAlpha = Math.round(40 + surfWave * 95);
+                        int foamY = py + TILE - 1 + Math.round((1f - surfWave) * 3f);
+                        overlayPaint.setColor(Color.argb(foamAlpha, 232, 246, 255));
+                        c.drawRect(px + 1, foamY, px + TILE - 1, foamY + 2, overlayPaint);
+                    }
+                }
+            }
+        }
+    }
+
+    private void drawFootprints(Canvas c, long now) {
+        for (int i = 0; i < footprints.size(); i++) {
+            Footprint fp = footprints.get(i);
+            float age = (now - fp.createdMs) / (float) FOOTPRINT_LIFE_MS;
+            if (age >= 1f) continue;
+            int alpha = Math.round((1f - age) * 145f);
+            overlayPaint.setColor(Color.argb(alpha, 168, 138, 86));
+            int px = fp.tx * TILE;
+            int py = fp.ty * TILE;
+            if (fp.bike) {
+                // Mach Bike tire tread track across the sand
+                if (fp.dir == SlateportMap.DIR_LEFT || fp.dir == SlateportMap.DIR_RIGHT) {
+                    c.drawRect(px + 2, py + 11, px + 14, py + 13, overlayPaint);
+                } else {
+                    c.drawRect(px + 7, py + 2, px + 9, py + 14, overlayPaint);
+                }
+            } else {
+                // Classic Hoenn dual sand footprints
+                if (fp.dir == SlateportMap.DIR_LEFT || fp.dir == SlateportMap.DIR_RIGHT) {
+                    c.drawRect(px + 4, py + 9, px + 7, py + 11, overlayPaint);
+                    c.drawRect(px + 9, py + 12, px + 12, py + 14, overlayPaint);
+                } else {
+                    c.drawRect(px + 4, py + 6, px + 7, py + 9, overlayPaint);
+                    c.drawRect(px + 9, py + 10, px + 12, py + 13, overlayPaint);
+                }
+            }
+        }
+    }
+
+    private void drawBrineyBoat(Canvas c, long now) {
+        // Mr. Briney's boat sailing periodically east & west along the Route 109 ocean horizon!
+        long cyc = (now - ambientEpochMs) % 36000L;
+        boolean eastbound = cyc < 18000L;
+        long phaseDt = cyc % 18000L;
+        if (phaseDt >= 13500L) return;
+
+        float t = phaseDt / 13500f;
+        int mapW = curMap.cols * TILE;
+        int bx = eastbound
+                ? Math.round(-40f + t * (mapW + 80f))
+                : Math.round((mapW + 40f) - t * (mapW + 80f));
+        int bob = Math.round((float) Math.sin(now * 0.006) * 1.4f);
+        int by = 85 * TILE + 2 + bob;
+
+        // Animated white V-wake ripples behind stern
+        int wakeX = eastbound ? (bx - 12) : (bx + 32);
+        int wa = 110 + (int) (Math.sin(now * 0.015) * 40);
+        overlayPaint.setColor(Color.argb(wa, 224, 242, 255));
+        c.drawRect(wakeX, by + 20, wakeX + 12, by + 22, overlayPaint);
+        c.drawRect(wakeX + (eastbound ? -6 : 6), by + 17, wakeX + (eastbound ? 6 : 18), by + 19, overlayPaint);
+
+        int srcX = eastbound ? 32 : 0; // frame 0 faces left, frame 1 faces right
+        srcR.set(srcX, 0, srcX + 32, 32);
+        dstR.set(bx, by, bx + 32, by + 32);
+        c.drawBitmap(boatBmp, srcR, dstR, bmpPaint);
+    }
+
+    private void drawWingulls(Canvas c, int camX, int camY, int sw, int sh, long now) {
+        // 3 Wingulls gliding lazily over Route 109 beach & Slateport Harbor
+        int[][] specs = {
+                {64, 64 * TILE, 18, 0},
+                {360, 72 * TILE, 15, 2200},
+                {220, 14 * TILE, 14, 5100}
+        };
+        int mapW = curMap.cols * TILE;
+        int wf = (int) ((now / 220L) & 1); // frames 4..5 of wingull.png are side-gliding wings!
+        for (int i = 0; i < specs.length; i++) {
+            int speed = specs[i][2];
+            long dt = now - ambientEpochMs + specs[i][3];
+            int gx = (int) (((specs[i][0] - (dt * speed) / 1000L) % (mapW + 80) + (mapW + 80)) % (mapW + 80)) - 40;
+            int gy = specs[i][1] + Math.round((float) Math.sin(dt * 0.0022 + i) * 14f);
+            if (gx + 20 < camX || gx - 20 > camX + sw || gy + 36 < camY || gy - 20 > camY + sh) continue;
+
+            // Soft ground shadow 20px below Wingull
+            overlayPaint.setColor(0x50000000);
+            c.drawOval(gx + 3, gy + 20, gx + 13, gy + 24, overlayPaint);
+
+            // Side-flying Wingull frames (index 4 and 5 in 96x16 strip)
+            int col = 4 + wf;
+            srcR.set(col * 16, 0, (col + 1) * 16, 16);
+            dstR.set(gx, gy, gx + 16, gy + 16);
+            c.drawBitmap(wingullBmp, srcR, dstR, bmpPaint);
+        }
     }
 
     private float npcWorldX(Npc n, long now) {
@@ -401,10 +714,21 @@ final class EmeraldView extends View {
         return (n.moveFromY + (n.y - n.moveFromY) * f) * TILE;
     }
 
-    private void drawMay(Canvas c, int px, int py, float frac) {
+    private void drawPlayer(Canvas c, int px, int py, float frac) {
+        if (curMap == MapId.EXT && onBike) {
+            Bitmap sheet = useBrendan ? brendanBikeBmp : mayBikeBmp;
+            int frame = 0;
+            if (moving && frac >= 0.15f && frac <= 0.85f) {
+                frame = ((stepCount & 1) == 0) ? 1 : 2;
+            }
+            srcR.set(frame * 32, playerDir * 32, (frame + 1) * 32, (playerDir + 1) * 32);
+            dstR.set(px - 8, py - 14, px + 24, py + 18);
+            c.drawBitmap(sheet, srcR, dstR, bmpPaint);
+            return;
+        }
+        Bitmap sheet = useBrendan ? brendanBmp : mayBmp;
         int frame = 0;
         if (moving) {
-            // Symmetric pass -> extended stride -> pass across each 135 ms tile step
             if (frac < 0.25f || frac >= 0.75f) {
                 frame = 3;
             } else {
@@ -413,7 +737,7 @@ final class EmeraldView extends View {
         }
         srcR.set(frame * 16, playerDir * 24, (frame + 1) * 16, (playerDir + 1) * 24);
         dstR.set(px, py - 8, px + 16, py + 16);
-        c.drawBitmap(mayBmp, srcR, dstR, bmpPaint);
+        c.drawBitmap(sheet, srcR, dstR, bmpPaint);
     }
 
     private void drawNpc(Canvas c, Npc n, long now) {
@@ -432,48 +756,6 @@ final class EmeraldView extends View {
         c.drawBitmap(npcsBmp, srcR, dstR, bmpPaint);
     }
 
-    private void drawForegroundOverlays(Canvas c, Bitmap mapBmp) {
-        if (curMap == MapId.EXT) {
-            // Route 110 North Gatehouse peach canopy roof
-            blitMapPatch(c, mapBmp, 17 * TILE, 7 * TILE, 21 * TILE, 8 * TILE + 13);
-            // Slateport Market North Gatehouse peach canopy roof
-            blitMapPatch(c, mapBmp, 8 * TILE, 30 * TILE, 13 * TILE, 31 * TILE + 13);
-            // Sloped building roof overhangs (walk smoothly behind Fan Club, PokeMart, Lighthouse)
-            blitAtlasPatch(c, roofsBmp, 0, 0, 80, 16, 2 * TILE, 22 * TILE);
-            blitAtlasPatch(c, roofsBmp, 0, 16, 64, 32, 12 * TILE, 23 * TILE);
-            blitAtlasPatch(c, roofsBmp, 0, 32, 32, 48, 32 * TILE, 51 * TILE);
-            // Route 109 beach umbrella canopies drawn above May and strolling beachgoers
-            for (int[] u : UMBRELLAS) {
-                int sx = u[2] * 32;
-                srcR.set(sx, 0, sx + 32, 29);
-                dstR.set(u[0] * TILE, u[1] * TILE, u[0] * TILE + 32, u[1] * TILE + 29);
-                c.drawBitmap(umbrellasBmp, srcR, dstR, bmpPaint);
-            }
-        } else if (curMap == MapId.PC) {
-            // Nurse Joy's counter rim (y=46..64) so her upper body & hands show cleanly behind it
-            blitMapPatch(c, mapBmp, 4 * TILE, 46, 10 * TILE, 64);
-        } else if (curMap == MapId.PC2) {
-            // Wireless Union Room counters
-            blitMapPatch(c, mapBmp, 3 * TILE, 47, 13 * TILE, 68);
-        } else if (curMap == MapId.MART) {
-            // Official PokeMart vertical and horizontal L-counter fronts
-            blitMapPatch(c, mapBmp, 2 * TILE, 28, 3 * TILE, 80);
-            blitMapPatch(c, mapBmp, 0, 62, 3 * TILE, 80);
-        }
-    }
-
-    private void blitMapPatch(Canvas c, Bitmap mapBmp, int l, int t, int r, int b) {
-        srcR.set(l, t, r, b);
-        dstR.set(l, t, r, b);
-        c.drawBitmap(mapBmp, srcR, dstR, bmpPaint);
-    }
-
-    private void blitAtlasPatch(Canvas c, Bitmap atlas, int sl, int st, int sr, int sb, int dl, int dt) {
-        srcR.set(sl, st, sr, sb);
-        dstR.set(dl, dt, dl + (sr - sl), dt + (sb - st));
-        c.drawBitmap(atlas, srcR, dstR, bmpPaint);
-    }
-
     private String computeContextHint() {
         Npc npc = world.interactNpc(curMap, playerX, playerY, playerDir);
         if (npc != null) return "OK: Talk to " + npc.name + "   Menu: Start";
@@ -487,16 +769,24 @@ final class EmeraldView extends View {
     boolean handleKey(KeyEvent e) {
         int k = e.getKeyCode();
         int action = e.getAction();
+        updateShellButtons(k, action == KeyEvent.ACTION_DOWN);
 
         if (action == KeyEvent.ACTION_UP) {
             int dir = dirFromKey(k);
             if (dir != -1 && dir == heldDir) heldDir = -1;
             if (isOkKey(k)) longPressHandled = false;
-            return dir != -1 || isOkKey(k) || isBackKey(k) || isMenuKey(k);
+            invalidate();
+            return dir != -1 || isOkKey(k) || isBackKey(k) || isMenuKey(k) || k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_Q;
         }
         if (action != KeyEvent.ACTION_DOWN) return false;
 
         if (pendingWarp != null) return true;
+
+        // Quick GBA Shell / Widescreen toggle via LB / Q
+        if ((k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_Q) && e.getRepeatCount() == 0 && uiMode == UiMode.WORLD) {
+            toggleShellFraming();
+            return true;
+        }
 
         if (uiMode == UiMode.DIALOGUE) {
             if (e.getRepeatCount() == 0 && (isOkKey(k) || isBackKey(k))) {
@@ -536,6 +826,20 @@ final class EmeraldView extends View {
         return false;
     }
 
+    private void updateShellButtons(int k, boolean down) {
+        int d = dirFromKey(k);
+        if (d != -1) {
+            if (down) gbaShell.pressedDir = d;
+            else if (gbaShell.pressedDir == d) gbaShell.pressedDir = -1;
+        } else if (isOkKey(k)) {
+            gbaShell.pressedA = down;
+        } else if (isBackKey(k)) {
+            gbaShell.pressedB = down;
+        } else if (isMenuKey(k)) {
+            gbaShell.pressedStart = down;
+        }
+    }
+
     private void tryStartStep(int dir, long now) {
         playerDir = dir;
         int nx = playerX + SlateportMap.DX[dir];
@@ -543,6 +847,11 @@ final class EmeraldView extends View {
 
         Warp directWarp = world.warpAt(curMap, nx, ny);
         if (directWarp != null || world.isWalkable(curMap, nx, ny)) {
+            // Leave fading beach sand footprint when stepping off a Route 109 sand tile!
+            if (curMap == MapId.EXT && world.isSand(MapId.EXT, playerX, playerY)) {
+                if (footprints.size() >= 24) footprints.remove(0);
+                footprints.add(new Footprint(playerX, playerY, dir, onBike, now));
+            }
             moveFromX = playerX;
             moveFromY = playerY;
             playerX = nx;
@@ -596,6 +905,10 @@ final class EmeraldView extends View {
         moveFromX = w.dstX;
         moveFromY = w.dstY;
         playerDir = w.dstDir;
+        if (curMap != MapId.EXT && onBike) {
+            onBike = false;
+        }
+        footprints.clear();
         syncZoneMusic(false);
         resetBanner();
     }
@@ -617,7 +930,7 @@ final class EmeraldView extends View {
         int ty = playerY + SlateportMap.DY[playerDir];
         Sign sign = world.signAt(curMap, tx, ty);
         if (sign != null) {
-            if ((curMap == MapId.PC && tx == 10 && ty == 2) || (curMap == MapId.PC2 && tx == 2 && ty == 2)) {
+            if (curMap == MapId.PC && tx == 10 && ty == 1) {
                 sfx.pcOn();
             } else {
                 sfx.confirm();
@@ -671,7 +984,24 @@ final class EmeraldView extends View {
 
         Role nextRole = cancelEarly ? null : postDialogRole;
         postDialogRole = null;
-        if (nextRole != null) {
+        if (nextRole == Role.BIKE) {
+            uiMode = UiMode.WORLD;
+            toggleBike(true);
+        } else if (nextRole == Role.TOGGLE_TRAINER) {
+            uiMode = UiMode.WORLD;
+            toggleTrainer();
+        } else if (nextRole == Role.TOGGLE_SHELL) {
+            uiMode = UiMode.WORLD;
+            toggleShellFraming();
+        } else if (nextRole == Role.CYCLE_TIME) {
+            uiMode = UiMode.WORLD;
+            cycleSkyMode();
+        } else if (nextRole == Role.CENTER_NURSE) {
+            healFlashEndMs = SystemClock.uptimeMillis() + 650L;
+            sfx.confirm();
+            catalogFromStart = false;
+            openRoleMenu(nextRole);
+        } else if (nextRole != null) {
             sfx.confirm();
             catalogFromStart = false;
             openRoleMenu(nextRole);
@@ -687,19 +1017,25 @@ final class EmeraldView extends View {
         menuKind = MenuKind.START;
         activeRole = null;
         catalogFromStart = false;
-        menuTitle = (curMap == MapId.EXT && playerY >= 58) ? "ROUTE 109" : curMap.bannerTitle;
+        menuTitle = (curMap == MapId.EXT && playerY >= 60) ? "ROUTE 109" : curMap.bannerTitle;
         menuWide = false;
         menuFooter = "OK: Open   Back: Close";
         List<MenuItem> items = new ArrayList<>();
+        items.add(new MenuItem("THEMES", "", null, Role.THEMES));
         items.add(new MenuItem("APPS", "", null, Role.APPS));
         items.add(new MenuItem("GAMES", "", null, Role.GAMES));
         items.add(new MenuItem("MEDIA & TV", "", null, Role.MEDIA));
         items.add(new MenuItem("INPUTS", "", null, Role.INPUTS));
-        items.add(new MenuItem("THEMES", "", null, Role.THEMES));
         items.add(new MenuItem("SETTINGS", "", null, Role.SETTINGS));
+        items.add(new MenuItem("BIKE", onBike ? "ON" : "OFF", null, new SpecialPayload("toggle_bike")));
+        items.add(new MenuItem("VIEW", useShell ? "GBA" : "WIDE", null, new SpecialPayload("toggle_shell")));
+        items.add(new MenuItem("SKY", skyMode.label, null, new SpecialPayload("cycle_sky")));
+        items.add(new MenuItem("HERO", useBrendan ? "BRENDAN" : "MAY", null, new SpecialPayload("toggle_trainer")));
         items.add(new MenuItem("POKECENTER", "", null, new SpecialPayload("warp_pc")));
         items.add(new MenuItem("POKE MART", "", null, new SpecialPayload("warp_mart")));
-        if (curMap != MapId.EXT || playerY >= 58) {
+        items.add(new MenuItem("MUSEUM", "", null, new SpecialPayload("warp_museum")));
+        items.add(new MenuItem("HARBOR", "", null, new SpecialPayload("warp_harbor")));
+        if (curMap != MapId.EXT || playerY >= 60) {
             items.add(new MenuItem("SLATEPORT", "", null, new SpecialPayload("warp_slateport")));
         } else {
             items.add(new MenuItem("ROUTE 109", "", null, new SpecialPayload("warp_beach")));
@@ -1001,7 +1337,44 @@ final class EmeraldView extends View {
     }
 
     private void handleSpecial(String key) {
+        int keepSel = menuSel;
         switch (key) {
+            case "toggle_bike":
+                if (curMap != MapId.EXT && !onBike) {
+                    toggleBike(true);
+                } else {
+                    toggleBike(false);
+                    openStartMenu();
+                    menuSel = Math.min(keepSel, menuItems.size() - 1);
+                    clampScroll();
+                }
+                break;
+            case "toggle_shell":
+                toggleShellFraming();
+                openStartMenu();
+                menuSel = Math.min(keepSel, menuItems.size() - 1);
+                clampScroll();
+                break;
+            case "cycle_sky":
+                cycleSkyMode();
+                openStartMenu();
+                menuSel = Math.min(keepSel, menuItems.size() - 1);
+                clampScroll();
+                break;
+            case "toggle_trainer":
+                toggleTrainer();
+                openStartMenu();
+                menuSel = Math.min(keepSel, menuItems.size() - 1);
+                clampScroll();
+                break;
+            case "warp_museum":
+                uiMode = UiMode.WORLD;
+                startWarp(new Warp(MapId.MUSEUM, 9, 7, SlateportMap.DIR_UP), SystemClock.uptimeMillis());
+                break;
+            case "warp_harbor":
+                uiMode = UiMode.WORLD;
+                startWarp(new Warp(MapId.HARBOR, 11, 13, SlateportMap.DIR_UP), SystemClock.uptimeMillis());
+                break;
             case "close":
                 sfx.blip();
                 uiMode = UiMode.WORLD;
@@ -1046,7 +1419,7 @@ final class EmeraldView extends View {
                 break;
             case "warp_beach":
                 uiMode = UiMode.WORLD;
-                startWarp(new Warp(MapId.EXT, 19, 64, SlateportMap.DIR_DOWN), SystemClock.uptimeMillis());
+                startWarp(new Warp(MapId.EXT, 19, 66, SlateportMap.DIR_DOWN), SystemClock.uptimeMillis());
                 break;
             case "warp_slateport":
                 uiMode = UiMode.WORLD;

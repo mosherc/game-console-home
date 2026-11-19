@@ -78,7 +78,37 @@ only and isn't covered by this project's licence.
   - **The Sounds Resource** ([Pokemon Emerald Sound Effects](https://www.sounds-resource.com/game_boy_advance/pokemonemerald/)):
     authentic GBA UI, door, wall bump, escalator, PC, and shop sound effects (`res/raw/gba_*.wav`).
   - **KHInsider** ([Pokemon Emerald Remastered Complete Original Soundtrack](https://downloads.khinsider.com/game-soundtracks/album/pokemon-emerald-remastered-complete-original-soundtrack)):
-    Slateport City, Route 104 (for Route 109), Pokemon Center, and Poke Mart background music (`res/raw/gba_bgm_*.m4a`).
+    Title Screen, Slateport City, Route 104 (for Route 109), Cycling, Pokemon Center, and Poke Mart
+    background music (`res/raw/gba_bgm_*.m4a`).
+- **pret/pokeemerald** ([github.com/pret/pokeemerald](https://github.com/pret/pokeemerald)): canonical
+  Slateport City, Route 109, Oceanic Museum 1F, Slateport Harbor, Pokemon Center, PokeMart, and
+  Seashore House map layouts & collision tables, Rayquaza title screen assets, Brendan & Mach Bike
+  sprites, Wingull, Mr. Briney's Boat, S.S. Tidal, and Hoenn tile animations.
+
+## Game Boy Color theme
+
+Private, non-commercial fan recreation. Game Boy Color and Pokemon are trademarks of Nintendo,
+Creatures Inc., and GAME FREAK inc.; this project isn't affiliated with or endorsed by them.
+
+- **Pure CSS Game Boy** by **brundolf** ([codepen.io/brundolf/pen/beagbQ](https://codepen.io/brundolf/pen/beagbQ)):
+  visual reference for the Grape Purple Game Boy Color device framing, bezel colors, POWER LED arcs,
+  GAME BOY COLOR typography, controls, and skewed speaker grille.
+- [Game Boy Color Startup](https://www.youtube.com/watch?v=ixuNEGDIuIo) and
+  [Pokemon Crystal Intro](https://www.youtube.com/watch?v=mI6ayD5Pmc8): timing and sequence references
+  for the two-stage boot and title intro.
+- **The Spriters Resource** (Pokemon Crystal, private non-commercial fan use): Day & Night overworld and
+  interior tilesets, Magnet Train Tracks sprite, Game Freak intro, Suicune intro backgrounds & English
+  title screen, English 8x8 dialogue font, and overworld trainer/NPC/Pokemon character sprites.
+- **pret/pokecrystal** ([github.com/pret/pokecrystal](https://github.com/pret/pokecrystal)): canonical
+  Goldenrod City block layout, metatile mapping, tile collision definitions, and Pokemon Crystal
+  opening movie / title screen tilemaps, palettes, and sprite frame timings.
+- **SameBoy** ([github.com/LIJI32/SameBoy](https://github.com/LIJI32/SameBoy)): reference `cgb_boot.asm`
+  Game Boy Color boot ROM palette sweep colors and frame timings.
+- **The Sounds Resource** (Pokemon Red / Blue General Sound Effects): classic Game Boy UI, door, wall
+  bump, PC, healing machine, shop, shooting star, and train pass sound effects (`res/raw/gbc_*.wav`).
+- **KHInsider** ([Pokemon Gold, Silver & Crystal (gamerip)](https://downloads.khinsider.com/game-soundtracks/album/pokemon-gold-silver-crystal)):
+  Crystal Opening Movie (Part 1 & Part 2), Crystal Title Screen, Goldenrod City, Bicycle,
+  Magnet Train, Pokemon Center, and Pokemon Gym background music (`res/raw/gbc_bgm_*.m4a`).
 
 ## PlayStation 2 theme
 
@@ -98,3 +128,28 @@ use only and isn't covered by this project's licence.
   measured from; and two more captures the main menu, Browser and System Configuration layouts are measured
   from ([Nc_sozaAmdI](https://www.youtube.com/watch?v=Nc_sozaAmdI),
   [SePr14RRVRQ](https://www.youtube.com/watch?v=SePr14RRVRQ)).
+
+## PlayStation theme
+
+Private, non-commercial fan recreation. PlayStation is a trademark of Sony Interactive Entertainment, and Gran
+Turismo of Sony Interactive Entertainment and Polyphony Digital; this project isn't affiliated with or endorsed
+by either. Their pictures, music and sounds are used for private use only and aren't covered by this project's
+licence.
+
+- **Reference footage, boot**: a recording of the US PlayStation BIOS
+  ([NA9xtNMhUG8](https://www.youtube.com/watch?v=NA9xtNMhUG8)), whose logos are traced into
+  `themes/ps1/BootShapes.java`, whose PlayStation screen is cropped into `assets/ps1/boot_ps_*.png`, and whose
+  restored audio is the boot sound (`res/raw/ps1_boot.m4a`); timings cross-checked against a real console
+  ([OIx-e07PmyM](https://www.youtube.com/watch?v=OIx-e07PmyM)) and the remaster the theme was asked to match
+  ([DIxUScfOQwg](https://www.youtube.com/watch?v=DIxUScfOQwg)).
+- **Reference footage, Gran Turismo**: the Japanese release's intro and menus
+  ([GqmWeQg4jXY](https://www.youtube.com/watch?v=GqmWeQg4jXY)), from which the title screen, Quick Arcade's
+  backdrop and headers, the city map and its badge are assembled (`assets/ps1/title_*`, `qa_*`, `map_*`), and
+  every screen's layout, colours and timings are measured.
+- **Gran Turismo (PS1) (gamerip) (1997)** ([khinsider](https://downloads.khinsider.com/game-soundtracks/album/gran-turismo-1997-ps1-gamerip)):
+  the location music (`res/raw/gt_arcade`, `gt_city`, `gt_home`, `gt_carwash`, `gt_race`, `gt_dealer_*`).
+- **Gran Turismo [NTSC/PAL] (PS1) (gamerip) (1998)** ([khinsider](https://downloads.khinsider.com/game-soundtracks/album/gran-turismo-western-editions)):
+  the menu sounds (`res/raw/gt_cursor`, `gt_map_cursor*`, `gt_confirm`, `gt_back`, `gt_buy`, `gt_sell`,
+  `gt_start*`).
+- **TeX Gyre Adventor** by the GUST e-foundry (GUST Font License), after URW Gothic L: Gran Turismo's lettering.
+- **Source Sans Pro** by Adobe (SIL Open Font License 1.1): Quick Arcade's lettering.

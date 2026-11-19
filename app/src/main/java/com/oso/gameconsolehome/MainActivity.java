@@ -24,6 +24,7 @@ import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.xbox.Gamer;
 import com.oso.gameconsolehome.xbox.XboxLive;
 import com.oso.gameconsolehome.themes.gba.GbaTheme;
+import com.oso.gameconsolehome.themes.gbc.GbcTheme;
 import com.oso.gameconsolehome.themes.metro.MetroTheme;
 import com.oso.gameconsolehome.themes.nxe.NxeTheme;
 import com.oso.gameconsolehome.themes.ps1.Ps1Theme;
@@ -62,7 +63,8 @@ public class MainActivity extends Activity implements Theme.Host {
             new Entry(BladesTheme.ID, BladesTheme.TITLE, BladesTheme::new),
             new Entry(NxeTheme.ID, NxeTheme.TITLE, NxeTheme::new),
             new Entry(MetroTheme.ID, MetroTheme.TITLE, MetroTheme::new),
-            new Entry(GbaTheme.ID, GbaTheme.TITLE, GbaTheme::new));
+            new Entry(GbaTheme.ID, GbaTheme.TITLE, GbaTheme::new),
+            new Entry(GbcTheme.ID, GbcTheme.TITLE, GbcTheme::new));
     private static final List<String[]> THEMES = new ArrayList<>();
     static {
         for (Entry e : REGISTRY) THEMES.add(new String[] {e.id, e.title});

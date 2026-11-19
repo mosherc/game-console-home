@@ -38,6 +38,10 @@ final class GbaView extends View {
         void onPickTheme(String id);
     }
 
+    interface IntroDoneListener {
+        void onIntroDone(boolean skipped);
+    }
+
     /** Set to a string (e.g. "GAME BOY") to render with game_boy_1989.ttf, or null for the BIOS paths. */
     private static final String LOGO_TEXT = "GAME BOY";
 
@@ -248,6 +252,7 @@ final class GbaView extends View {
     };
 
     private final Listener listener;
+    private final GbaShell gbaShell = new GbaShell();
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     /**
      * The intro is drawn at the GBA's own 240 x 160, without anti-aliasing, then blown up with no filtering,
@@ -278,7 +283,7 @@ final class GbaView extends View {
     private int focus;
     final Tween curtain = new Tween();
     private long startMs;
-    private Runnable introDoneListener;
+    private IntroDoneListener introDoneListener;
     private boolean introDoneFired;
 
     GbaView(Context c, Listener l) {
@@ -370,7 +375,7 @@ final class GbaView extends View {
         invalidate();
     }
 
-    void setOnIntroDone(Runnable r) {
+    void setOnIntroDone(IntroDoneListener r) {
         introDoneListener = r;
     }
 
@@ -387,10 +392,10 @@ final class GbaView extends View {
             if (!introDoneFired && e.getRepeatCount() == 0
                     && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
                     || k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_SPACE
-                    || k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_BACK
-                    || k == KeyEvent.KEYCODE_ESCAPE)) {
+                    || k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_MENU
+                    || k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE)) {
                 introDoneFired = true;
-                post(introDoneListener);
+                post(() -> introDoneListener.onIntroDone(true));
                 return true;
             }
             return true;
@@ -525,14 +530,18 @@ final class GbaView extends View {
         c.restore();
         fill.setAntiAlias(true);
         c = c0;
-        lcdRect.set(ox, oy, ox + REF_W * scale, oy + REF_H * scale);
-        c.drawBitmap(lcd, null, lcdRect, pixels);
+        if (introDoneListener != null) {
+            gbaShell.draw(c, w, h, lcd, 0.20f);
+        } else {
+            lcdRect.set(ox, oy, ox + REF_W * scale, oy + REF_H * scale);
+            c.drawBitmap(lcd, null, lcdRect, pixels);
+        }
 
-        // 3. Hand off to Slateport overworld once intro completes (or keep fallback theme bar standalone)
+        // 3. Hand off to Pokemon Emerald opening movie once BIOS boot completes
         if (introDoneListener != null) {
             if (elapsed >= INTRO_DONE_MS && !introDoneFired) {
                 introDoneFired = true;
-                post(introDoneListener);
+                post(() -> introDoneListener.onIntroDone(false));
             }
         } else if (!themes.isEmpty() && elapsed > INTRO_DONE_MS) {
             long menuElapsed = elapsed - INTRO_DONE_MS;
