@@ -22,4 +22,6 @@ final class Ps1Data {
     long freeMb;
     /** The last app opened from here (My Car), or "" for none. */
     String lastApp = "";
+    /** When each app was last opened from here. */
+    LaunchHistory history;
 }

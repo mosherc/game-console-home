@@ -2,12 +2,18 @@ package com.oso.gameconsolehome.themes.ps1;
 
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Gran Turismo's look, shared by its screens: the lettering, the gold, the header and bottom bars, the
@@ -43,7 +49,11 @@ final class Gt {
         Style size(float s) { return new Style(face, s, scaleX, weight, colour); }
     }
 
-    final Typeface bold, regular, boldItalic, condensed;
+    final Typeface bold, regular, boldItalic, condensed, arcade;
+    /** Quick Arcade's lettering, drawn at the game's resolution. */
+    final PixelText pixel;
+    private final AssetManager assets;
+    private final Map<String, Bitmap> images = new HashMap<>();
     /** The top bar's names, the round buttons' words, the dealer's name, figures, list entries, the money. */
     final Style header, button, dealer, figures, list, listSmall, money, chip, exit;
 
@@ -58,6 +68,9 @@ final class Gt {
         regular = Typeface.createFromAsset(assets, "ps1/fonts/texgyreadventor-regular.otf");
         boldItalic = Typeface.createFromAsset(assets, "ps1/fonts/texgyreadventor-bolditalic.otf");
         condensed = Typeface.create("sans-serif-condensed", Typeface.BOLD);
+        arcade = Typeface.createFromAsset(assets, "ps1/fonts/SourceSansPro-Black.otf");
+        pixel = new PixelText(arcade);
+        this.assets = assets;
         header = new Style(bold, 32.5f, 1.32f, 2, TEXT);
         button = new Style(bold, 31.1f, 1.54f, 2.5f, TEXT);
         dealer = new Style(bold, 66.3f, 1.40f, 4, TEXT);
@@ -75,6 +88,20 @@ final class Gt {
         pointer.moveTo(p[0], p[1]);
         for (int i = 2; i < p.length; i += 2) pointer.lineTo(p[i], p[i + 1]);
         pointer.close();
+    }
+
+    /** A picture from the theme's assets (ps1/...), loaded once. */
+    Bitmap image(String path) {
+        Bitmap b = images.get(path);
+        if (b == null) {
+            try (InputStream in = assets.open(path)) {
+                b = BitmapFactory.decodeStream(in);
+            } catch (IOException e) {
+                throw new IllegalStateException("missing " + path, e);
+            }
+            images.put(path, b);
+        }
+        return b;
     }
 
     /** Draws text with its baseline at y; align is Paint.Align. Returns its width. */

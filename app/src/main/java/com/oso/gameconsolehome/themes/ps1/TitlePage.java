@@ -1,14 +1,9 @@
 package com.oso.gameconsolehome.themes.ps1;
 
-import android.content.res.AssetManager;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.view.KeyEvent;
-
-import java.io.IOException;
-import java.io.InputStream;
 
 /**
  * Gran Turismo's title: the logo over the night city, and Quick Arcade, Gran Turismo, Replay Theater and
@@ -34,19 +29,11 @@ final class TitlePage implements Page {
     private int at = QUICK_ARCADE;
     private long confirmedAt = -1;
 
-    TitlePage(Nav nav, AssetManager assets, Choice choice) {
+    TitlePage(Nav nav, Choice choice) {
         this.nav = nav;
         this.choice = choice;
-        plate = load(assets, "ps1/title_plate.webp");
-        for (int i = 0; i < 4; i++) lit[i] = load(assets, LIT[i]);
-    }
-
-    private static Bitmap load(AssetManager assets, String path) {
-        try (InputStream in = assets.open(path)) {
-            return BitmapFactory.decodeStream(in);
-        } catch (IOException e) {
-            throw new IllegalStateException("missing " + path, e);
-        }
+        plate = nav.gt().image("ps1/title_plate.webp");
+        for (int i = 0; i < 4; i++) lit[i] = nav.gt().image(LIT[i]);
     }
 
     @Override

@@ -61,6 +61,7 @@ public final class Ps1Theme implements Theme {
         sounds[Page.START_TEST] = sfx.load(R.raw.gt_start_test);
         music = new Music(c);
         history = new LaunchHistory(c);
+        data.history = history;
         view = new Ps1View(c, new Ps1View.Listener() {
             @Override public void introDone() { endIntro(); }
 
@@ -72,7 +73,7 @@ public final class Ps1Theme implements Theme {
 
             @Override public void launch(Intent intent, String fallbackPkg) { Ps1Theme.this.launch(intent, fallbackPkg); }
         }, data);
-        view.setRoot(new TitlePage(view, c.getAssets(), this::chose));
+        view.setRoot(new TitlePage(view, this::chose));
         rebuild();
         crt = new Crt(c, view, Ps1View.GAME_ROWS);
         return crt;
@@ -89,7 +90,8 @@ public final class Ps1Theme implements Theme {
 
     /** The title's choice. */
     private void chose(int entry) {
-        if (entry == TitlePage.REPLAY_THEATER) {
+        if (entry == TitlePage.QUICK_ARCADE) view.go(new ArcadePage(view));
+        else if (entry == TitlePage.REPLAY_THEATER) {
             if (data.liveTv != null) launch(data.liveTv, data.liveTvFallbackPkg);
             else host.toast("There's no Live TV on this TV.");
         }
@@ -168,8 +170,6 @@ public final class Ps1Theme implements Theme {
         }
         return last != null ? last.label : "";
     }
-
-    LaunchHistory history() { return history; }
 
     // ---------------------------------------------------------------- launching
 
