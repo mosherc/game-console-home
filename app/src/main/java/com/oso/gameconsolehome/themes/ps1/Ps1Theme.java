@@ -91,11 +91,22 @@ public final class Ps1Theme implements Theme {
     /** The title's choice. */
     private void chose(int entry) {
         if (entry == TitlePage.QUICK_ARCADE) view.go(new ArcadePage(view));
+        else if (entry == TitlePage.GRAN_TURISMO) view.go(new MapPage(view, cityMap));
         else if (entry == TitlePage.REPLAY_THEATER) {
             if (data.liveTv != null) launch(data.liveTv, data.liveTvFallbackPkg);
             else host.toast("There's no Live TV on this TV.");
         }
     }
+
+    /** What the city map's places open. */
+    private final MapPage.Opener cityMap = new MapPage.Opener() {
+        @Override public void dealer(Ps1Model.Maker m, int music) { }
+
+        @Override
+        public void place(int which) {
+            if (which == MapPage.EXIT) view.home();
+        }
+    };
 
     // ---------------------------------------------------------------- content
 
