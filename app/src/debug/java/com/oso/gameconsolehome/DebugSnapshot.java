@@ -5,6 +5,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.HardwareRenderer;
+import android.graphics.PixelFormat;
+import android.graphics.RecordingCanvas;
+import android.graphics.RenderNode;
+import android.hardware.HardwareBuffer;
+import android.media.Image;
+import android.media.ImageReader;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -97,7 +104,8 @@ public final class DebugSnapshot extends BroadcastReceiver {
                 }
                 File out = new File(app.getExternalFilesDir(null), (name != null ? name : "snapshot") + ".png");
                 try (FileOutputStream f = new FileOutputStream(out)) {
-                    frame.compress(Bitmap.CompressFormat.PNG, 100, f);
+                    Bitmap shot = i.getBooleanExtra("gpu", false) ? gpuFrame(v, w, h) : frame;
+                    shot.compress(Bitmap.CompressFormat.PNG, 100, f);
                     Log.i(TAG, "saved " + out);
                 } catch (Exception e) {
                     Log.w(TAG, "can't save", e);
@@ -107,5 +115,30 @@ public final class DebugSnapshot extends BroadcastReceiver {
                 done.finish();
             }
         });
+    }
+
+    /**
+     * The view's last frame drawn on the GPU, as the screen draws it, for what only the GPU does (a theme's
+     * blurs and recorded layers); the frames before it are drawn in software.
+     */
+    private static Bitmap gpuFrame(View v, int w, int h) {
+        RenderNode root = new RenderNode("snapshot");
+        root.setPosition(0, 0, w, h);
+        RecordingCanvas rc = root.beginRecording(w, h);
+        v.draw(rc);
+        root.endRecording();
+        try (ImageReader reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 1,
+                HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE | HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)) {
+            HardwareRenderer renderer = new HardwareRenderer();
+            renderer.setSurface(reader.getSurface());
+            renderer.setContentRoot(root);
+            renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw();
+            try (Image image = reader.acquireNextImage(); HardwareBuffer buffer = image.getHardwareBuffer()) {
+                Bitmap wrapped = Bitmap.wrapHardwareBuffer(buffer, null);
+                return wrapped.copy(Bitmap.Config.ARGB_8888, false);
+            } finally {
+                renderer.destroy();
+            }
+        }
     }
 }

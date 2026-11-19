@@ -79,8 +79,15 @@ final class Ps2View extends View {
     private static final float HINT_Y = 672;
     private static final float TEXT_SCALE = 0.86f;
     private static final int GRID_COLS = 5, GRID_ROWS = 4;
-    private static final float[] GRID_X = {310, 475, 640, 805, 970};
-    private static final float GRID_Y0 = 218, GRID_DY = 110, ICON = 98;
+    /** A memory card standing in the device row: its size in world units and its face's in layout pixels. */
+    private static final float CARD_W = 0.815f, CARD_H = 0.605f, CARD_T = 0.11f, FACE_W = 140, FACE_H = 104;
+    /**
+     * How far back the cards lean (radians): nearly upright, so the camera above sees the top of the slab
+     * as well as its face; the chosen one sways this far either way.
+     */
+    private static final float CARD_TILT = 0.12f, CARD_SWAY = 0.4f;
+    /** A disc in the device row: its width and how high it hangs over the floor. */
+    private static final float DISC = 0.82f, DISC_UP = 0.3f;
 
     private final Listener listener;
     private final Typeface face;
@@ -93,6 +100,10 @@ final class Ps2View extends View {
     private final RectF rect = new RectF();
     private final Matrix matrix = new Matrix();
     private final Camera camera = new Camera();
+    private final Stage stage = new Stage();
+    private final Solid card = Solid.box(CARD_W, CARD_H, CARD_T);
+    private final Solid.Look cardSides = new Solid.Look(Color.rgb(46, 46, 48), false);
+    private final float[] spot = new float[3], cardCorners = new float[8];
     private final Orbs orbs = new Orbs();
     private final Towers towers = new Towers();
     private final Crystal crystal = new Crystal();
@@ -706,13 +717,18 @@ final class Ps2View extends View {
             float at = x0 + device * gap;
             if (at > 1130) x0 -= at - 1130;
         }
+        // the row stands on the Browser's floor: placed in layout pixels where its middle is, then on the floor
+        float unit = stage.project(0, CARD_H / 2, Stage.DEVICE_Z, spot);
         for (int i = 0; i < n; i++) {
             Device d = devices.get(i);
-            float x = x0 + i * gap, y = 392;
+            float x = (x0 + i * gap - Stage.CX) / unit;
             boolean on = i == device;
-            if (d.kind == Device.Kind.CARD) drawMemoryCard(c, x, y, 1);
-            else drawDisc(c, x, y, on, now);
-            if (on) glow(c, x, y + 4, 175, 0.9f + 0.1f * (float) Math.sin(now / 300.0));
+            if (d.kind == Device.Kind.CARD) drawMemoryCard(c, x, on ? CARD_SWAY * (float) Math.sin(now % 6000 / 6000.0 * Math.PI * 2) : 0);
+            else drawDisc(c, x, on, now);
+            if (on) {
+                float s = stage.project(x, CARD_H / 2, Stage.DEVICE_Z, spot);
+                glow(c, spot[0], spot[1] + 4, 175 * s / unit, 0.9f + 0.1f * (float) Math.sin(now / 300.0));
+            }
         }
         hint(c, 'x', "Enter", 450, 1);
         hint(c, 'o', "Back", 693, 1);
@@ -736,19 +752,22 @@ final class Ps2View extends View {
         label(c, d, left + wa + wb, y, mid, colour, 1, Paint.Align.LEFT);
     }
 
-    /** The PS2 memory card, face on and tipped back: a dark slab with its notch and label recess. */
-    private void drawMemoryCard(Canvas c, float x, float y, float s) {
+    /**
+     * The PS2 memory card on the floor at x, leaning back and turned yaw: a dark slab, its top and sides lit
+     * as the camera above sees them, its face (notch and label recess) mapped onto the front.
+     */
+    private void drawMemoryCard(Canvas c, float x, float yaw) {
+        Stage.toCamera(x, CARD_H / 2, Stage.DEVICE_Z, spot);
+        if (!card.place(Stage.standing(CARD_TILT, yaw), spot[0], spot[1], spot[2], Stage.F, Stage.CX, Stage.CY)) return;
+        card.draw(c, cardSides, 1);
+        // the box's first face is its front
+        if (!card.corners(0, cardCorners) || !stage.onto(cardCorners, FACE_W, FACE_H, matrix)) return;
         c.save();
-        c.translate(x, y);
-        c.scale(s, s);
-        float w = 140, h = 104, depth = 9;
-        fill.setShader(null);
-        fill.setColor(Color.rgb(22, 22, 22));
-        rect.set(-w / 2, -h / 2 + depth, w / 2, h / 2 + depth);
-        c.drawRoundRect(rect, 7, 7, fill);
+        c.concat(matrix);
+        float w = FACE_W, h = FACE_H;
         fill.setShader(cardFace);
         rect.set(-w / 2, -h / 2, w / 2, h / 2);
-        c.drawRoundRect(rect, 7, 7, fill);
+        c.drawRect(rect, fill);
         fill.setShader(null);
         fill.setColor(Color.rgb(36, 36, 36));
         rect.set(-w / 2 + 10, 2, w / 2 - 10, h / 2 - 12);
@@ -763,18 +782,15 @@ final class Ps2View extends View {
         path.close();
         fill.setColor(Color.rgb(30, 30, 30));
         c.drawPath(path, fill);
-        line.setColor(Color.argb(60, 255, 255, 255));
-        rect.set(-w / 2, -h / 2, w / 2, h / 2);
-        c.drawRoundRect(rect, 7, 7, line);
         c.restore();
     }
 
-    /** A disc lying tipped back: silver with a rainbow sheen and its hub; it turns while it's chosen. */
-    private void drawDisc(Canvas c, float x, float y, boolean spinning, long now) {
+    /** A disc hung flat over the floor at x: silver with a rainbow sheen and its hub; it turns while it's chosen. */
+    private void drawDisc(Canvas c, float x, boolean spinning, long now) {
         float r = 70;
+        if (!stage.flat(x, DISC_UP, Stage.DEVICE_Z, DISC, DISC, 2 * r, 2 * r, matrix)) return;
         c.save();
-        c.translate(x, y);
-        c.scale(1, 0.5f);
+        c.concat(matrix);
         float turn = spinning ? now % 4000 / 4000f * 360 : 0;
         c.rotate(turn);
         fill.setShader(discSheen);
@@ -805,12 +821,17 @@ final class Ps2View extends View {
             label(c, "No data", W / 2, 380, mid, WHITE, alpha, Paint.Align.CENTER);
         } else {
             int first = top * GRID_COLS;
+            // the saves stand in rows on the floor, back row first
             for (int i = first; i < Math.min(d.saves.size(), first + GRID_COLS * GRID_ROWS); i++) {
                 int slot = i - first;
-                float x = GRID_X[slot % GRID_COLS], y = GRID_Y0 + (slot / GRID_COLS) * GRID_DY;
+                float x = slot % GRID_COLS - (GRID_COLS - 1) / 2f, z = Stage.GRID_BACK - slot / GRID_COLS;
                 boolean on = i == save;
-                drawIcon(c, d.saves.get(i), x, y, ICON, on, now, alpha);
-                if (on && alpha >= 1) glow(c, x, y + 24, 150, 0.85f + 0.15f * (float) Math.sin(now / 280.0));
+                drawStandingIcon(c, d.saves.get(i), x, z, on, now, alpha);
+                if (on && alpha >= 1) {
+                    float s = stage.project(x, Stage.ICON / 2, z, spot);
+                    glow(c, spot[0], spot[1] + 0.25f * s * Stage.ICON, 1.5f * s * Stage.ICON,
+                            0.85f + 0.15f * (float) Math.sin(now / 280.0));
+                }
             }
             int rows = (d.saves.size() + GRID_COLS - 1) / GRID_COLS;
             if (top > 0) arrowHead(c, W / 2, 128, true, alpha);
@@ -858,6 +879,22 @@ final class Ps2View extends View {
         rect.set(-size / 2, -size / 2, size / 2, size / 2);
         img.setAlpha(Math.round(255 * alpha));
         c.drawBitmap(s.icon, null, rect, img);
+        c.restore();
+    }
+
+    /**
+     * A save's icon standing on the floor at (x, z), upright and leaning away as the camera above sees it;
+     * the chosen one swings to and fro about the upright (a flat icon would vanish edge on).
+     */
+    private void drawStandingIcon(Canvas c, Save s, float x, float z, boolean turning, long now, float alpha) {
+        if (s.icon == null) return;
+        float yaw = turning ? (float) Math.toRadians(55 * Math.sin(now % 4000 / 4000.0 * Math.PI * 2)) : 0;
+        int w = s.icon.getWidth(), h = s.icon.getHeight();
+        if (!stage.upright(x, Stage.ICON / 2, z, Stage.ICON, Stage.ICON, yaw, w, h, matrix)) return;
+        c.save();
+        c.concat(matrix);
+        img.setAlpha(Math.round(255 * alpha));
+        c.drawBitmap(s.icon, -w / 2f, -h / 2f, img);
         c.restore();
     }
 

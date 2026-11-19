@@ -13,7 +13,9 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.RadialGradient;
+import android.graphics.RectF;
 import android.graphics.RecordingCanvas;
+import android.graphics.RenderEffect;
 import android.graphics.RenderNode;
 import android.graphics.Shader;
 
@@ -74,10 +76,19 @@ final class Towers {
      */
     private static final float[][] CUBES = {{-3.9f, -2.35f, 4, 1.15f, 0.62f}, {3.5f, -2.9f, 4, 1.05f, 0.3f},
             {-3.6f, 2.4f, 4, 1.05f, 0.66f}};
-    /** How the glass bends what's behind it. */
-    private static final float MAGNIFY = 1.2f, REFRACT = 0.35f;
+    /**
+     * How the glass bends what's behind it: through a near face shrunk (several towers show in a face, as
+     * in the capture) and pushed out along the face's slant, off the far walls inside shrunk further and
+     * pushed back, and softened (a blur in 640 space).
+     */
+    private static final float MAGNIFY = 0.6f, REFRACT = 0.7f, INNER = 0.45f, INNER_SHIFT = 0.5f, SOFT = 3.2f;
+    /** How much of the far walls' image shows through the near faces. */
+    private static final float NEAR_ALPHA = 0.85f;
     private final Solid[] cubes = new Solid[CUBES.length];
-    private final Paint glass = new Paint(Paint.ANTI_ALIAS_FLAG), rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint glass = new Paint(Paint.ANTI_ALIAS_FLAG), seam = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF faceBounds = new RectF();
+    private final RenderNode softNode = new RenderNode("ps2 field through glass");
+    private float softFor;
     /** The smear's copies, and how far back they reach at its strongest (seconds). */
     private static final int GHOSTS = 10;
     private static final float SHUTTER = 0.05f, TYPICAL = 1.8f;
@@ -85,7 +96,7 @@ final class Towers {
     private boolean hw;
     private float sx = 1, sy = 1;
     private final Solid slab = Solid.box(1.0f, 0.7f, 0.22f);
-    private final Solid.Look slabLook = new Solid.Look(Color.argb(240, 35, 49, 97), Color.argb(90, 80, 100, 170), false);
+    private final Solid.Look slabLook = new Solid.Look(Color.argb(240, 35, 49, 97), false);
     /** Coloured sparks among the towers: x, y, height, colour. */
     private static final float[][] SPARKS = {{-3.5f, 1.4f, 2, 0}, {-2.5f, 2.6f, 2, 1}, {2.9f, -0.8f, 2.2f, 2}, {0.4f, -1.1f, 1.2f, 2}};
     private static final int[] SPARK_COLOURS = {Color.rgb(90, 255, 110), Color.rgb(170, 110, 255), Color.rgb(255, 70, 70)};
@@ -140,9 +151,10 @@ final class Towers {
         depth = new float[n];
         for (int i = 0; i < n; i++) order[i] = i;
         for (int i = 0; i < cubes.length; i++) cubes[i] = Solid.box(CUBES[i][3], CUBES[i][3], CUBES[i][3]);
-        rim.setStyle(Paint.Style.STROKE);
-        rim.setStrokeWidth(1);
-        rim.setStrokeJoin(Paint.Join.ROUND);
+        seam.setStyle(Paint.Style.STROKE);
+        seam.setStrokeWidth(0.8f);
+        seam.setStrokeJoin(Paint.Join.ROUND);
+        seam.setColor(Color.argb(55, 4, 7, 18));
         fieldNode.setUseCompositingLayer(true, null);
         frameNode.setUseCompositingLayer(true, null);
         Bitmap topTex = topTexture(r);
@@ -221,6 +233,14 @@ final class Towers {
             rc.scale(sx, sy);
             field(rc, t);
             fieldNode.endRecording();
+            if (softFor != sx) {
+                softFor = sx;
+                softNode.setRenderEffect(RenderEffect.createBlurEffect(SOFT * sx, SOFT * sy, Shader.TileMode.CLAMP));
+            }
+            softNode.setPosition(0, 0, w, h);
+            rc = softNode.beginRecording(w, h);
+            rc.drawRenderNode(fieldNode);
+            softNode.endRecording();
             rc = frameNode.beginRecording(w, h);
             rc.scale(sx, sy);
             frame(rc, t);
@@ -286,6 +306,12 @@ final class Towers {
 
     private void drawField(Canvas c, float t) {
         if (hw) replay(c, fieldNode);
+        else field(c, t);
+    }
+
+    /** The field as the glass shows it, softened (sharp where there's no GPU to blur it). */
+    private void drawFieldThroughGlass(Canvas c, float t) {
+        if (hw) replay(c, softNode);
         else field(c, t);
     }
 
@@ -423,9 +449,10 @@ final class Towers {
     }
 
     /**
-     * The glass cubes: each face toward the camera shows the towers behind it bent (magnified about the cube
-     * and pushed out along the face's slant), darkened by the glass; the far edges show faintly through, and
-     * the near faces have a sheen where they meet the light and bright edges, so all twelve edges read.
+     * The glass cubes, smoky and with no outline, as in the capture: each near face shows the towers behind
+     * it softened and bent its own way, over the fainter image off the far walls inside, so the faces read
+     * as separate planes and the cube's shape comes from where those images break. A faint dark seam where
+     * faces meet, and the glass darker on the faces turned from the light.
      */
     private void drawCubes(Canvas c, float t) {
         for (int i = 0; i < cubes.length; i++) {
@@ -440,31 +467,33 @@ final class Towers {
             Solid cube = cubes[i];
             if (!cube.place(toCamera(m), X, Y, d, F, CX, CY)) continue;
             cube.screenCentre(F, CX, CY, pt);
-            float ccx = pt[0], ccy = pt[1];
-            int dim = Math.round(255 * q[4]);
-            // what's behind, seen through each near face: magnified and shifted along the face's slant
-            cube.faces(true, (outline, fx, fy, lit) -> {
+            float ccx = pt[0], ccy = pt[1], dim = q[4];
+            // inside: the far walls, each giving back a smaller image pushed the other way
+            cube.faces(false, (outline, fx, fy, lit) -> {
                 c.save();
+                c.clipPath(outline);
+                c.translate(-(fx - ccx) * INNER_SHIFT, -(fy - ccy) * INNER_SHIFT);
+                c.scale(INNER, INNER, fx, fy);
+                drawFieldThroughGlass(c, t);
+                c.restore();
+                glass.setColor(Color.argb(Math.round(255 * dim * 0.75f), 6, 10, 26));
+                c.drawPath(outline, glass);
+            });
+            // the near faces: each its own shrunk image, with the inside showing through
+            cube.faces(true, (outline, fx, fy, lit) -> {
+                outline.computeBounds(faceBounds, true);
+                c.saveLayerAlpha(faceBounds, Math.round(255 * NEAR_ALPHA));
                 c.clipPath(outline);
                 c.translate((fx - ccx) * REFRACT, (fy - ccy) * REFRACT);
                 c.scale(MAGNIFY, MAGNIFY, ccx, ccy);
-                drawField(c, t);
+                drawFieldThroughGlass(c, t);
                 c.restore();
-                // the glass: darker for the dark cubes, each face a little different with the light
-                glass.setColor(Color.argb(Math.round(dim * (1.05f - 0.3f * lit)), 10, 16, 40));
+                glass.setColor(Color.argb(Math.round(255 * dim * (0.8f - 0.2f * lit)), 8, 13, 34));
                 c.drawPath(outline, glass);
-            });
-            // the far edges, faint through the glass
-            cube.faces(false, (outline, fx, fy, lit) -> {
-                rim.setColor(Color.argb(70, 170, 190, 235));
-                c.drawPath(outline, rim);
-            });
-            // the near faces' sheen and bright edges
-            cube.faces(true, (outline, fx, fy, lit) -> {
-                glass.setColor(Color.argb(Math.round(60 * lit), 210, 225, 255));
+                // a soft sheen on the faces the light meets squarely
+                glass.setColor(Color.argb(Math.round(38 * lit * lit), 205, 220, 255));
                 c.drawPath(outline, glass);
-                rim.setColor(Color.argb(190, 205, 218, 250));
-                c.drawPath(outline, rim);
+                c.drawPath(outline, seam);
             });
         }
     }

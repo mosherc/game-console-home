@@ -12,17 +12,16 @@ import android.graphics.Path;
 final class Solid {
     /** How a solid's faces are painted. */
     static final class Look {
-        int fill, edge;
+        int fill;
         /** Glass draws its far faces too, behind the near ones; anything else culls them. */
         boolean glass;
         /** Glass faces as a frame: the inner part of each face (this fraction of it) is left darker. */
         float frame;
         int inner;
-        float edgeWidth = 1.2f;
 
-        Look(int fill, int edge, boolean glass) {
+        /** No outlines: a solid's edges show only where its faces' shading changes, as the console's do. */
+        Look(int fill, boolean glass) {
             this.fill = fill;
-            this.edge = edge;
             this.glass = glass;
         }
     }
@@ -35,7 +34,7 @@ final class Solid {
     private final float[] cam, scr;
     private final float[] normalZ;
     private final Path path = new Path();
-    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private Solid(float[] verts, int[][] faces) {
         this.verts = verts;
@@ -43,8 +42,6 @@ final class Solid {
         cam = new float[verts.length];
         scr = new float[verts.length / 3 * 2];
         normalZ = new float[faces.length];
-        edge.setStyle(Paint.Style.STROKE);
-        edge.setStrokeJoin(Paint.Join.ROUND);
         path.setFillType(Path.FillType.EVEN_ODD);
     }
 
@@ -116,6 +113,20 @@ final class Solid {
         }
     }
 
+    /**
+     * After place(): a face's corners on screen (x, y pairs in the face's own order, eight floats for a box
+     * face), for mapping a picture onto it. Returns whether the face is turned toward the camera.
+     */
+    boolean corners(int face, float[] out) {
+        centre();
+        int[] f = faces[face];
+        for (int j = 0; j < f.length; j++) {
+            out[j * 2] = scr[f[j] * 2];
+            out[j * 2 + 1] = scr[f[j] * 2 + 1];
+        }
+        return facing(f) < 0;
+    }
+
     /** The placed solid's centre on screen. */
     void screenCentre(float f, float cx, float cy, float[] out) {
         centre();
@@ -161,7 +172,7 @@ final class Solid {
     private void face(Canvas c, int i, Look look, float alpha, boolean back) {
         int[] f = faces[i];
         float light = lightOf(f);
-        float shade = back ? 0.55f : 0.62f + 0.55f * light;
+        float shade = back ? 0.5f : 0.55f + 0.65f * light;
         int col = scale(look.fill, shade, alpha * (back ? 0.6f : 1));
         path.rewind();
         outline(f, 1);
@@ -173,13 +184,6 @@ final class Solid {
             outline(f, look.frame);
             fill.setColor(scale(look.inner, back ? 0.8f : 1, alpha));
             c.drawPath(path, fill);
-        }
-        if (Color.alpha(look.edge) > 0) {
-            path.rewind();
-            outline(f, 1);
-            edge.setStrokeWidth(look.edgeWidth);
-            edge.setColor(scale(look.edge, back ? 0.6f : 0.85f + 0.3f * light, alpha * (back ? 0.5f : 1)));
-            c.drawPath(path, edge);
         }
     }
 

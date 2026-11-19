@@ -33,12 +33,12 @@ final class Crystal {
             order[i] = i;
         }
         for (int i = 0; i < cubes.length; i++) cubes[i] = Solid.box(CUBE, CUBE, CUBE);
-        rod = new Solid.Look(Color.argb(140, 80, 150, 240), Color.argb(200, 190, 230, 255), true);
-        hourRod = new Solid.Look(Color.argb(190, 40, 230, 255), Color.argb(230, 200, 255, 255), true);
-        cube = new Solid.Look(Color.argb(150, 205, 200, 235), Color.argb(200, 240, 240, 255), true);
+        rod = new Solid.Look(Color.argb(140, 80, 150, 240), true);
+        hourRod = new Solid.Look(Color.argb(190, 40, 230, 255), true);
+        cube = new Solid.Look(Color.argb(150, 205, 200, 235), true);
         cube.frame = 0.62f;
         cube.inner = Color.argb(70, 20, 16, 40);
-        blueCube = new Solid.Look(Color.argb(215, 40, 130, 255), Color.argb(230, 150, 220, 255), true);
+        blueCube = new Solid.Look(Color.argb(215, 40, 130, 255), true);
         blueCube.frame = 0.62f;
         blueCube.inner = Color.argb(150, 20, 90, 230);
     }
