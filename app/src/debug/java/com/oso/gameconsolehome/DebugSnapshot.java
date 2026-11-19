@@ -18,6 +18,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.HiddenApps;
@@ -104,7 +105,14 @@ public final class DebugSnapshot extends BroadcastReceiver {
                 }
                 File out = new File(app.getExternalFilesDir(null), (name != null ? name : "snapshot") + ".png");
                 try (FileOutputStream f = new FileOutputStream(out)) {
-                    Bitmap shot = i.getBooleanExtra("gpu", false) ? gpuFrame(v, w, h) : frame;
+                    // "bare": the screen alone, without an overlay on top of it (a theme's CRT glass), for comparing
+                    // against a clean recording
+                    View subject = i.getBooleanExtra("bare", false) && v instanceof ViewGroup ? ((ViewGroup) v).getChildAt(0) : v;
+                    if (subject != v) {
+                        frame.eraseColor(0);
+                        subject.draw(canvas);
+                    }
+                    Bitmap shot = i.getBooleanExtra("gpu", false) ? gpuFrame(subject, w, h) : frame;
                     shot.compress(Bitmap.CompressFormat.PNG, 100, f);
                     Log.i(TAG, "saved " + out);
                 } catch (Exception e) {
