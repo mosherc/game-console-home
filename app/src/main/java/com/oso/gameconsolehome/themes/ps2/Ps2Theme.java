@@ -20,6 +20,7 @@ import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.R;
 import com.oso.gameconsolehome.core.AppActions;
+import com.oso.gameconsolehome.core.Crt;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.Idle;
 import com.oso.gameconsolehome.core.Sfx;
@@ -45,6 +46,8 @@ import java.util.Locale;
 public final class Ps2Theme implements Theme {
     public static final String ID = "ps2", TITLE = "PlayStation 2";
     private static final float AMBIENCE_VOLUME = 0.35f;
+    /** The menu's picture height, for the scanlines. */
+    private static final int PS2_ROWS = 448;
 
     private Host host;
     private Ps2View view;
@@ -85,7 +88,7 @@ public final class Ps2Theme implements Theme {
             @Override public void introDone() { endIntro(); }
         });
         rebuild();
-        return new Crt(c, view);
+        return new Crt(c, view, PS2_ROWS);
     }
 
     private final AppActions.Feedback feedback = new AppActions.Feedback() {
