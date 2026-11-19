@@ -31,4 +31,5 @@ dependencies {
     // ContextCompat.registerReceiver: the RECEIVER_(NOT_)EXPORTED flags exist from Android 13; on Android 12
     // this makes a "not exported" receiver really private (through a signature permission of this app).
     implementation 'androidx.core:core:1.13.1'
+    testImplementation 'junit:junit:4.13.2'
 }
