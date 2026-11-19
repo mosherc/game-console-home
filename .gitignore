@@ -5,3 +5,6 @@ local.properties
 .idea/
 *.iml
 .DS_Store
+
+# PS1 theme tools: snapshots and fetched references stay local
+tools/ps1/shots/

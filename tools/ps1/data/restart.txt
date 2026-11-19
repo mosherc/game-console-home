@@ -1,0 +1,15 @@
+flac/Arcade.flac|2.000|69.317|0.977|81.0
+flac/Aston.flac|5.000|114.167|0.974|126.0
+flac/Car Wash.flac|2.000|7.383|0.959|144.0
+flac/Chevy.flac|10.000|53.333|0.890|123.0
+flac/Chrysler.flac|0.500|8.850|0.551|104.0
+flac/City.flac|5.000|26.917|0.748|93.0
+flac/Home.flac|0.500|96.567|0.997|108.0
+flac/Honda.flac|5.000|138.217|0.995|157.0
+flac/Mazda.flac|0.500|10.267|0.930|115.0
+flac/Mitsu.flac|10.000|17.533|0.880|113.0
+flac/Nissan.flac|5.000|58.850|0.873|250.0
+flac/Race.flac|10.000|95.650|0.994|115.0
+flac/Subaru.flac|0.500|54.433|0.734|112.0
+flac/TVR.flac|10.000|113.950|0.995|134.0
+flac/Toyota.flac|5.000|128.533|0.998|148.0

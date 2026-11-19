@@ -1,0 +1,23 @@
+PS1 (SCEA) boot timing. Source of truth: NA9xtNMhUG8 (emulator recording of the US BIOS, 30 fps, restored
+audio aligned to within 0.07 s of a real console). Cross-checked against OIx-e07PmyM (real SCPH-9002, PAL,
+EasyCAP). DIxUScfOQwg (remaster) holds the white screen 2.6 s too long: not used for timing.
+
+Times: t (theme) = NA9 time - 1.300. Audio: the sound clip starts at t = 0.100 (NA9 1.400).
+
+t      NA9     event
+0.000  1.300   black
+0.100  1.400   boot sound starts (clip from NA9 1.400)
+0.733  2.033   fade from black to grey 180 begins (linear, 0 -> 176 by 3.033)
+1.767  3.067   grey (180,180,180) reached; plain gradient diamond appears in one frame
+1.900  3.200   the two inner triangles start (at the diamond's left and right halves)
+2.733  4.033   inner triangles settle into the S
+2.767  4.067   SONY, COMPUTER ENTERTAINMENT and TM fade in over 0.28 s (real console; the emulator
+               shows them at once)
+8.000  9.300   fade to black begins (linear, 180 -> 0 by 9.567)
+8.267  9.567   black
+8.300  9.600   PlayStation logo (P and S) fades in, linear, to full at 10.033
+8.733  10.033  logo full
+8.800  10.100  licence lines appear at once (grey 199): "Licensed by" / "Sony Computer Entertainment
+               America" / "SCEA(tm)"
+8.800  10.100  "PlayStation(tm)" word fades in, linear, to 253 by 10.267 + 0.2 = full at about 10.47
+15.200 16.500  logo screen ends (GT1 disc: logo held 6.9 s from its fade start), cut to black
