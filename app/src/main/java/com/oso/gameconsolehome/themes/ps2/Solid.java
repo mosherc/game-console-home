@@ -96,14 +96,17 @@ final class Solid {
         return true;
     }
 
-    /** One face toward the camera: its outline on screen, its centre there, and how squarely it meets the light. */
+    /** A face: its outline on screen, its centre there, and how squarely it meets the light. */
     interface FaceVisitor { void face(Path outline, float x, float y, float light); }
 
-    /** After place(): each face turned toward the camera, for drawing faces some other way (glass that bends). */
-    void frontFaces(FaceVisitor v) {
+    /**
+     * After place(): each face turned toward the camera (front) or away from it, for drawing faces some
+     * other way (glass that bends what's behind it, and shows its far edges through).
+     */
+    void faces(boolean front, FaceVisitor v) {
         centre();
         for (int i = 0; i < faces.length; i++) {
-            if (facing(faces[i]) >= 0) continue;
+            if ((facing(faces[i]) < 0) != front) continue;
             int[] f = faces[i];
             float x = 0, y = 0;
             for (int k : f) { x += scr[k * 2]; y += scr[k * 2 + 1]; }

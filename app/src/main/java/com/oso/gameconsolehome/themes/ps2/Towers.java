@@ -31,7 +31,7 @@ import java.util.Random;
  *   sides thrown in toward the middle), round a low well lit blue from below. Tops about 36 px with thin
  *   gaps; some missing (holes into the dark), some dark.</li>
  *   <li>3.6 s: the camera sinks over the well, turning faster and faster (15 degrees by 4.4 s, 80 by
- *   5.2 s), the tops growing 2.2 times, smearing as it speeds up; it fades from 5.13 s, black at 5.58 s.</li>
+ *   5.2 s), the tops growing 2.3 times, smearing as it speeds up; it fades from 5.13 s, black at 5.58 s.</li>
  * </ul>
  */
 final class Towers {
@@ -46,13 +46,10 @@ final class Towers {
     private static final float[] SIDE_LIGHT = {0.95f, 0.85f, 0.6f, 0.68f};
     private static final int[][] SIDE = {{3, 0}, {0, 1}, {1, 2}, {2, 3}};
     private static final float[][] NORMAL = {{-1, 0}, {0, -1}, {1, 0}, {0, 1}};
-    /**
-     * The camera after 3.6 s, every 0.2 s: its height (from the tops' size against frames of the capture:
-     * 33 px at 3.6 s, about 45 at 4.4, 70 at 5.0, 90 at 5.2) and its turn in degrees
-     * (the grid's angle, measured from the capture's edges). Before then it turns 3.45 degrees a second.
-     */
-    private static final float[] SINK = {10, 9.55f, 8.9f, 8.4f, 7.9f, 7.2f, 6.5f, 6.0f, 5.1f, 4.5f, 4.0f};
-    private static final float[] TURN = {0.4f, 2.3f, 5.3f, 9.1f, 15.3f, 24.6f, 35.5f, 56.2f, 79.2f, 100, 120};
+    /** The dive's fitted curves (see zAt and rollAt). */
+    private static final float SINK_A = 2.52f, SINK_P = 1.28f, TURN_B = 21.3f, TURN_Q = 2.55f;
+    /** How far the camera has gone over the well when it fades out (it drifts there as it sinks). */
+    private static final float END_Z = 3.7f;
 
     private final int count;
     private final float[] tx, ty, height;
@@ -78,7 +75,7 @@ final class Towers {
     private static final float[][] CUBES = {{-3.9f, -2.35f, 4, 1.15f, 0.62f}, {3.5f, -2.9f, 4, 1.05f, 0.3f},
             {-3.6f, 2.4f, 4, 1.05f, 0.66f}};
     /** How the glass bends what's behind it. */
-    private static final float MAGNIFY = 1.35f, REFRACT = 0.7f;
+    private static final float MAGNIFY = 1.2f, REFRACT = 0.35f;
     private final Solid[] cubes = new Solid[CUBES.length];
     private final Paint glass = new Paint(Paint.ANTI_ALIAS_FLAG), rim = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** The smear's copies, and how far back they reach at its strongest (seconds). */
@@ -252,24 +249,29 @@ final class Towers {
         if (layer) c.restore();
     }
 
-    /** The camera's height at t (it only sinks after 3.6 s). */
+    /**
+     * The camera's height at t: still until 3.6 s, then sinking ever faster. One smooth curve fitted to the
+     * tops' growth in the capture (1.1 times at 4.0 s, 1.3 at 4.4, 1.9 at 5.0, 2.3 at 5.2), so the zoom
+     * never stutters as a curve through each noisy measurement would.
+     */
     private static float zAt(float t) {
-        float u = Math.max(0, (t - 3.6f) / 0.2f);
-        int i = Math.min(SINK.length - 2, (int) u);
-        return SINK[i] + (SINK[i + 1] - SINK[i]) * Math.min(1, u - i);
+        float u = Math.max(0, t - 3.6f);
+        return START_Z - SINK_A * (float) Math.pow(u, SINK_P);
     }
 
-    /** The camera's turn at t, in degrees. */
+    /**
+     * The camera's turn at t, in degrees: a steady 3.45 a second from the start, and from 3.6 s a turn that
+     * speeds up, fitted to the grid's angle in the capture (15 degrees at 4.4 s, 25 at 4.6, 56 at 5.0, 79 at 5.2).
+     */
     private static float rollAt(float t) {
-        if (t < 3.6f) return -6.5f + (t - 1.6f) * 3.45f;
-        float u = (t - 3.6f) / 0.2f;
-        int i = Math.min(TURN.length - 2, (int) u);
-        return TURN[i] + (TURN[i + 1] - TURN[i]) * Math.min(1, u - i);
+        float steady = -6.5f + (t - 1.6f) * 3.45f;
+        float u = Math.max(0, t - 3.6f);
+        return steady + TURN_B * (float) Math.pow(u, TURN_Q);
     }
 
     private void camera(float t) {
         camZ = zAt(t);
-        float into = (START_Z - camZ) / (START_Z - SINK[SINK.length - 1]);
+        float into = Math.min(1, (START_Z - camZ) / (START_Z - END_Z));
         camX = WELL_X * into;
         camY = WELL_Y * into;
         double a = Math.toRadians(rollAt(t));
@@ -422,8 +424,8 @@ final class Towers {
 
     /**
      * The glass cubes: each face toward the camera shows the towers behind it bent (magnified about the cube
-     * and pushed out along the face's slant), darkened by the glass, with a sheen where the face meets the
-     * light and a bright edge.
+     * and pushed out along the face's slant), darkened by the glass; the far edges show faintly through, and
+     * the near faces have a sheen where they meet the light and bright edges, so all twelve edges read.
      */
     private void drawCubes(Canvas c, float t) {
         for (int i = 0; i < cubes.length; i++) {
@@ -440,18 +442,28 @@ final class Towers {
             cube.screenCentre(F, CX, CY, pt);
             float ccx = pt[0], ccy = pt[1];
             int dim = Math.round(255 * q[4]);
-            cube.frontFaces((outline, fx, fy, lit) -> {
+            // what's behind, seen through each near face: magnified and shifted along the face's slant
+            cube.faces(true, (outline, fx, fy, lit) -> {
                 c.save();
                 c.clipPath(outline);
                 c.translate((fx - ccx) * REFRACT, (fy - ccy) * REFRACT);
                 c.scale(MAGNIFY, MAGNIFY, ccx, ccy);
                 drawField(c, t);
                 c.restore();
-                glass.setColor(Color.argb(dim, 10, 16, 40));
+                // the glass: darker for the dark cubes, each face a little different with the light
+                glass.setColor(Color.argb(Math.round(dim * (1.05f - 0.3f * lit)), 10, 16, 40));
                 c.drawPath(outline, glass);
-                glass.setColor(Color.argb(Math.round(70 * lit), 200, 215, 255));
+            });
+            // the far edges, faint through the glass
+            cube.faces(false, (outline, fx, fy, lit) -> {
+                rim.setColor(Color.argb(70, 170, 190, 235));
+                c.drawPath(outline, rim);
+            });
+            // the near faces' sheen and bright edges
+            cube.faces(true, (outline, fx, fy, lit) -> {
+                glass.setColor(Color.argb(Math.round(60 * lit), 210, 225, 255));
                 c.drawPath(outline, glass);
-                rim.setColor(Color.argb(150, 190, 205, 240));
+                rim.setColor(Color.argb(190, 205, 218, 250));
                 c.drawPath(outline, rim);
             });
         }
