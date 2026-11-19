@@ -29,7 +29,16 @@ interface Page {
 
         void sound(int which);
 
+        /** Opens one of the city's places (MapPage.HOME...), or goes back to the map (MapPage.MAP). */
+        void place(int which);
+
         void launch(Intent intent, String fallbackPkg);
+
+        /** What can be done to an app here (AppActions' choices). */
+        String[] actions(Ps1Model.App app);
+
+        /** Does one of those to it. */
+        void act(String verb, Ps1Model.App app);
 
         Ps1Data data();
 

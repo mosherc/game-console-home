@@ -23,7 +23,7 @@ import java.util.Map;
 final class Gt {
     // ---------------------------------------------------------------- palette (sampled from the game)
 
-    static final int GOLD = Color.rgb(166, 109, 2), GOLD_LIGHT = Color.rgb(143, 99, 21), GOLD_DARK = Color.rgb(105, 66, 0);
+    static final int RED = Color.rgb(178, 36, 12), GOLD = Color.rgb(166, 109, 2), GOLD_LIGHT = Color.rgb(143, 99, 21), GOLD_DARK = Color.rgb(105, 66, 0);
     static final int TEXT = Color.rgb(173, 173, 173), TEXT_DIM = Color.rgb(157, 157, 157), RULE = Color.rgb(174, 174, 174),
             RULE_LOW = Color.rgb(143, 143, 143), MONEY = Color.rgb(151, 166, 9), PRICE = Color.rgb(139, 0, 4),
             INK = Color.rgb(4, 0, 0), THUMB = Color.rgb(53, 53, 53), POINTER = Color.rgb(242, 255, 10);
@@ -62,6 +62,10 @@ final class Gt {
     private final Paint image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF r = new RectF();
     private final Path pointer = new Path(), house = new Path();
+    /** The headings' silver: fine light and dark bands, repeating down the letters. */
+    private final android.graphics.Shader banding = new android.graphics.LinearGradient(0, 0, 0, 6,
+            new int[] {Color.rgb(214, 214, 214), Color.rgb(214, 214, 214), Color.rgb(150, 150, 150)}, new float[] {0, 0.55f, 1},
+            android.graphics.Shader.TileMode.REPEAT);
 
     Gt(AssetManager assets) {
         bold = Typeface.createFromAsset(assets, "ps1/fonts/texgyreadventor-bold.otf");
@@ -78,7 +82,7 @@ final class Gt {
         list = new Style(condensed, 35, 1.2f, 0.6f, INK);
         listSmall = new Style(condensed, 24, 1.2f, 0.4f, INK);
         money = new Style(regular, 24.4f, 1.55f, 1.2f, MONEY);
-        chip = new Style(boldItalic, 27, 1.15f, 1, INK);
+        chip = new Style(boldItalic, 24, 0.95f, 1, INK);
         exit = new Style(bold, 19, 1.3f, 1, GOLD);
         text.setStyle(Paint.Style.FILL_AND_STROKE);
         text.setStrokeJoin(Paint.Join.ROUND);
@@ -143,20 +147,31 @@ final class Gt {
         c.drawRect(100, 74, 1153, 76, fill);
     }
 
-    /**
-     * The left column: EXIT, then Map, Go Race, Home and Load/Save. focused is 0 for EXIT, 1 to 4 for the
-     * icons, -1 for none (the focused one is drawn brighter, as the pointer over it lights it).
-     */
-    void sideColumn(Canvas c, int focused) {
-        ring(c, 100, 109, 196, 189, 6.7f, focused == 0);
-        Style e = focused == 0 ? exit.colour(lighter(GOLD)) : exit;
-        text(c, "EXIT", 148, 157, e, Paint.Align.CENTER);
-        float[] tops = {224, 288, 350, 414};
-        for (int i = 0; i < 4; i++) icon(c, i, 120, tops[i], focused == i + 1);
+    /** The Special Model screens' header: a grey bar with dark lettering over a red rule, and a red band below. */
+    void specialHeader(Canvas c, String left, String right) {
+        fill.setColor(Color.rgb(173, 173, 173));
+        c.drawRect(68, 0, 1201, 74, fill);
+        fill.setColor(Color.rgb(148, 0, 2));
+        c.drawRect(68, 76, 1201, 95, fill);
+        c.drawRect(68, 590, 1201, 601, fill);
+        Style ink = header.colour(Color.rgb(20, 20, 20));
+        text(c, left, 120, 71, ink, Paint.Align.LEFT);
+        text(c, right, 1143, 71, ink, Paint.Align.RIGHT);
     }
 
-    private void icon(Canvas c, int which, float x, float y, boolean lit) {
-        int gold = lit ? lighter(GOLD) : GOLD;
+    /** The left column: EXIT (its ring gold, or red at home and the license centre), then Map, Go Race, Home and Load/Save. */
+    void sideColumn(Canvas c, int exitColour) {
+        line.setColor(exitColour);
+        line.setStrokeWidth(6.7f);
+        r.set(103.35f, 112.35f, 192.65f, 185.65f);
+        c.drawOval(r, line);
+        text(c, "EXIT", 148, 157, exit.colour(exitColour), Paint.Align.CENTER);
+        float[] tops = {224, 288, 350, 414};
+        for (int i = 0; i < 4; i++) icon(c, i, 120, tops[i]);
+    }
+
+    private void icon(Canvas c, int which, float x, float y) {
+        int gold = GOLD;
         r.set(x + 2, y + 2, x + 54, y + 45);
         line.setColor(gold);
         line.setStrokeWidth(4.5f);
@@ -222,32 +237,33 @@ final class Gt {
     }
 
     /** One of the big gold rings with its word or two inside (NEW CAR, USED CAR...). */
-    void roundButton(Canvas c, float l, float t, String top, String bottom, boolean focused) {
-        ring(c, l, t, l + 204, t + 172, 13.6f, focused);
-        float cx = l + 102, cy = t + 86;
-        Style s = focused ? button.colour(Color.rgb(222, 222, 222)) : button;
+    void roundButton(Canvas c, float l, float t, String top, String bottom) {
+        roundButton(c, l, t, 204, 172, 13.6f, top, bottom, button);
+    }
+
+    /** A round button of any size (the Information screen's SPEC, INFO and BUY are smaller). */
+    void roundButton(Canvas c, float l, float t, float w, float h, float thick, String top, String bottom, Style s) {
+        line.setColor(GOLD);
+        line.setStrokeWidth(thick);
+        r.set(l + thick / 2, t + thick / 2, l + w - thick / 2, t + h - thick / 2);
+        c.drawOval(r, line);
+        float cx = l + w / 2, cy = t + h / 2;
+        float lineH = s.size * 1.1f;
         if (bottom == null) {
-            text(c, top, cx, cy + 12, s, Paint.Align.CENTER);
+            text(c, top, cx, cy + s.size * 0.37f, s, Paint.Align.CENTER);
         } else {
-            text(c, top, cx, cy - 4, s, Paint.Align.CENTER);
-            text(c, bottom, cx, cy + 30, s, Paint.Align.CENTER);
+            text(c, top, cx, cy - lineH * 0.13f, s, Paint.Align.CENTER);
+            text(c, bottom, cx, cy + lineH * 0.97f, s, Paint.Align.CENTER);
         }
     }
 
-    private void ring(Canvas c, float l, float t, float rr, float b, float thick, boolean lit) {
-        line.setColor(lit ? lighter(GOLD) : GOLD);
-        line.setStrokeWidth(thick);
-        r.set(l + thick / 2, t + thick / 2, rr - thick / 2, b - thick / 2);
-        c.drawOval(r, line);
-    }
-
     /** A Line Up tile, 442 x 94 at (x, y): the picture on grey, the name, a second line and a figure with the coin. */
-    void tile(Canvas c, float x, float y, Bitmap thumb, String name, String sub, String figure, boolean focused) {
+    void tile(Canvas c, float x, float y, Bitmap thumb, String name, String sub, String figure) {
         fill.setColor(GOLD_DARK);
         c.drawRect(x, y, x + 442, y + 94, fill);
         fill.setColor(GOLD_LIGHT);
         c.drawRect(x, y, x + 441, y + 93, fill);
-        fill.setColor(focused ? lighter(GOLD) : GOLD);
+        fill.setColor(GOLD);
         c.drawRect(x + 1, y + 1, x + 441, y + 93, fill);
         fill.setColor(THUMB);
         c.drawRect(x + 12, y + 9, x + 114, y + 88, fill);
@@ -279,6 +295,66 @@ final class Gt {
         c.restore();
     }
 
+    /**
+     * A screen's big heading (LINE UP, GARAGE...): extended heavy letters, silver with the game's fine
+     * horizontal banding, centred on cx.
+     */
+    void heading(Canvas c, String s, float cx, float baseline) {
+        Style st = new Style(bold, 54, 2.0f, 3, Color.WHITE);
+        apply(st);
+        text.setTextAlign(Paint.Align.CENTER);
+        text.setShader(banding);
+        c.drawText(s, cx, baseline, text);
+        text.setShader(null);
+    }
+
+    /** The page number beside a heading: a light disc with the digit in black. */
+    void pageNumber(Canvas c, float cx, float cy, int n) {
+        fill.setColor(Color.rgb(205, 205, 205));
+        c.drawCircle(cx, cy, 20, fill);
+        text(c, String.valueOf(n), cx, cy + 10, header.size(28).colour(INK), Paint.Align.CENTER);
+    }
+
+    /** The Next / Back chip: a dark plate with a gold edge, the word in gold italics and an arrow. */
+    void chip(Canvas c, float x, float y, String word, boolean forward) {
+        r.set(x, y, x + 106, y + 38);
+        fill.setColor(Color.rgb(20, 12, 0));
+        c.drawRoundRect(r, 5, 5, fill);
+        line.setColor(GOLD_DARK);
+        line.setStrokeWidth(2);
+        c.drawRoundRect(r, 5, 5, line);
+        Style s = chip.colour(GOLD).size(26);
+        text(c, word, forward ? x + 12 : x + 94, y + 29, s, forward ? Paint.Align.LEFT : Paint.Align.RIGHT);
+        float ax = forward ? x + 92 : x + 14, d = forward ? 1 : -1;
+        house.rewind();
+        house.moveTo(ax - 7 * d, y + 13);
+        house.lineTo(ax, y + 13);
+        house.lineTo(ax, y + 8);
+        house.lineTo(ax + 9 * d, y + 19);
+        house.lineTo(ax, y + 30);
+        house.lineTo(ax, y + 25);
+        house.lineTo(ax - 7 * d, y + 25);
+        house.close();
+        fill.setColor(GOLD);
+        c.drawPath(house, fill);
+    }
+
+    /** A row of GT1's ruled lists: gold rules, light words, a figure on the right; red when it's chosen. */
+    void listRow(Canvas c, float l, float t, float rr, float b, String words, String value, boolean chosen) {
+        if (chosen) {
+            fill.setColor(Color.rgb(150, 8, 10));
+            c.drawRect(l, t, rr, b, fill);
+        }
+        line.setColor(GOLD);
+        line.setStrokeWidth(2);
+        r.set(l, t, rr, b);
+        c.drawRect(r, line);
+        Style s = list.colour(TEXT).size(28);
+        float valueW = value != null ? width(value, s) + 30 : 0;
+        text(c, fit(words, s, rr - l - 30 - valueW), l + 14, b - 12, s, Paint.Align.LEFT);
+        if (value != null) text(c, value, rr - 12, b - 12, s, Paint.Align.RIGHT);
+    }
+
     /** GT1's empty panel: a thin outline with "Nothing!" in it. */
     void nothing(Canvas c, float l, float t, float rr, float b) {
         r.set(l, t, rr, b);
@@ -286,9 +362,5 @@ final class Gt {
         line.setStrokeWidth(2);
         c.drawRect(r, line);
         text(c, "Nothing!", (l + rr) / 2, (t + b) / 2 + 10, figures.size(30), Paint.Align.CENTER);
-    }
-
-    static int lighter(int c) {
-        return Color.rgb(Math.min(255, Color.red(c) + 60), Math.min(255, Color.green(c) + 50), Math.min(255, Color.blue(c) + 20));
     }
 }

@@ -39,5 +39,11 @@ public final class HiddenApps {
         prefs.edit().putStringSet(KEY, s).apply();
     }
 
+    public void show(String pkg) {
+        Set<String> s = new HashSet<>(all());
+        s.remove(pkg);
+        prefs.edit().putStringSet(KEY, s).apply();
+    }
+
     public void showAll() { prefs.edit().remove(KEY).apply(); }
 }

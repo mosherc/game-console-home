@@ -52,6 +52,8 @@ final class MapPage implements Page {
     };
     /** The other places, drawn on the map as the game has them: Machine Test, Home, Car Wash, License, Go Race, EXIT. */
     static final int MACHINE_TEST = 0, HOME = 1, CAR_WASH = 2, LICENSE = 3, GO_RACE = 4, EXIT = 5;
+    /** What the left column's icons also ask for: the map itself, and Load/Save (the console's themes). */
+    static final int MAP = 6, LOAD_SAVE = 7;
     private static final Spot[] PLACES = {
             new Spot(185, 270, 0, 0, 0), new Spot(565, 290, 0, 0, 0), new Spot(197, 440, 0, 0, 0),
             new Spot(828, 458, 0, 0, 0), new Spot(622, 470, 0, 0, 0), new Spot(1067, 617, 0, 0, 0),
@@ -135,7 +137,15 @@ final class MapPage implements Page {
             default:
                 return false;
         }
-        int next = next(at, dx, dy);
+        int n = 10 + PLACES.length;
+        float[] xs = new float[n], ys = new float[n];
+        boolean[] present = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            xs[i] = spot(i).cx();
+            ys[i] = spot(i).cy();
+            present[i] = present(i);
+        }
+        int next = Pointer.next(xs, ys, present, at, dx, dy);
         if (next != at) {
             Spot s = spot(at);
             fromX = s.x + TIP_X;
@@ -147,25 +157,4 @@ final class MapPage implements Page {
         return true;
     }
 
-    /** The nearest place within 60 degrees of the direction pressed, or from if there's none. */
-    private int next(int from, int dx, int dy) {
-        Spot f = spot(from);
-        int best = from;
-        double bestD = Double.MAX_VALUE;
-        for (int i = 0; i < 10 + PLACES.length; i++) {
-            if (i == from || !present(i)) continue;
-            Spot s = spot(i);
-            double vx = s.cx() - f.cx(), vy = s.cy() - f.cy(), len = Math.hypot(vx, vy);
-            if (len == 0) continue;
-            double cos = (vx * dx + vy * dy) / len;
-            if (cos < 0.5) continue;
-            // nearer wins, and straighter wins among similar distances
-            double d = len * (2 - cos);
-            if (d < bestD) {
-                bestD = d;
-                best = i;
-            }
-        }
-        return best;
-    }
 }

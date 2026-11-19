@@ -30,6 +30,9 @@ public final class Crt extends FrameLayout {
         addView(lines, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     }
 
+    /** Turns the tube's glass (scanlines, stripe, corners, flicker) on or off. */
+    public void setScanlines(boolean on) { lines.setVisibility(on ? VISIBLE : GONE); }
+
     /** The console's picture changed height (a PS1 game after the 480-line boot screen). */
     public void setRows(int rows) { lines.setRows(rows); }
 

@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.R;
+import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.Crt;
 import com.oso.gameconsolehome.core.Idle;
@@ -22,7 +23,11 @@ import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.themes.ps1.Ps1Model.App;
 
+import android.provider.Settings;
+
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * PlayStation: the console's boot, then Gran Turismo (1997) as the menu. The TV's apps, inputs and settings
@@ -72,10 +77,18 @@ public final class Ps1Theme implements Theme {
             @Override public void music(int res) { music.play(res); }
 
             @Override public void launch(Intent intent, String fallbackPkg) { Ps1Theme.this.launch(intent, fallbackPkg); }
+
+            @Override public void place(int which) { cityMap.place(which); }
+
+            @Override public String[] actions(App app) { return AppActions.choices(app.removable); }
+
+            @Override public void act(String verb, App app) { AppActions.run(verb, app.pkg, app.label, host, feedback); }
         }, data);
         view.setRoot(new TitlePage(view, this::chose));
         rebuild();
         crt = new Crt(c, view, Ps1View.GAME_ROWS);
+        crt.setScanlines(options.scanlines());
+        music.setEnabled(options.music());
         return crt;
     }
 
@@ -92,19 +105,149 @@ public final class Ps1Theme implements Theme {
     private void chose(int entry) {
         if (entry == TitlePage.QUICK_ARCADE) view.go(new ArcadePage(view));
         else if (entry == TitlePage.GRAN_TURISMO) view.go(new MapPage(view, cityMap));
-        else if (entry == TitlePage.REPLAY_THEATER) {
-            if (data.liveTv != null) launch(data.liveTv, data.liveTvFallbackPkg);
-            else host.toast("There's no Live TV on this TV.");
-        }
+        else if (entry == TitlePage.REPLAY_THEATER) liveTv();
+        else view.go(new OptionPage(view, options));
+    }
+
+    private void liveTv() {
+        if (data.liveTv != null) launch(data.liveTv, data.liveTvFallbackPkg);
+        else host.toast("There's no Live TV on this TV.");
     }
 
     /** What the city map's places open. */
     private final MapPage.Opener cityMap = new MapPage.Opener() {
-        @Override public void dealer(Ps1Model.Maker m, int music) { }
+        @Override public void dealer(Ps1Model.Maker m, int music) { view.go(new DealerPage(view, m, music)); }
 
         @Override
         public void place(int which) {
-            if (which == MapPage.EXIT) view.home();
+            switch (which) {
+                case MapPage.EXIT: view.home(); break;
+                case MapPage.MAP: view.backTo(MapPage.class); break;
+                case MapPage.HOME: view.go(new HomePage(view, home)); break;
+                case MapPage.GO_RACE: view.go(new GoRacePage(view, goRace)); break;
+                case MapPage.LICENSE: view.go(new LicensePage(view, license)); break;
+                case MapPage.MACHINE_TEST: view.go(new MachineTestPage(view)); break;
+                case MapPage.CAR_WASH: view.go(new CarWashPage(view)); break;
+                case MapPage.LOAD_SAVE: home.open(HomePage.LOAD_SAVE); break;
+                default: break;
+            }
+        }
+    };
+
+    /** My Home's three: every app, the console's themes, the hidden apps. */
+    private final HomePage.Opener home = which -> {
+        if (which == HomePage.GARAGE) {
+            LineUpPage garage = new LineUpPage(view, "MY HOME", "GARAGE", data.apps, R.raw.gt_home, false);
+            garage.heading = "GARAGE";
+            view.go(garage);
+        } else if (which == HomePage.LOAD_SAVE) {
+            List<ListPage.Row> rows = new ArrayList<>();
+            for (String[] t : host.themes()) {
+                rows.add(ListPage.row(t[1], t[0].equals(ID) ? "Loaded" : null, () -> { if (!t[0].equals(ID)) host.switchTheme(t[0]); }));
+            }
+            view.go(new ListPage(view, "MY HOME", "LOAD&SAVE", "LOAD", rows, R.raw.gt_home));
+        } else {
+            List<ListPage.Row> rows = new ArrayList<>();
+            for (Catalog.App a : host.catalog().apps) {
+                if (!host.hiddenApps().contains(a.pkg)) continue;
+                rows.add(ListPage.row(a.label, "Show", () -> {
+                    host.hiddenApps().show(a.pkg);
+                    host.toast(a.label + " is shown again.");
+                    Ps1Theme.this.feedback.changed();
+                }));
+            }
+            view.go(new ListPage(view, "MY HOME", "TRADE", "TRADE", rows, R.raw.gt_home));
+        }
+    };
+
+    /** Go Race: the games, the consoles, Live TV, the latest apps. */
+    private final GoRacePage.Opener goRace = which -> {
+        if (which == GoRacePage.LEAGUE) {
+            List<App> games = new ArrayList<>();
+            for (App a : data.apps) if (a.game) games.add(a);
+            LineUpPage league = new LineUpPage(view, "GO RACE", "GT LEAGUE", games, R.raw.gt_race, false);
+            league.heading = "GT LEAGUE";
+            view.go(league);
+        } else if (which == GoRacePage.EVENT) {
+            view.go(new CoursePage(view));
+        } else if (which == GoRacePage.TIME_TRIAL) {
+            liveTv();
+        } else {
+            List<App> recent = new ArrayList<>();
+            for (App a : data.apps) if (history.lastOpened(a.pkg) > 0) recent.add(a);
+            recent.sort((x, y) -> Long.compare(history.lastOpened(y.pkg), history.lastOpened(x.pkg)));
+            if (recent.size() > 8) recent = new ArrayList<>(recent.subList(0, 8));
+            LineUpPage spot = new LineUpPage(view, "GO RACE", "SPOT RACE", recent, R.raw.gt_race, false);
+            spot.heading = "SPOT RACE";
+            view.go(spot);
+        }
+    };
+
+    /** The licenses' tests: the TV's settings, the picture's for B, sound and connections for A, the rest for International A. */
+    private final LicensePage.Opener license = which -> {
+        Catalog cat = host.catalog();
+        String[][] tests = which == LicensePage.B
+                ? new String[][] {{"Picture", Settings.ACTION_DISPLAY_SETTINGS}, {"Screen saver", Settings.ACTION_DREAM_SETTINGS}, {"Date & time", Settings.ACTION_DATE_SETTINGS}}
+                : which == LicensePage.A
+                ? new String[][] {{"Sound", Settings.ACTION_SOUND_SETTINGS}, {"Wi-Fi", Settings.ACTION_WIFI_SETTINGS}, {"Bluetooth", Settings.ACTION_BLUETOOTH_SETTINGS}, {"Accessibility", Settings.ACTION_ACCESSIBILITY_SETTINGS}}
+                : new String[][] {{"Storage", Settings.ACTION_INTERNAL_STORAGE_SETTINGS}, {"Apps", Settings.ACTION_APPLICATION_SETTINGS}, {"About", Settings.ACTION_DEVICE_INFO_SETTINGS}, {"All settings", Settings.ACTION_SETTINGS}};
+        String name = which == LicensePage.B ? "B LICENSE" : which == LicensePage.A ? "A LICENSE" : "INTERNATIONAL A";
+        List<ListPage.Row> rows = new ArrayList<>();
+        for (String[] t : tests) {
+            Intent i = cat.setting(t[1], null);
+            if (i != null) rows.add(ListPage.row(t[0], null, () -> launch(i, null)));
+        }
+        view.go(new ListPage(view, "LICENSE", name, name, rows, R.raw.gt_city));
+    };
+
+    /** Option's settings, kept between sessions. */
+    private final OptionPage.Settings options = new OptionPage.Settings() {
+        @Override
+        public String[] themes() {
+            List<String[]> t = host.themes();
+            String[] names = new String[t.size()];
+            for (int i = 0; i < names.length; i++) names[i] = t.get(i)[1];
+            return names;
+        }
+
+        @Override
+        public int theme() {
+            List<String[]> t = host.themes();
+            for (int i = 0; i < t.size(); i++) if (t.get(i)[0].equals(ID)) return i;
+            return 0;
+        }
+
+        @Override public void switchTheme(int which) { host.switchTheme(host.themes().get(which)[0]); }
+
+        @Override public boolean music() { return prefs().getBoolean("music", true); }
+
+        @Override
+        public void music(boolean on) {
+            prefs().edit().putBoolean("music", on).apply();
+            music.setEnabled(on);
+        }
+
+        @Override public boolean scanlines() { return prefs().getBoolean("scanlines", true); }
+
+        @Override
+        public void scanlines(boolean on) {
+            prefs().edit().putBoolean("scanlines", on).apply();
+            crt.setScanlines(on);
+        }
+    };
+
+    private android.content.SharedPreferences prefs() {
+        return host.context().getSharedPreferences("ps1_options", Context.MODE_PRIVATE);
+    }
+
+    /** Hiding or removing an app changes what every screen lists: rebuild, and go back to the map. */
+    private final AppActions.Feedback feedback = new AppActions.Feedback() {
+        @Override public void say(String text) { host.toast(text); }
+
+        @Override
+        public void changed() {
+            rebuild();
+            view.backTo(MapPage.class);
         }
     };
 

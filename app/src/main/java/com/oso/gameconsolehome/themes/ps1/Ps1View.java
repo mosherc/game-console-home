@@ -43,6 +43,12 @@ final class Ps1View extends View implements Page.Nav {
         void music(int res);
 
         void launch(Intent intent, String fallbackPkg);
+
+        void place(int which);
+
+        String[] actions(Ps1Model.App app);
+
+        void act(String verb, Ps1Model.App app);
     }
 
     private final Listener listener;
@@ -56,6 +62,8 @@ final class Ps1View extends View implements Page.Nav {
     /** A page change under way: the page coming (null for back), and when the black began. */
     private Page coming;
     private boolean goingBack, goingHome;
+    /** Going back to the first page of this kind on the stack (the map). */
+    private Class<?> goingBackTo;
     private long changeAt = -1, shownAt;
 
     /** Black over everything: launching, coming back from an app, the screen saver. */
@@ -141,6 +149,25 @@ final class Ps1View extends View implements Page.Nav {
 
     @Override public void sound(int which) { listener.sound(which); }
 
+    @Override public void place(int which) { listener.place(which); }
+
+    @Override public String[] actions(Ps1Model.App app) { return listener.actions(app); }
+
+    @Override public void act(String verb, Ps1Model.App app) { listener.act(verb, app); }
+
+    /** Back through black to the nearest page of this kind below (the map, from a dealer's screen). */
+    void backTo(Class<?> kind) {
+        if (changeAt >= 0) return;
+        Page target = null;
+        for (Page p : stack) if (kind.isInstance(p)) { target = p; break; }
+        if (target == null || target == stack.peek()) return;
+        coming = null;
+        goingBack = goingHome = false;
+        goingBackTo = kind;
+        changeAt = SystemClock.uptimeMillis();
+        listener.music(target.music());
+    }
+
     @Override public void launch(Intent intent, String fallbackPkg) { listener.launch(intent, fallbackPkg); }
 
     @Override public Ps1Data data() { return data; }
@@ -210,8 +237,10 @@ final class Ps1View extends View implements Page.Nav {
         if (coming != null) stack.push(coming);
         else if (goingBack && stack.size() > 1) stack.pop();
         else if (goingHome) while (stack.size() > 1) stack.pop();
+        else if (goingBackTo != null) while (stack.size() > 1 && !goingBackTo.isInstance(stack.peek())) stack.pop();
         coming = null;
         goingBack = goingHome = false;
+        goingBackTo = null;
         changeAt = -1;
         shownAt = now;
         if (!stack.isEmpty()) listener.music(stack.peek().music());
