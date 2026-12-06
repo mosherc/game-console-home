@@ -18,6 +18,7 @@ import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.Crt;
 import com.oso.gameconsolehome.core.Idle;
+import com.oso.gameconsolehome.core.Music;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
@@ -234,6 +235,16 @@ public final class Ps1Theme implements Theme {
             prefs().edit().putBoolean("scanlines", on).apply();
             crt.setScanlines(on);
         }
+
+        @Override public String[] sortModes() { return com.oso.gameconsolehome.core.AppHistory.SortMode.labels(); }
+
+        @Override public int sortMode() { return host.appSort().ordinal(); }
+
+        @Override
+        public void sortMode(int which) {
+            com.oso.gameconsolehome.core.AppHistory.SortMode[] modes = com.oso.gameconsolehome.core.AppHistory.SortMode.values();
+            if (which >= 0 && which < modes.length) host.setAppSort(modes[which]);
+        }
     };
 
     private android.content.SharedPreferences prefs() {
@@ -291,7 +302,7 @@ public final class Ps1Theme implements Theme {
     /** Version, size, dates and target Android, for the Information and Spec screens. */
     private static void details(PackageManager pm, App app) {
         try {
-            PackageInfo info = pm.getPackageInfo(app.pkg, 0);
+            PackageInfo info = pm.getPackageInfo(Catalog.realPackage(app.pkg), 0);
             app.version = info.versionName != null ? info.versionName : "";
             app.installed = info.firstInstallTime;
             app.updated = info.lastUpdateTime;

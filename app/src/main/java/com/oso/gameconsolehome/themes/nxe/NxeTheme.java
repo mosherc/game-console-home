@@ -275,6 +275,10 @@ public final class NxeTheme implements Theme {
             Pane t = green(th[1], "preferences", () -> host.switchTheme(id)).sub(id.equals(ID) ? "Current Theme" : "Theme");
             l.add(t);
         }
+        l.add(green("App Sort", "preferences", () -> {
+            if (view.inLibrary()) view.closeLibrary(channels);
+            openLibrary("App Sort", sortPanes());
+        }).sub(host.appSort().label));
         int n = host.hiddenApps().count();
         l.add(green("Hidden Apps", "privacy", () -> {
             if (host.hiddenApps().count() == 0) {
@@ -285,6 +289,18 @@ public final class NxeTheme implements Theme {
             rebuild();
             notice("Hidden apps are", "shown again.");
         }).sub(n == 0 ? "None" : String.valueOf(n)));
+        return l;
+    }
+
+    private List<Pane> sortPanes() {
+        List<Pane> l = new ArrayList<>();
+        com.oso.gameconsolehome.core.AppHistory.SortMode cur = host.appSort();
+        for (com.oso.gameconsolehome.core.AppHistory.SortMode m : com.oso.gameconsolehome.core.AppHistory.SortMode.values()) {
+            l.add(green(m.label, "preferences", () -> {
+                host.setAppSort(m);
+                notice("App sort set to", m.label + ".");
+            }).sub(m == cur ? "Current" : "Sort Order"));
+        }
         return l;
     }
 

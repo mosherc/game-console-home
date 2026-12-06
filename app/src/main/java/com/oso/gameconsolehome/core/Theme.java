@@ -15,6 +15,10 @@ public interface Theme {
         Catalog catalog();
         /** Apps hidden from Home, shared by every theme. */
         HiddenApps hiddenApps();
+        /** Current app sort order, persisted and shared across every theme. */
+        AppHistory.SortMode appSort();
+        /** Change the app sort order across all themes and refresh the current theme immediately. */
+        void setAppSort(AppHistory.SortMode mode);
         /** Every theme the launcher has, in rotation order: {id, title}. */
         java.util.List<String[]> themes();
         /** Switch to another theme for the rest of this session (plays its intro). */

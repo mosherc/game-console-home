@@ -28,13 +28,15 @@ public final class AppActions {
     public static void run(String choice, String pkg, String title, Theme.Host host, Feedback fb) {
         switch (choice) {
             case INFO: {
-                Intent info = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
+                Intent info = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + Catalog.realPackage(pkg)));
                 if (!host.launch(info, null)) fb.say("Information isn't available for this app.");
                 break;
             }
             case DELETE: {
                 // Android's own uninstall confirmation; the catalog updates when the package goes
-                Intent del = new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg));
+                Intent del = new Intent(Intent.ACTION_DELETE,
+                        Uri.parse("package:" + Catalog.realPackage(pkg)));
                 if (!host.launch(del, null)) fb.say(title + " can't be deleted.");
                 break;
             }

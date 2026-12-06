@@ -20,10 +20,11 @@
         <package android:name="com.android.tv.settings" />
         <package android:name="com.spotify.tv.android" />
         <package android:name="com.sony.dtv.systemupdate" />
+        <package android:name="com.theboisclub.pokemonred" />
     </queries>
 
     <application
-        android:label="XMB Home"
+        android:label="Game Console Home"
         android:banner="@drawable/app_banner"
         android:icon="@drawable/app_banner"
         android:theme="@style/HomeTheme"
@@ -49,6 +50,14 @@
             android:name=".BrowserActivity"
             android:exported="false"
             android:screenOrientation="landscape"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density" />
+        <activity
+            android:name=".WebGameActivity"
+            android:exported="false"
+            android:process=":webgame"
+            android:hardwareAccelerated="true"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density" />
         <!-- The remote's Settings key goes to the stock launcher's panel, which only a privileged
              app may answer; this key-only accessibility helper opens TV Settings instead. -->

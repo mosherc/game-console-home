@@ -305,6 +305,26 @@ public final class BladesTheme implements Theme {
         }
         s.rows.add(themes);
 
+        Blade.Row sort = new Blade.Row("App Sort", "ico_32x_systemSet.png",
+                "Choose how apps and games are ordered across every console theme.");
+        sort.value = () -> host.appSort().label;
+        sort.children = new ArrayList<>();
+        for (com.oso.gameconsolehome.core.AppHistory.SortMode m : com.oso.gameconsolehome.core.AppHistory.SortMode.values()) {
+            String desc = m == com.oso.gameconsolehome.core.AppHistory.SortMode.LAST_OPENED
+                    ? "Show apps you opened most recently first."
+                    : m == com.oso.gameconsolehome.core.AppHistory.SortMode.MOST_OPENED
+                    ? "Show apps you open most often first."
+                    : "Sort apps alphabetically from A to Z.";
+            Blade.Row r = new Blade.Row(m.label, null, desc);
+            r.value = () -> host.appSort() == m ? "Current" : null;
+            r.action = () -> {
+                host.setAppSort(m);
+                notice("App sort set to " + m.label + ".", null);
+            };
+            sort.children.add(r);
+        }
+        s.rows.add(sort);
+
         Blade.Row hidden = new Blade.Row("Hidden Apps", "ico_32x_systemSet.png", "Show the apps you hid from Home again.");
         hidden.value = () -> {
             int n = host.hiddenApps().count();

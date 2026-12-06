@@ -1,4 +1,4 @@
-package com.oso.gameconsolehome.themes.ps1;
+package com.oso.gameconsolehome.core;
 
 import android.content.Context;
 import android.media.AudioAttributes;
@@ -8,11 +8,10 @@ import android.os.Handler;
 import android.os.Looper;
 
 /**
- * Gran Turismo's background music: each place has its own track, looping. Changing place fades the old
- * track out quickly and starts the new one, as the game does across its screen changes.
+ * A theme's background music: one looping track at a time (Gran Turismo's places, the PS5's home). Changing
+ * track fades the old one out quickly and starts the new one, fading it in if the theme asks.
  */
-final class Music {
-    private static final float VOLUME = 0.6f;
+public final class Music {
     private static final long FADE_MS = 250, STEP_MS = 25;
     private static final AudioAttributes ATTRS = new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
@@ -21,12 +20,21 @@ final class Music {
     private final Handler main = new Handler(Looper.getMainLooper());
     private MediaPlayer player;
     private int playing;
+    private final float volume;
+    private final long fadeInMs;
     private boolean enabled = true, paused;
 
-    Music(Context c) { context = c; }
+    public Music(Context c) { this(c, 0.6f, 0); }
+
+    /** volume: how loud the tracks play (0 to 1); fadeInMs: how long a new track takes to come up. */
+    public Music(Context c, float volume, long fadeInMs) {
+        context = c;
+        this.volume = volume;
+        this.fadeInMs = fadeInMs;
+    }
 
     /** Plays res (0 for silence); the same track keeps playing. */
-    void play(int res) {
+    public void play(int res) {
         if (res == playing && (player != null || res == 0)) return;
         playing = res;
         fadeOut(player);
@@ -35,19 +43,35 @@ final class Music {
         MediaPlayer p = MediaPlayer.create(context, res, ATTRS, AudioManager.AUDIO_SESSION_ID_GENERATE);
         if (p == null) return;
         p.setLooping(true);
-        p.setVolume(VOLUME, VOLUME);
+        p.setVolume(fadeInMs > 0 ? 0 : volume, fadeInMs > 0 ? 0 : volume);
         p.start();
         player = p;
+        if (fadeInMs > 0) fadeIn(p);
+    }
+
+    private void fadeIn(MediaPlayer p) {
+        Runnable step = new Runnable() {
+            float v;
+
+            @Override
+            public void run() {
+                if (p != player) return;
+                v = Math.min(volume, v + volume * STEP_MS / fadeInMs);
+                p.setVolume(v, v);
+                if (v < volume) main.postDelayed(this, STEP_MS);
+            }
+        };
+        main.post(step);
     }
 
     private void fadeOut(MediaPlayer p) {
         if (p == null) return;
         Runnable step = new Runnable() {
-            float v = VOLUME;
+            float v = volume;
 
             @Override
             public void run() {
-                v -= VOLUME * STEP_MS / FADE_MS;
+                v -= volume * STEP_MS / FADE_MS;
                 if (v <= 0) {
                     p.release();
                     return;
@@ -59,7 +83,7 @@ final class Music {
         main.post(step);
     }
 
-    void setEnabled(boolean on) {
+    public void setEnabled(boolean on) {
         if (on == enabled) return;
         enabled = on;
         int res = playing;
@@ -72,10 +96,10 @@ final class Music {
         }
     }
 
-    boolean enabled() { return enabled; }
+    public boolean enabled() { return enabled; }
 
     /** The menu left the screen (an app opened). */
-    void pause() {
+    public void pause() {
         paused = true;
         if (player != null) {
             player.release();
@@ -83,14 +107,14 @@ final class Music {
         }
     }
 
-    void resume() {
+    public void resume() {
         paused = false;
         int res = playing;
         playing = -1;
         play(res);
     }
 
-    void release() {
+    public void release() {
         main.removeCallbacksAndMessages(null);
         if (player != null) player.release();
         player = null;

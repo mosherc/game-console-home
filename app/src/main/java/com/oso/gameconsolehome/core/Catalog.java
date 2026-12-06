@@ -8,13 +8,18 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.media.tv.TvContract;
 import android.media.tv.TvInputInfo;
 import android.media.tv.TvInputManager;
+import android.net.Uri;
 import android.text.TextUtils;
+
+import java.io.IOException;
+import java.io.InputStream;
 
 import java.text.Collator;
 import java.util.ArrayList;
@@ -31,7 +36,28 @@ import java.util.regex.Pattern;
  */
 public final class Catalog {
     public static final String TV_SETTINGS = "com.android.tv.settings";
+    public static final String GEN1RECOMP_PKG = "com.theboisclub.pokemonred";
     private static final String MEDIATEK_TV = "com.mediatek.wwtv.tvcenter";
+
+    /**
+     * Direct-to-game deep links exposed when G1R Deluxe (gen1recomp) is installed on the TV.
+     * Each game gets its own synthetic pkg key ({@code com.theboisclub.pokemonred:<id>}) so
+     * launch history, sorting, pinning, and hiding work independently per title.
+     */
+    private static final String[][] GEN1RECOMP_GAMES = {
+            {"blue", "Pokemon Blue", "gen1recomp++://launch?game=blue"},
+            {"yellow", "Pokemon Yellow", "gen1recomp++://launch?game=yellow"},
+            {"silver", "Pokemon Silver", "gen1recomp++://launch?game=silver"},
+            {"crystal", "Pokemon Crystal", "gen1recomp++://launch?game=crystal"},
+            {"emerald", "Pokemon Emerald", "gen1recomp++://launch?game=emerald"},
+            {"manager", "Pokemon Mods", "gen1recomp++://launch?game=blue&launcher=1"},
+    };
+
+    /** Browser-hosted games launched in the dedicated fullscreen {@code WebGameActivity}. */
+    private static final String[][] WEB_GAMES = {
+            {"nfsu2", "NFS Underground 2", "https://nfsu2.xyz", "games/nfsu2/base"},
+            {"nfsu2mod", "NFS Underground 2 Modded", "https://nfsu2mod.xyz", "games/nfsu2/modded"},
+    };
     private static final Pattern GAME_NAME = Pattern.compile(
             "(?i).*(playstation|\\bps[1-5]\\b|xbox|nintendo|switch|\\bwii\\b|sega|\\bgame).*");
 
@@ -64,6 +90,10 @@ public final class Catalog {
         public boolean game;
         /** Installed by the user (not part of the TV's firmware), so it can be uninstalled. */
         public boolean removable;
+        /** Epoch ms when this app was last opened from the launcher, or 0 if never opened. */
+        public long lastOpened;
+        /** Total times this app was opened from the launcher. */
+        public int openCount;
     }
 
     public static final class Input {
@@ -85,21 +115,27 @@ public final class Catalog {
     private Catalog(Context c) { context = c; }
 
     public static Catalog load(Context c, Set<String> hidden) {
+        return load(c, hidden, new AppHistory(c));
+    }
+
+    public static Catalog load(Context c, Set<String> hidden, AppHistory history) {
         Catalog cat = new Catalog(c);
-        cat.loadApps(hidden);
+        cat.loadApps(hidden, history);
         cat.loadInputs();
         return cat;
     }
 
     // ---------------------------------------------------------------- apps
 
-    private void loadApps(Set<String> hidden) {
+    private void loadApps(Set<String> hidden, AppHistory history) {
         PackageManager pm = context.getPackageManager();
         Set<String> seen = new HashSet<>();
         Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
         for (ResolveInfo ri : pm.queryIntentActivities(q, 0)) {
             ActivityInfo ai = ri.activityInfo;
-            if (ai.packageName.equals(context.getPackageName()) || hidden.contains(ai.packageName)
+            if (ai.packageName.equals(context.getPackageName())
+                    || ai.packageName.equals(GEN1RECOMP_PKG)
+                    || hidden.contains(ai.packageName)
                     || !seen.add(ai.packageName)) continue;
             App a = new App();
             a.pkg = ai.packageName;
@@ -121,8 +157,99 @@ public final class Catalog {
                     : VIDEO.contains(a.pkg) ? Kind.VIDEO : Kind.APP;
             apps.add(a);
         }
+        loadGen1RecompGames(pm, hidden, seen);
+        loadWebGames(hidden, seen);
+        sortApps(history);
+    }
+
+    private void loadWebGames(Set<String> hidden, Set<String> seen) {
+        String hostPkg = context.getPackageName();
+        for (String[] entry : WEB_GAMES) {
+            String key = entry[0], label = entry[1], url = entry[2], artPrefix = entry[3];
+            String syntheticPkg = hostPkg + ":" + key;
+            if (hidden.contains(syntheticPkg) || !seen.add(syntheticPkg)) continue;
+            App a = new App();
+            a.pkg = syntheticPkg;
+            a.label = label;
+            a.banner = loadAssetBitmap(artPrefix + "_banner.png");
+            a.icon = loadAssetBitmap(artPrefix + "_icon.png");
+            a.intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    .setClassName(hostPkg, hostPkg + ".WebGameActivity")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            a.game = true;
+            a.removable = false;
+            a.kind = Kind.GAME;
+            apps.add(a);
+        }
+    }
+
+    private void loadGen1RecompGames(PackageManager pm, Set<String> hidden, Set<String> seen) {
+        ApplicationInfo hostApp;
+        try {
+            hostApp = pm.getApplicationInfo(GEN1RECOMP_PKG, 0);
+        } catch (PackageManager.NameNotFoundException e) {
+            return;
+        }
+        boolean hostRemovable = (hostApp.flags & ApplicationInfo.FLAG_SYSTEM) == 0;
+        for (String[] entry : GEN1RECOMP_GAMES) {
+            String key = entry[0], label = entry[1], uri = entry[2];
+            String syntheticPkg = GEN1RECOMP_PKG + ":" + key;
+            if (hidden.contains(syntheticPkg) || !seen.add(syntheticPkg)) continue;
+            App a = new App();
+            a.pkg = syntheticPkg;
+            a.label = label;
+            a.banner = loadAssetBitmap("games/pokemon/" + key + "_banner.png");
+            a.icon = loadAssetBitmap("games/pokemon/" + key + "_icon.png");
+            a.intent = new Intent(Intent.ACTION_VIEW, Uri.parse(uri))
+                    .setPackage(GEN1RECOMP_PKG)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            a.game = true;
+            // Only the Mods manager entry offers uninstall so deleting one game does not remove all of them.
+            a.removable = "manager".equals(key) && hostRemovable;
+            a.kind = Kind.GAME;
+            apps.add(a);
+        }
+    }
+
+    private Bitmap loadAssetBitmap(String path) {
+        try (InputStream in = context.getAssets().open(path)) {
+            return BitmapFactory.decodeStream(in);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** Strips any synthetic {@code :id} suffix from multi-game entries to return the Android package name. */
+    public static String realPackage(String pkg) {
+        if (pkg == null) return null;
+        int colon = pkg.indexOf(':');
+        return colon >= 0 ? pkg.substring(0, colon) : pkg;
+    }
+
+    /** Sorts apps according to the active {@link AppHistory.SortMode} with alphabetical tie-breaking. */
+    public void sortApps(AppHistory history) {
+        AppHistory.SortMode mode = AppHistory.SortMode.LAST_OPENED;
+        if (history != null) {
+            mode = history.sortMode();
+            for (App a : apps) {
+                a.lastOpened = history.lastOpened(a.pkg);
+                a.openCount = history.openCount(a.pkg);
+            }
+        }
+        final AppHistory.SortMode activeMode = mode;
         Collator collator = Collator.getInstance(Locale.getDefault());
-        apps.sort((x, y) -> collator.compare(x.label, y.label));
+        apps.sort((x, y) -> {
+            if (activeMode == AppHistory.SortMode.MOST_OPENED) {
+                int byCount = Integer.compare(y.openCount, x.openCount);
+                if (byCount != 0) return byCount;
+                int byRecent = Long.compare(y.lastOpened, x.lastOpened);
+                if (byRecent != 0) return byRecent;
+            } else if (activeMode == AppHistory.SortMode.LAST_OPENED) {
+                int byRecent = Long.compare(y.lastOpened, x.lastOpened);
+                if (byRecent != 0) return byRecent;
+            }
+            return collator.compare(x.label, y.label);
+        });
     }
 
     private static Bitmap render(Drawable d, int w, int h) {
@@ -260,9 +387,11 @@ public final class Catalog {
 
     /** An app's own launch intent, or null if it isn't installed. */
     public Intent launchIntentFor(String pkg) {
+        String real = realPackage(pkg);
+        if (real == null) return null;
         PackageManager pm = context.getPackageManager();
-        Intent i = pm.getLeanbackLaunchIntentForPackage(pkg);
-        if (i == null) i = pm.getLaunchIntentForPackage(pkg);
+        Intent i = pm.getLeanbackLaunchIntentForPackage(real);
+        if (i == null) i = pm.getLaunchIntentForPackage(real);
         return i;
     }
 }

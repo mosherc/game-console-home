@@ -248,6 +248,20 @@ public final class XmbTheme implements Theme {
         addSetting(system.children, "Accessibility", "icons/icon_setting_item.png", cat.setting(Settings.ACTION_ACCESSIBILITY_SETTINGS, null), false);
         addSetting(system.children, "System Information", "icons/icon_setting_item.png", cat.setting(Settings.ACTION_DEVICE_INFO_SETTINGS, ".AboutActivity"), false);
         addSetting(system.children, "All Settings", "icons/icon_setting_item.png", cat.setting(Settings.ACTION_SETTINGS, ".MainSettings"), false);
+        Xmb.Item sort = new Xmb.Item("App Sort", "icons/icon_setting_item.png");
+        sort.value = () -> host.appSort().label;
+        sort.options = com.oso.gameconsolehome.core.AppHistory.SortMode::labels;
+        sort.pick = i -> {
+            com.oso.gameconsolehome.core.AppHistory.SortMode[] modes = com.oso.gameconsolehome.core.AppHistory.SortMode.values();
+            if (i >= 0 && i < modes.length) {
+                com.oso.gameconsolehome.core.AppHistory.SortMode picked = modes[i];
+                view.post(() -> {
+                    host.setAppSort(picked);
+                    view.notify("App sort: " + picked.label);
+                });
+            }
+        };
+        system.children.add(sort);
         Xmb.Item unhide = new Xmb.Item("Show Hidden Apps", "icons/icon_setting_item.png");
         unhide.value = () -> {
             int n = host.hiddenApps().count();

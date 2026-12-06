@@ -1196,6 +1196,7 @@ final class CrystalView extends View {
         items.add(new MenuItem("BIKE", onBike ? "ON" : "OFF", null, new SpecialPayload("toggle_bike")));
         items.add(new MenuItem("TIME", timeMode.label, null, new SpecialPayload("cycle_time")));
         items.add(new MenuItem("TRAINER", useEthan ? "ETHAN" : "KRIS", null, new SpecialPayload("toggle_trainer")));
+        items.add(new MenuItem("SORT", host.appSort().shortLabel, null, new SpecialPayload("cycle_sort")));
         items.add(new MenuItem("POKECENTER", "", null, new SpecialPayload("warp_pc")));
         items.add(new MenuItem("DEPT STORE", "", null, new SpecialPayload("warp_dept")));
         items.add(new MenuItem("RADIO", "", null, new SpecialPayload("warp_radio")));
@@ -1262,6 +1263,7 @@ final class CrystalView extends View {
                 break;
             case SETTINGS:
                 menuTitle = "SETTINGS";
+                items.add(new MenuItem("App Sort", host.appSort().label, null, new SpecialPayload("cycle_sort_settings")));
                 addSettingItem(items, cat, "Display", Settings.ACTION_DISPLAY_SETTINGS, null);
                 addSettingItem(items, cat, "Audio", Settings.ACTION_SOUND_SETTINGS, ".SoundActivity");
                 addSettingItem(items, cat, "Network", Settings.ACTION_WIFI_SETTINGS, null);
@@ -1427,9 +1429,10 @@ final class CrystalView extends View {
             Catalog.App app = (Catalog.App) p;
             sfx.shop();
             if (!host.launch(app.intent, app.pkg)) {
+                String realPkg = Catalog.realPackage(app.pkg);
                 PackageManager pm = getContext().getPackageManager();
-                Intent fallback = pm.getLeanbackLaunchIntentForPackage(app.pkg);
-                if (fallback == null) fallback = pm.getLaunchIntentForPackage(app.pkg);
+                Intent fallback = pm.getLeanbackLaunchIntentForPackage(realPkg);
+                if (fallback == null) fallback = pm.getLaunchIntentForPackage(realPkg);
                 if (fallback == null || !host.launch(fallback, app.pkg)) {
                     startDialogue("Couldn't open " + app.label + ".", null);
                     return;
@@ -1506,6 +1509,20 @@ final class CrystalView extends View {
             case "toggle_trainer":
                 toggleTrainer();
                 openStartMenu();
+                menuSel = Math.min(keepSel, menuItems.size() - 1);
+                clampScroll();
+                break;
+            case "cycle_sort":
+                sfx.confirm();
+                host.setAppSort(host.appSort().next());
+                openStartMenu();
+                menuSel = Math.min(keepSel, menuItems.size() - 1);
+                clampScroll();
+                break;
+            case "cycle_sort_settings":
+                sfx.confirm();
+                host.setAppSort(host.appSort().next());
+                openRoleMenu(Role.SETTINGS);
                 menuSel = Math.min(keepSel, menuItems.size() - 1);
                 clampScroll();
                 break;

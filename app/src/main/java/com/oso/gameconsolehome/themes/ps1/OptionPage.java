@@ -30,9 +30,15 @@ final class OptionPage implements Page {
         boolean scanlines();
 
         void scanlines(boolean on);
+
+        String[] sortModes();
+
+        int sortMode();
+
+        void sortMode(int which);
     }
 
-    private static final int ROWS = 3, LIT = Color.rgb(236, 236, 236), DIM = Color.rgb(110, 110, 110),
+    private static final int ROWS = 4, LIT = Color.rgb(236, 236, 236), DIM = Color.rgb(110, 110, 110),
             HEAD = Color.rgb(205, 30, 30), EDGE = Color.rgb(16, 16, 16);
 
     private final Nav nav;
@@ -61,14 +67,16 @@ final class OptionPage implements Page {
         px.text("Option", 645, 75, 22, 1.3f, Color.rgb(205, 205, 205), EDGE, Paint.Align.CENTER);
         px.text("Configuration", 645, 165, 20, 1.3f, Color.rgb(180, 180, 180), EDGE, Paint.Align.CENTER);
         String[] themes = settings.themes();
+        String[] sorts = settings.sortModes();
         row(px, 0, "Theme", new String[] {themes[theme]}, 0, true);
-        row(px, 1, "Music", new String[] {"On", "Off"}, settings.music() ? 0 : 1, false);
-        row(px, 2, "Scanlines", new String[] {"On", "Off"}, settings.scanlines() ? 0 : 1, false);
+        row(px, 1, "App Sort", new String[] {sorts[settings.sortMode()]}, 0, true);
+        row(px, 2, "Music", new String[] {"On", "Off"}, settings.music() ? 0 : 1, false);
+        row(px, 3, "Scanlines", new String[] {"On", "Off"}, settings.scanlines() ? 0 : 1, false);
         px.end(c);
     }
 
     private void row(PixelText px, int i, String name, String[] choices, int chosen, boolean arrows) {
-        float y = 280 + i * 92;
+        float y = 250 + i * 84;
         int nameColour = i == row ? HEAD : Color.rgb(200, 200, 200);
         px.text(name, 170, y, 15, 1.25f, nameColour, EDGE, Paint.Align.LEFT);
         float x = 560;
@@ -92,7 +100,10 @@ final class OptionPage implements Page {
             case KeyEvent.KEYCODE_DPAD_RIGHT:
                 int d = code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1;
                 if (row == 0) theme = (theme + d + settings.themes().length) % settings.themes().length;
-                else if (row == 1) settings.music(!settings.music());
+                else if (row == 1) {
+                    int n = settings.sortModes().length;
+                    settings.sortMode((settings.sortMode() + d + n) % n);
+                } else if (row == 2) settings.music(!settings.music());
                 else settings.scanlines(!settings.scanlines());
                 nav.sound(CURSOR);
                 return true;

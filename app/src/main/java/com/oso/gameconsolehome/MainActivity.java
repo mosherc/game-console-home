@@ -15,6 +15,7 @@ import android.widget.Toast;
 import androidx.core.content.ContextCompat;
 
 import com.oso.gameconsolehome.themes.blades.BladesTheme;
+import com.oso.gameconsolehome.core.AppHistory;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.HiddenApps;
 import com.oso.gameconsolehome.core.KeyboardHelp;
@@ -72,11 +73,12 @@ public class MainActivity extends Activity implements Theme.Host {
 
     private FrameLayout frame;
     private KeyboardHelp keyboardHelp;
+    private AppHistory appHistory;
     private Catalog catalog;
     private Session session;
     private HiddenApps hidden;
     private Theme theme;
-    private boolean started, launchedApp;
+    private boolean started, launchedApp, catalogReordered;
 
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         @Override
@@ -115,6 +117,7 @@ public class MainActivity extends Activity implements Theme.Host {
         root.addView(keyboardHelp);
         setContentView(root);
         hidden = new HiddenApps(this);
+        appHistory = new AppHistory(this);
         Gamer.load(this);
         loadCatalog();
         List<String> rotation = new ArrayList<>();
@@ -142,16 +145,16 @@ public class MainActivity extends Activity implements Theme.Host {
 
     private void loadCatalog() {
         Set<String> hidden = new HashSet<>(Arrays.asList(getResources().getStringArray(R.array.hidden_packages)));
-        catalog = Catalog.load(this, hidden);
+        catalog = Catalog.load(this, hidden, appHistory);
     }
 
-    /** Show the session's theme, if it isn't the one showing. */
-    private void ensureTheme() { ensureTheme(false); }
+    /** Show the session's theme, if it isn't the one showing. Returns true if a new theme was created. */
+    private boolean ensureTheme() { return ensureTheme(false); }
 
     /** fresh: make the theme anew even if it's the one showing (picking the current theme restarts it). */
-    private void ensureTheme(boolean fresh) {
+    private boolean ensureTheme(boolean fresh) {
         String id = session.theme();
-        if (!fresh && theme != null && theme.id().equals(id)) return;
+        if (!fresh && theme != null && theme.id().equals(id)) return false;
         if (theme != null) {
             if (started) theme.onHidden();
             theme.onDestroy();
@@ -159,6 +162,7 @@ public class MainActivity extends Activity implements Theme.Host {
         theme = create(id);
         frame.removeAllViews();
         frame.addView(theme.createView(this));
+        return true;
     }
 
     static Theme create(String id) {
@@ -171,8 +175,11 @@ public class MainActivity extends Activity implements Theme.Host {
         super.onStart();
         PowerManager pm = getSystemService(PowerManager.class);
         session.catchUp(pm == null || pm.isInteractive());
-        ensureTheme();
+        boolean recreated = ensureTheme();
+        boolean reordered = catalogReordered;
+        catalogReordered = false;
         started = true;
+        if (reordered && !recreated) theme.onCatalogChanged();
         theme.onShown(launchedApp);
         launchedApp = false;
         if (session.takeIntro()) theme.playIntro();
@@ -251,6 +258,15 @@ public class MainActivity extends Activity implements Theme.Host {
 
     @Override public HiddenApps hiddenApps() { return hidden; }
 
+    @Override public AppHistory.SortMode appSort() { return appHistory.sortMode(); }
+
+    @Override
+    public void setAppSort(AppHistory.SortMode mode) {
+        appHistory.setSortMode(mode);
+        catalog.sortApps(appHistory);
+        if (theme != null) theme.onCatalogChanged();
+    }
+
     @Override public List<String[]> themes() { return THEMES; }
 
     static List<String[]> themeList() { return THEMES; }
@@ -267,19 +283,38 @@ public class MainActivity extends Activity implements Theme.Host {
 
     @Override
     public boolean launch(Intent intent, String fallbackPkg) {
+        String launchedPkg;
         try {
             startActivity(new Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            launchedPkg = packageOf(intent, fallbackPkg);
         } catch (ActivityNotFoundException | SecurityException e) {
             Intent fb = fallbackPkg != null ? catalog.launchIntentFor(fallbackPkg) : null;
             if (fb == null) return false;
             try {
                 startActivity(fb.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                launchedPkg = packageOf(fb, fallbackPkg);
             } catch (ActivityNotFoundException | SecurityException e2) {
                 return false;
             }
         }
+        if (launchedPkg != null && catalog.app(launchedPkg) != null) {
+            appHistory.opened(launchedPkg);
+            catalog.sortApps(appHistory);
+            catalogReordered = true;
+        }
         launchedApp = true;
         return true;
+    }
+
+    private String packageOf(Intent intent, String fallbackPkg) {
+        if (fallbackPkg != null && catalog != null && catalog.app(fallbackPkg) != null) {
+            return fallbackPkg;
+        }
+        if (intent != null) {
+            if (intent.getComponent() != null) return intent.getComponent().getPackageName();
+            if (intent.getPackage() != null) return intent.getPackage();
+        }
+        return fallbackPkg;
     }
 
     @Override

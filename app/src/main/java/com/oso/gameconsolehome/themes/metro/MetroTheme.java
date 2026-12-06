@@ -299,6 +299,8 @@ public final class MetroTheme implements Theme {
             t.dim = id.equals(ID);
             l.add(t);
         }
+        l.add(green("App Sort\n(" + host.appSort().label + ")", "preferences",
+                () -> view.openPage(page("app sort", sortTiles()))));
         int n = host.hiddenApps().count();
         l.add(green("Hidden Apps\n(" + (n == 0 ? "none" : String.valueOf(n)) + ")", "privacy", () -> {
             if (host.hiddenApps().count() == 0) {
@@ -310,6 +312,21 @@ public final class MetroTheme implements Theme {
             rebuild();
             notice("Hidden apps are", "shown again.");
         }));
+        return l;
+    }
+
+    private List<Tile> sortTiles() {
+        List<Tile> l = new ArrayList<>();
+        com.oso.gameconsolehome.core.AppHistory.SortMode cur = host.appSort();
+        for (com.oso.gameconsolehome.core.AppHistory.SortMode m : com.oso.gameconsolehome.core.AppHistory.SortMode.values()) {
+            Tile t = green(m.label, "preferences", () -> {
+                view.closePage(false);
+                host.setAppSort(m);
+                notice("App sort set to", m.label + ".");
+            });
+            t.dim = (m == cur);
+            l.add(t);
+        }
         return l;
     }
 

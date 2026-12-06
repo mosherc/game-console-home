@@ -133,7 +133,7 @@ public final class Ps2Theme implements Theme {
     /** When it was last updated, and how much room it takes. */
     private static void details(PackageManager pm, Save s) {
         try {
-            PackageInfo info = pm.getPackageInfo(s.pkg, 0);
+            PackageInfo info = pm.getPackageInfo(Catalog.realPackage(s.pkg), 0);
             s.updated = info.lastUpdateTime;
             ApplicationInfo ai = info.applicationInfo;
             long bytes = ai != null && ai.sourceDir != null ? new File(ai.sourceDir).length() : 0;
@@ -171,6 +171,14 @@ public final class Ps2Theme implements Theme {
             if (themes.get(i)[0].equals(ID)) at = i;
         }
         l.add(new Setting("Console", names, at, choice -> host.switchTheme(themes.get(choice)[0])));
+        com.oso.gameconsolehome.core.AppHistory.SortMode[] sortModes = com.oso.gameconsolehome.core.AppHistory.SortMode.values();
+        l.add(new Setting("App Sort", com.oso.gameconsolehome.core.AppHistory.SortMode.labels(),
+                host.appSort().ordinal(), choice -> {
+            if (choice >= 0 && choice < sortModes.length) {
+                host.setAppSort(sortModes[choice]);
+                host.toast("App sort: " + sortModes[choice].label);
+            }
+        }));
         l.add(new Setting("Hidden Apps", () -> {
             int n = host.hiddenApps().count();
             return n == 0 ? "None" : String.valueOf(n);

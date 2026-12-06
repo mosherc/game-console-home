@@ -52,6 +52,8 @@ public final class DebugSnapshot extends BroadcastReceiver {
             @Override public Context context() { return app; }
             @Override public Catalog catalog() { return catalog; }
             @Override public HiddenApps hiddenApps() { return hidden; }
+            @Override public com.oso.gameconsolehome.core.AppHistory.SortMode appSort() { return com.oso.gameconsolehome.core.AppHistory.SortMode.LAST_OPENED; }
+            @Override public void setAppSort(com.oso.gameconsolehome.core.AppHistory.SortMode mode) { }
             @Override public List<String[]> themes() { return MainActivity.themeList(); }
             @Override public void switchTheme(String id) { Log.i(TAG, "would switch to " + id); }
             @Override public boolean launch(Intent intent, String fallbackPkg) { Log.i(TAG, "would open " + intent); return true; }
