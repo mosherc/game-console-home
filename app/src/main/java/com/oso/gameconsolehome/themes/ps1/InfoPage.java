@@ -4,7 +4,6 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.RectF;
 import android.net.Uri;
 import android.provider.Settings;
 
@@ -21,8 +20,8 @@ import java.util.Locale;
  */
 final class InfoPage extends GtPage {
     private final App app;
-    private final Paint image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final RectF r = new RectF();
+    private final Turntable turntable = new Turntable();
+    private long shownAt = -1;
     private final String updated;
 
     InfoPage(Nav nav, String where, App app, int music, boolean isSpecial) {
@@ -43,10 +42,9 @@ final class InfoPage extends GtPage {
     protected void content(Canvas c, long now) {
         Bitmap b = app.banner != null ? app.banner : app.icon;
         if (b != null) {
-            float s = Math.min(560f / b.getWidth(), 190f / b.getHeight());
-            float w = b.getWidth() * s, h = b.getHeight() * s;
-            r.set(760 - w / 2, 285 - h / 2, 760 + w / 2, 285 + h / 2);
-            c.drawBitmap(b, null, r, image);
+            // turning on the floor, as the game's cars do on this screen
+            if (shownAt < 0) shownAt = now;
+            turntable.draw(c, b, 760, 370, 460, 170, 0.045f, Turntable.angle(shownAt, now), false, 0);
         }
         // the model's name, right-aligned under the picture, and its sub-line
         Gt.Style name = gt.dealer.size(40).colour(gt.figures.colour);

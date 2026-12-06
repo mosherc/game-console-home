@@ -3,13 +3,8 @@ package com.oso.gameconsolehome.themes.ps1;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffXfermode;
-import android.graphics.RectF;
-import android.graphics.Shader;
 import android.view.KeyEvent;
 
 import com.oso.gameconsolehome.R;
@@ -19,7 +14,7 @@ import java.util.List;
 
 /**
  * Machine Selection: one app at a time, as the game shows one car. Its maker sits where the car maker's logo
- * does, its name where the model's does, its picture where the car turns on the floor (reflected below it).
+ * does, its name where the model's does, its icon where the car turns on the floor (reflected below it).
  * The strip at the bottom keeps GT1's Class (A to C, by how recently it was opened here), the drivetrain box
  * (its kind) and the power figure (its version). Left and right change app; Enter starts it.
  */
@@ -29,18 +24,17 @@ final class MachinePage implements Page {
     private final Nav nav;
     private final List<App> apps;
     private final Bitmap head;
-    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Paint fade = new Paint();
-    private final RectF r = new RectF();
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path arrow = new Path();
-    private float shadeFor = -1;
+    private final Turntable turntable = new Turntable();
+    /** When the app on the turntable was put there (a new one starts three-quarter on). */
+    private long shownAt = -1;
     private int at;
 
     MachinePage(Nav nav, List<App> apps) {
         this.nav = nav;
         this.apps = apps;
         head = nav.gt().image("ps1/qa_head_machine.png");
-        fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
     }
 
     @Override public int music() { return R.raw.gt_arcade; }
@@ -74,7 +68,7 @@ final class MachinePage implements Page {
         px.text(a.kind, 446, 666, 15, 1.2f, Color.rgb(10, 10, 10), 0, Paint.Align.CENTER);
         px.end(c);
         arrows(c);
-        picture(c, a);
+        picture(c, a, now);
     }
 
     private void arrows(Canvas c) {
@@ -92,26 +86,12 @@ final class MachinePage implements Page {
         c.drawPath(arrow, fill);
     }
 
-    /** The app's picture where the car stands, and its reflection on the floor fading away below. */
-    private void picture(Canvas c, App a) {
-        Bitmap b = a.banner != null ? a.banner : a.icon;
+    /** The app's icon where the car stands, a chunky tile turning on the turntable, reflected in the floor. */
+    private void picture(Canvas c, App a, long now) {
+        Bitmap b = a.icon != null ? a.icon : a.banner;
         if (b == null) return;
-        float maxW = 700, maxH = 210, s = Math.min(maxW / b.getWidth(), maxH / b.getHeight());
-        float w = b.getWidth() * s, h = b.getHeight() * s, l = 645 - w / 2, t = 595 - h;
-        r.set(l, t, l + w, t + h);
-        c.drawBitmap(b, null, r, image);
-        float rh = Math.min(h, 95);
-        int layer = c.saveLayer(l, 595, l + w, 595 + rh, null);
-        c.save();
-        c.scale(1, -1, 0, 595);
-        c.drawBitmap(b, null, r, image);
-        c.restore();
-        if (rh != shadeFor) {
-            shadeFor = rh;
-            fade.setShader(new LinearGradient(0, 595, 0, 595 + rh, Color.argb(110, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP));
-        }
-        c.drawRect(l, 595, l + w, 595 + rh, fade);
-        c.restoreToCount(layer);
+        if (shownAt < 0) shownAt = now;
+        turntable.draw(c, b, 645, 595, 560, 220, 0.14f, Turntable.angle(shownAt, now), true, 95);
     }
 
     @Override
@@ -120,10 +100,12 @@ final class MachinePage implements Page {
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
                 at = (at + apps.size() - 1) % apps.size();
+                shownAt = -1;
                 nav.sound(CURSOR);
                 return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT:
                 at = (at + 1) % apps.size();
+                shownAt = -1;
                 nav.sound(CURSOR);
                 return true;
             case KeyEvent.KEYCODE_DPAD_CENTER:

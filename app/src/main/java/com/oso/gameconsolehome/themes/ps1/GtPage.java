@@ -122,6 +122,7 @@ abstract class GtPage implements Page {
             present[i] = true;
         }
         int next = Pointer.next(xs, ys, present, Math.max(0, focus), dx, dy);
+        if (next == focus && edge(dx, dy, now)) return true;
         if (next != focus) {
             focus = next;
             pointer.moveTo(xs[next], ys[next], now);
@@ -133,4 +134,19 @@ abstract class GtPage implements Page {
 
     /** The pointer reached one of the screen's own targets (or the column, -1). */
     protected void moved(int target) { }
+
+    /**
+     * The pointer can't go further this way (dx, dy): a screen may use it (a Line Up turning its page).
+     * Returns whether it did.
+     */
+    protected boolean edge(int dx, int dy, long now) { return false; }
+
+    /** Puts the pointer on one of the screen's own targets, gliding there. */
+    protected final void focusOn(int target, long now) {
+        int i = COLUMN + target;
+        if (i >= targets.size()) return;
+        focus = i;
+        pointer.moveTo(targets.get(i).x, targets.get(i).y, now);
+        nav.sound(CURSOR);
+    }
 }

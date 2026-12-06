@@ -11,8 +11,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * LINE UP: a maker's apps as GT1's gold tiles, two columns of four, in pages with Next and Back chips. Enter
- * on a tile opens its Information screen. Garage and Spot Race use it too.
+ * LINE UP: a maker's apps as GT1's gold tiles, two columns of four, in pages: down past the last row turns
+ * to the next page and up past the first turns back, with no Next button to find. Enter on a tile opens its
+ * Information screen. Garage and Spot Race use it too.
  */
 final class LineUpPage extends GtPage {
     private static final int PER_PAGE = 8;
@@ -44,14 +45,30 @@ final class LineUpPage extends GtPage {
             App a = apps.get(i);
             target(COL[slot % 2] + 300, ROW0 + (slot / 2) * ROW_STEP + 60, () -> nav.go(new InfoPage(nav, where, a, music(), isSpecial)));
         }
-        if (page + 1 < pages()) target(1110, 120, () -> turn(1));
-        if (page > 0) target(1110, 120 + (page + 1 < pages() ? 40 : 0), () -> turn(-1));
     }
 
-    private void turn(int by) {
-        page += by;
-        layout();
+    /** Down past the last row turns to the next page, up past the first row back, landing in the same column. */
+    @Override
+    protected boolean edge(int dx, int dy, long now) {
+        int slot = focused();
+        if (slot < 0 || dx != 0) return false;
+        int col = slot % 2;
+        if (dy > 0 && page + 1 < pages()) {
+            page++;
+            layout();
+            focusOn(Math.min(col, countOnPage() - 1), now);
+            return true;
+        }
+        if (dy < 0 && page > 0) {
+            page--;
+            layout();
+            focusOn(Math.min(PER_PAGE - 2 + col, countOnPage() - 1), now);
+            return true;
+        }
+        return false;
     }
+
+    private int countOnPage() { return Math.min(PER_PAGE, apps.size() - page * PER_PAGE); }
 
     @Override
     protected void content(Canvas c, long now) {
@@ -68,8 +85,9 @@ final class LineUpPage extends GtPage {
             Bitmap thumb = a.banner != null ? a.banner : a.icon;
             gt.tile(c, COL[slot % 2], ROW0 + (slot / 2) * ROW_STEP, thumb, a.label, shortVersion(a), sizeMb(a));
         }
-        if (page + 1 < pages()) gt.chip(c, 1048, 94, "Next", true);
-        if (page > 0) gt.chip(c, 1048, 94 + (page + 1 < pages() ? 40 : 0), "Back", false);
+        // more pages above or below: small gold arrows beside the page number
+        if (page > 0) gt.arrowHead(c, 862, 101, true);
+        if (page + 1 < pages()) gt.arrowHead(c, 862, 129, false);
     }
 
     /** The version up to its first space ("29.7.18-21 [8] [PR]" is "29.7.18-21"). */

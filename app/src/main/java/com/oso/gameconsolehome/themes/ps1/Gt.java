@@ -315,25 +315,13 @@ final class Gt {
         text(c, String.valueOf(n), cx, cy + 10, header.size(28).colour(INK), Paint.Align.CENTER);
     }
 
-    /** The Next / Back chip: a dark plate with a gold edge, the word in gold italics and an arrow. */
-    void chip(Canvas c, float x, float y, String word, boolean forward) {
-        r.set(x, y, x + 106, y + 38);
-        fill.setColor(Color.rgb(20, 12, 0));
-        c.drawRoundRect(r, 5, 5, fill);
-        line.setColor(GOLD_DARK);
-        line.setStrokeWidth(2);
-        c.drawRoundRect(r, 5, 5, line);
-        Style s = chip.colour(GOLD).size(26);
-        text(c, word, forward ? x + 12 : x + 94, y + 29, s, forward ? Paint.Align.LEFT : Paint.Align.RIGHT);
-        float ax = forward ? x + 92 : x + 14, d = forward ? 1 : -1;
+    /** A small gold arrow head, pointing up or down (more above, more below). */
+    void arrowHead(Canvas c, float cx, float cy, boolean up) {
         house.rewind();
-        house.moveTo(ax - 7 * d, y + 13);
-        house.lineTo(ax, y + 13);
-        house.lineTo(ax, y + 8);
-        house.lineTo(ax + 9 * d, y + 19);
-        house.lineTo(ax, y + 30);
-        house.lineTo(ax, y + 25);
-        house.lineTo(ax - 7 * d, y + 25);
+        float d = up ? -1 : 1;
+        house.moveTo(cx - 9, cy - 5 * d);
+        house.lineTo(cx + 9, cy - 5 * d);
+        house.lineTo(cx, cy + 6 * d);
         house.close();
         fill.setColor(GOLD);
         c.drawPath(house, fill);
