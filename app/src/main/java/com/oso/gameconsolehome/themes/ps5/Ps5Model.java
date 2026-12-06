@@ -47,6 +47,8 @@ final class Ps5Model {
     final List<Item> games = new ArrayList<>(), media = new ArrayList<>();
     /** Every app and input, for the libraries. */
     final List<Item> all = new ArrayList<>();
+    /** The games played on this TV, the most recent first: the profile's and Explore's own play history. */
+    final List<Item> played = new ArrayList<>();
 
     /**
      * Games: Explore, then the games and the HDMI inputs (usually consoles), then the Game Library. Media:
@@ -93,6 +95,8 @@ final class Ps5Model {
         m.all.addAll(games);
         m.all.addAll(media);
         m.all.sort(order);
+        for (Item it : games) if (it.game && it.lastOpened > 0) m.played.add(it);
+        m.played.sort((a, b) -> Long.compare(b.lastOpened, a.lastOpened));
         m.games.add(new Item(Kind.EXPLORE, EXPLORE_KEY, "Explore"));
         m.games.addAll(games);
         m.games.add(new Item(Kind.LIBRARY, GAME_LIBRARY, "Game Library"));

@@ -29,6 +29,11 @@ final class Tiles {
     static final float RADIUS = 0.115f;
     /** Dark tile under an icon. */
     private static final int PLATE = Color.argb(215, 28, 28, 31);
+    /**
+     * How far a game's icon is enlarged to fill its tile: many are drawn with a thin white frame, which the
+     * rounded corners would cut into, so it's pushed out past the edge.
+     */
+    private static final float COVER_ZOOM = 1.05f;
     /** The side the glyphs are drawn for at scale 1. */
     private static final float GLYPH_BASE = 106;
 
@@ -57,10 +62,13 @@ final class Tiles {
         float radius = s * RADIUS;
         r.set(left, top, left + s, top + s);
         Bitmap b = art.get(it.key);
-        // a game's icon is its cover art, filling the tile as the console's covers do
-        if (b == null && it.game && it.icon != null) b = it.icon;
         if (b != null) {
             picture(c, b, r, radius, alpha);
+            return;
+        }
+        // a game's icon is its cover art, filling the tile as the console's covers do
+        if (it.game && it.icon != null) {
+            picture(c, it.icon, r, radius, alpha, 0.5f, COVER_ZOOM);
             return;
         }
         plate.setAlpha(Math.round(Color.alpha(PLATE) * alpha));
@@ -85,12 +93,17 @@ final class Tiles {
 
     /** The same, cropped where it overflows to keep focusX (0 for its left edge, 1 its right) in view. */
     void picture(Canvas c, Bitmap b, RectF dst, float radius, float alpha, float focusX) {
+        picture(c, b, dst, radius, alpha, focusX, 1);
+    }
+
+    /** The same, enlarged by zoom about its centre, its edges cut away. */
+    void picture(Canvas c, Bitmap b, RectF dst, float radius, float alpha, float focusX, float zoom) {
         BitmapShader sh = shaders.get(b);
         if (sh == null) {
             sh = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             shaders.put(b, sh);
         }
-        float s = Math.max(dst.width() / b.getWidth(), dst.height() / b.getHeight());
+        float s = Math.max(dst.width() / b.getWidth(), dst.height() / b.getHeight()) * zoom;
         matrix.setScale(s, s);
         float spare = b.getWidth() * s - dst.width();
         matrix.postTranslate(dst.left - spare * focusX, dst.centerY() - b.getHeight() * s / 2);

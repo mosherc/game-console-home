@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.animation.LinearInterpolator;
 
@@ -38,6 +39,8 @@ final class Home {
 
     /** The selected tile's name right of it, after a white badge saying what it is (as on the 2024 console). */
     private static final float LABEL_BASELINE = 274, LABEL_MAX = 900;
+    /** Moving along the row hides the name at once; it fades back in once the selection rests (ms, from the 2024 console). */
+    private static final long LABEL_WAIT = 160, LABEL_FADE = 200;
     private static final float BADGE_T = 248, BADGE_B = 279, BADGE_PAD = 11, BADGE_GAP = 11, BADGE_BASELINE = 270;
     /** The buttons under the hero: the main one and the options circle. */
     private static final float BUTTON_T = 845, BUTTON_B = 917, BUTTON_L = 172, BUTTON_W = 375, BUTTON_GAP = 17, BUTTON_BASELINE = 893;
@@ -50,7 +53,7 @@ final class Home {
     /** The options menu: right of the selected tile, level with its top; or over the "..." button. */
     private static final float MENU_GAP = 26, MENU_OVER_BUTTON = 16;
 
-    private final Ps5Ui ui = new Ps5Ui();
+    private final Ps5Ui ui;
     private final Hero hero;
     private final Explore explore;
     private final Cards cards;
@@ -73,11 +76,14 @@ final class Home {
     private int button, barFocus, card;
     private String toast;
     private long toastAt;
+    /** When the selected tile's name starts fading back in after a move. */
+    private long labelAt;
     private boolean welcomed;
 
     Tiles tiles() { return tiles; }
 
-    Home(Context c, Ps5Type type, Executor worker, Runnable redraw, Listener listener) {
+    Home(Context c, Ps5Type type, Ps5Ui ui, Executor worker, Runnable redraw, Listener listener) {
+        this.ui = ui;
         this.listener = listener;
         hero = new Hero(c.getAssets(), type, ui, worker, redraw);
         tiles = new Tiles(ui, c.getAssets(), worker, redraw);
@@ -131,7 +137,7 @@ final class Home {
 
     void toast(String text) {
         toast = text;
-        toastAt = android.os.SystemClock.uptimeMillis();
+        toastAt = SystemClock.uptimeMillis();
     }
 
     private List<Ps5Model.Item> items(int t) { return t == TopBar.GAMES ? model.games : model.media; }
@@ -152,7 +158,7 @@ final class Home {
     /** Something is moving, so the screen needs drawing again next frame. */
     boolean animating(long now) {
         return row.animating() || hero.animating() || menu.animating() || rowFade.value != rowFade.to
-                || lift.value != lift.to || explore.animating()
+                || lift.value != lift.to || explore.animating() || now < labelAt + LABEL_FADE
                 || (toast != null && now - toastAt < TOAST_SECONDS * 1000);
     }
 
@@ -183,7 +189,7 @@ final class Home {
         }
         row.draw(c, now, t, focus == Focus.ROW, rowFade.value * stay);
         // the menu takes the name's place beside the tile
-        label(c, it, heroA * rowFade.value * (1 - menu.shown()) * stay);
+        label(c, it, heroA * rowFade.value * (1 - menu.shown()) * stay * Boot.clamp((now - labelAt) / (float) LABEL_FADE, 0, 1));
         bar.draw(c, tab, focus == Focus.BAR ? barFocus : -1, barA * stay);
         c.restore();
         menu.draw(c, now);
@@ -385,6 +391,7 @@ final class Home {
         selection[tab] = i;
         selectedKey[tab] = items(tab).get(i).key;
         row.select(i);
+        labelAt = SystemClock.uptimeMillis() + LABEL_WAIT;
         hero.show(selected());
         listener.sound(Sound.MOVE);
     }

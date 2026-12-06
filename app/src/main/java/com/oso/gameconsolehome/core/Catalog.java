@@ -71,12 +71,15 @@ public final class Catalog {
     private static final Set<String> VIDEO = new HashSet<>(Arrays.asList(
             "org.videolan.vlc", "org.xbmc.kodi", "com.plexapp.android", "org.jellyfin.androidtv",
             "tv.emby.embyatv", "com.mxtech.videoplayer.ad", "com.mxtech.videoplayer.pro", "is.xyz.mpv",
-            "com.sony.dtv.mediaplayer", "com.sony.dtv.photoviewer"));
+            "com.sony.dtv.mediaplayer", "com.sony.dtv.photoviewer",
+            "io.gh.reisxd.tizentube.cobalt", "com.google.android.youtube.tv"));
     private static final Set<String> GAME = new HashSet<>(Arrays.asList(
             "com.retroarch", "com.retroarch.aarch64", "org.ppsspp.ppsspp", "org.ppsspp.ppssppgold",
             "org.dolphinemu.dolphinemu", "xyz.aethersx2.android", "com.github.stenzek.duckstation",
             "com.explusalpha.Snes9xPlus", "com.swordfish.lemuroid", "com.valvesoftware.steamlink",
-            "com.nvidia.geforcenow", "com.playstation.remoteplay", "com.microsoft.xboxone.smartglass",
+            "com.nvidia.geforcenow", "com.playstation.remoteplay", "com.playstation.remoteplay.tv",
+            "io.github.yazanj082.momiji", "com.airconsole.androidtv", "com.airconsole.android",
+            "com.limelight", "com.microsoft.xboxone.smartglass",
             "com.gamepass", "com.google.stadia.androidtv"));
 
     public static final class App {

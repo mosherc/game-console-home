@@ -86,6 +86,7 @@ final class Explore {
     /** The grid's sideways scroll, in columns. */
     private final Spring scroll = new Spring(Spring.ROW);
     private Ps5Model.Item last, previous, favourite, newest;
+    private List<Ps5Model.Item> played = new ArrayList<>();
     private int focus = -1;
     /** Read when the widgets are entered, so they're current without being polled. */
     private String controllerName = "", storageFree = "", storageUsed = "", storageTotal = "";
@@ -115,6 +116,7 @@ final class Explore {
 
     /** New contents: the last two opened, the most opened, and the app installed last. */
     void set(Ps5Model m) {
+        played = m.played;
         List<Ps5Model.Item> opened = new ArrayList<>();
         favourite = null;
         newest = null;
@@ -230,20 +232,17 @@ final class Explore {
         ui.box(c, x - 12, t + 31, x + 12, t + 55, 12, Color.WHITE, a);
         Ps5Type.text(c, "G", x - 7, t + 49, onWhite, a);
         Ps5Type.text(c, Gamer.score(), x + 22, t + 52, stat, a);
-        List<Gamer.Game> games = Gamer.games();
+        // the games are this TV's own: the latest played where the console has its next trophy level
         ui.star(c, l + 30, t + 96, 24, Ps5Ui.GOLD, a);
-        Ps5Type.text(c, games.size() + (games.size() == 1 ? " game" : " games"), l + 50, t + 104, stat, a);
-        if (games.isEmpty()) {
-            Ps5Type.text(c, "No achievements yet", l + 16, t + 133, body, a);
+        Ps5Type.text(c, played.size() + (played.size() == 1 ? " game played" : " games played"), l + 50, t + 104, stat, a);
+        if (played.isEmpty()) {
+            Ps5Type.text(c, "Nothing played on this TV yet", l + 16, t + 133, body, a);
             return;
         }
-        Gamer.Game g = games.get(0);
-        float share = g.totalAchievements > 0 ? (float) g.achievements / g.totalAchievements : 0;
-        String pct = Math.round(share * 100) + "%";
-        Ps5Type.text(c, pct, rr - 16 - stat.measureText(pct), t + 133, stat, a);
-        Ps5Type.text(c, Ps5Type.fit(g.name, body, rr - l - 110), l + 16, t + 133, body, a);
-        ui.box(c, l + 16, t + 141, rr - 16, t + 144, 1.5f, TRACK, a);
-        ui.box(c, l + 16, t + 141, l + 16 + (rr - l - 32) * share, t + 144, 1.5f, Color.WHITE, a);
+        Ps5Model.Item g = played.get(0);
+        String ago = Home.ago(System.currentTimeMillis() - g.lastOpened);
+        Ps5Type.text(c, ago, rr - 16 - bodyDim.measureText(ago), t + 133, bodyDim, a);
+        Ps5Type.text(c, Ps5Type.fit(g.label, body, rr - l - 48 - bodyDim.measureText(ago)), l + 16, t + 133, body, a);
     }
 
     private void controller(Canvas c, float l, float t, float rr, float b, float a) {

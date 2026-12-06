@@ -2,9 +2,12 @@ package com.oso.gameconsolehome.themes.ps5;
 
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 
 /**
  * The PS5 interface's shared look: its colours and the shapes every screen is built from (glass pills and
@@ -17,21 +20,83 @@ final class Ps5Ui {
     static final int GLASS = Color.argb(56, 110, 115, 125), GLASS_FOCUS = Color.argb(235, 255, 255, 255);
     /** The dark chips at the right of the hero. */
     static final int CHIP = Color.argb(190, 0, 0, 0);
-    /** The focus ring around the selected tile or button. */
-    static final int RING = Color.argb(150, 255, 255, 255);
-    static final float RING_WIDTH = 3, RING_GAP = 4.5f;
+    static final float RING_WIDTH = 3, RING_GAP = 4;
+    /**
+     * The focus ring's light, fitted to the 2024 console's: a muted lavender line with warm and cool light
+     * drifting slowly across it (a band every RING_PERIOD px, slanted RING_ANGLE, moving RING_SPEED px/s), so
+     * one side is often near dark while another glows.
+     */
+    private static final int[] RING_LIGHT = {Color.rgb(58, 60, 76), Color.rgb(140, 144, 168), Color.rgb(226, 212, 196),
+            Color.rgb(150, 153, 178), Color.rgb(205, 210, 228), Color.rgb(86, 88, 108), Color.rgb(58, 60, 76)};
+    private static final float[] RING_STOPS = {0, .2f, .34f, .46f, .62f, .78f, 1};
+    private static final float RING_PERIOD = 620, RING_SPEED = 150, RING_ANGLE = 35;
+    private static final long RING_CYCLE_MS = Math.round(RING_PERIOD / RING_SPEED * 1000);
+    /** On landing the ring shows whole and bright, then its light starts to drift (seconds). */
+    private static final int RING_ARRIVE = Color.rgb(192, 195, 212);
+    private static final float ARRIVE_HOLD = 0.5f, ARRIVE_FADE = 1;
+    /**
+     * The shimmer: a broad soft light sweeping down over the focused item, first SHIMMER_AT seconds after it
+     * lands and then every SHIMMER_EVERY, its band SHIMMER_LEN px deep moving SHIMMER_SPEED px/s along
+     * SHIMMER_ANGLE (measured: about +40 levels at its peak, rising for 0.45 s at a point and gone after 1 s).
+     */
+    private static final float SHIMMER_AT = 1.8f, SHIMMER_EVERY = 5, SHIMMER_LEN = 650, SHIMMER_SPEED = 644, SHIMMER_ANGLE = 67;
+    private static final float SHIMMER_NX = (float) Math.cos(Math.toRadians(SHIMMER_ANGLE)),
+            SHIMMER_NY = (float) Math.sin(Math.toRadians(SHIMMER_ANGLE));
+    private static final int SHEEN = Color.argb(52, 230, 233, 255);
+    /** Rings drawn at once that are told apart (a page's over the home's). */
+    private static final int MAX_RINGS = 4;
     /** Trophies, and the dot beside a friend who is online. */
     static final int GOLD = Color.rgb(232, 182, 62), ONLINE = Color.rgb(60, 200, 90);
 
-    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG),
+            glow = new Paint(Paint.ANTI_ALIAS_FLAG), sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final RectF r = new RectF();
+    /** Unit gradients, placed for each ring by a matrix so nothing is allocated per frame. */
+    private final Shader light = new LinearGradient(0, 0, 1, 0, RING_LIGHT, RING_STOPS, Shader.TileMode.REPEAT),
+            band = new LinearGradient(0, 0, 1, 0, new int[]{Color.TRANSPARENT, SHEEN, SHEEN, Color.TRANSPARENT},
+                    new float[]{0, .4f, .55f, 1}, Shader.TileMode.CLAMP);
+    private final Matrix matrix = new Matrix();
+    /** The rings on screen: their rectangles and when each landed there, so each shimmers on its own clock. */
+    private final float[][] rings = new float[MAX_RINGS][4];
+    private final long[] landed = new long[MAX_RINGS];
+    private final boolean[] seen = new boolean[MAX_RINGS];
+    private int ringCount;
+    private long now;
+    private boolean sweeping;
 
     Ps5Ui() {
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeJoin(Paint.Join.ROUND);
+        glow.setStyle(Paint.Style.STROKE);
+        glow.setStrokeWidth(RING_WIDTH);
+        glow.setShader(light);
+        sheen.setShader(band);
     }
+
+    /** A new frame at now: rings not drawn in the last one are forgotten, so focus landing again starts afresh. */
+    void frame(long now) {
+        this.now = now;
+        sweeping = false;
+        int kept = 0;
+        for (int i = 0; i < ringCount; i++) {
+            if (!seen[i]) continue;
+            System.arraycopy(rings[i], 0, rings[kept], 0, 4);
+            landed[kept] = landed[i];
+            seen[kept++] = false;
+        }
+        ringCount = kept;
+    }
+
+    /** A focus ring is on screen, its light drifting: the screen needs drawing again soon. */
+    boolean glowing() {
+        for (int i = 0; i < ringCount; i++) if (seen[i]) return true;
+        return false;
+    }
+
+    /** A ring is landing or shimmering, quicker than the drift: draw every frame. */
+    boolean sweeping() { return sweeping; }
 
     /** A filled rounded rectangle; radius half the height makes a pill. */
     void box(Canvas c, float l, float t, float rr, float b, float radius, int colour, float alpha) {
@@ -41,9 +106,65 @@ final class Ps5Ui {
         c.drawRoundRect(r, radius, radius, fill);
     }
 
-    /** The focus ring, RING_GAP outside a rounded rectangle of the given radius. */
+    /**
+     * The focus ring, RING_GAP outside a rounded rectangle of the given radius, its light drifting, and every
+     * few seconds the shimmer over what it rings.
+     */
     void ring(Canvas c, float l, float t, float rr, float b, float radius, float alpha) {
-        outline(c, l - RING_GAP, t - RING_GAP, rr + RING_GAP, b + RING_GAP, radius + RING_GAP, RING_WIDTH, RING, alpha);
+        if (alpha <= 0) return;
+        float age = (now - landed(l, t, rr, b)) / 1000f;
+        float gr = radius + RING_GAP;
+        r.set(l - RING_GAP, t - RING_GAP, rr + RING_GAP, b + RING_GAP);
+        float drift = (now % RING_CYCLE_MS) / 1000f * RING_SPEED;
+        matrix.setScale(RING_PERIOD, RING_PERIOD);
+        matrix.postRotate(RING_ANGLE);
+        matrix.postTranslate(-drift * (float) Math.cos(Math.toRadians(RING_ANGLE)), -drift * (float) Math.sin(Math.toRadians(RING_ANGLE)));
+        light.setLocalMatrix(matrix);
+        glow.setAlpha(Math.round(255 * alpha));
+        c.drawRoundRect(r, gr, gr, glow);
+        float arrive = 1 - Math.max(0, Math.min(1, (age - ARRIVE_HOLD) / ARRIVE_FADE));
+        if (arrive > 0) {
+            outline(c, r.left, r.top, r.right, r.bottom, gr, RING_WIDTH, RING_ARRIVE, alpha * arrive);
+            sweeping = true;
+        }
+        shimmer(c, l, t, rr, b, radius, age, alpha);
+    }
+
+    private void shimmer(Canvas c, float l, float t, float rr, float b, float radius, float age, float alpha) {
+        float s = age - SHIMMER_AT;
+        if (s < 0) return;
+        s %= SHIMMER_EVERY;
+        // the band's front enters at the item's top-left corner and its back leaves past the bottom-right
+        float near = l * SHIMMER_NX + t * SHIMMER_NY, far = rr * SHIMMER_NX + b * SHIMMER_NY;
+        float back = near + s * SHIMMER_SPEED - SHIMMER_LEN;
+        if (back > far) return;
+        sweeping = true;
+        matrix.setScale(SHIMMER_LEN, SHIMMER_LEN);
+        matrix.postRotate(SHIMMER_ANGLE);
+        matrix.postTranslate(back * SHIMMER_NX, back * SHIMMER_NY);
+        band.setLocalMatrix(matrix);
+        sheen.setAlpha(Math.round(255 * alpha));
+        r.set(l, t, rr, b);
+        c.drawRoundRect(r, radius, radius, sheen);
+    }
+
+    /** When focus landed on this rectangle: now, if it's new (or moved) since the last frame. */
+    private long landed(float l, float t, float rr, float b) {
+        for (int i = 0; i < ringCount; i++) {
+            float[] q = rings[i];
+            if (Math.abs(q[0] - l) < 0.5f && Math.abs(q[1] - t) < 0.5f && Math.abs(q[2] - rr) < 0.5f && Math.abs(q[3] - b) < 0.5f) {
+                seen[i] = true;
+                return landed[i];
+            }
+        }
+        int i = ringCount < MAX_RINGS ? ringCount++ : MAX_RINGS - 1;
+        rings[i][0] = l;
+        rings[i][1] = t;
+        rings[i][2] = rr;
+        rings[i][3] = b;
+        landed[i] = now;
+        seen[i] = true;
+        return now;
     }
 
     void outline(Canvas c, float l, float t, float rr, float b, float radius, float width, int colour, float alpha) {

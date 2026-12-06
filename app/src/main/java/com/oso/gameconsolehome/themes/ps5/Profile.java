@@ -13,29 +13,32 @@ import android.view.animation.LinearInterpolator;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.xbox.Gamer;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * The profile, as the console lays out its own: the cover across the top, the big round picture overlapping
  * it beside the online ID, the trophy and friend counts and the "About me" text, then games played and
- * friends as rows. The player's Xbox profile fills it, as it does Explore's widgets. Down to the friends
- * slides the page up under them.
+ * friends as rows. The player's Xbox profile stands in for the account (as it does in Explore's widgets), but
+ * the games are the ones played on this TV. Down to the friends slides the page up under them.
  */
 final class Profile {
     interface Listener {
         void sound(Home.Sound s);
+
+        void open(Ps5Model.Item it);
     }
 
     private static final float LEFT = 172, COVER_B = 300, AVATAR_CX = 302, AVATAR_CY = 300, AVATAR_R = 130;
     private static final float NAME_X = 480, NAME_BASELINE = 372, SUB_BASELINE = 418, STATS_BASELINE = 482;
     private static final float BIO_BASELINE = 546, BIO_LEADING = 36, BIO_W = 1240;
-    private static final float GAMES_HEADING = 680, GAME_T = 712, GAME = 240, GAME_PITCH = 268;
+    private static final float GAMES_HEADING = 680, GAME_T = 712, GAME = 240, GAME_PITCH = 268, GAME_LABEL_DOWN = 50;
     private static final float FRIENDS_HEADING = 1140, FRIEND_CY = 1256, FRIEND_R = 84, FRIEND_PITCH = 236;
     /** How far the page rises when the friends row takes focus. */
     private static final float FRIENDS_LIFT = 540;
     private static final int GAMES = 0, FRIENDS = 1;
     private static final int BACKDROP = Color.rgb(16, 17, 21), COVER_TOP = Color.rgb(40, 62, 104),
-            COVER_BOTTOM = Color.rgb(22, 30, 48), PLATE = Color.argb(225, 32, 34, 40), TRACK = Color.argb(70, 255, 255, 255);
+            COVER_BOTTOM = Color.rgb(22, 30, 48);
 
     private final Ps5Ui ui;
     private final Tiles tiles;
@@ -45,6 +48,7 @@ final class Profile {
     private final RectF box = new RectF();
     private final Tween fade = new Tween();
     private final Spring lift = new Spring(Spring.ROW), gameScroll = new Spring(Spring.ROW), friendScroll = new Spring(Spring.ROW);
+    private List<Ps5Model.Item> games = new ArrayList<>();
     private boolean open;
     private int row, game, friend;
 
@@ -71,9 +75,11 @@ final class Profile {
 
     boolean animating() { return fade.value != fade.to || lift.moving() || gameScroll.moving() || friendScroll.moving(); }
 
-    void open() {
+    /** Opens on the games played here, the most recent first. */
+    void open(List<Ps5Model.Item> played) {
         open = true;
-        row = Gamer.games().isEmpty() && !Gamer.friends().isEmpty() ? FRIENDS : GAMES;
+        games = played;
+        row = games.isEmpty() && !Gamer.friends().isEmpty() ? FRIENDS : GAMES;
         game = 0;
         friend = 0;
         gameScroll.set(0);
@@ -81,6 +87,12 @@ final class Profile {
         lift.set(row == FRIENDS ? 1 : 0);
         fade.to(1, 200, new LinearInterpolator());
         listener.sound(Home.Sound.SELECT);
+    }
+
+    /** The apps changed while open: the focus stays in range. */
+    void set(List<Ps5Model.Item> played) {
+        games = played;
+        game = Math.max(0, Math.min(game, games.size() - 1));
     }
 
     void hide() {
@@ -149,39 +161,28 @@ final class Profile {
     }
 
     private void games(Canvas c, float a) {
-        List<Gamer.Game> games = Gamer.games();
         Ps5Type.text(c, "Games", LEFT, GAMES_HEADING, heading, a);
         if (games.isEmpty()) {
-            Ps5Type.text(c, "Games played show here once your Xbox profile is fetched.", LEFT, GAME_T + 40, labelDim, a);
+            Ps5Type.text(c, "Games you play on this TV show here.", LEFT, GAME_T + 40, labelDim, a);
             return;
         }
-        float dx = -gameScroll.value * GAME_PITCH;
+        long now = System.currentTimeMillis();
+        float dx = -gameScroll.value * GAME_PITCH, base = GAME_T + GAME + GAME_LABEL_DOWN;
         for (int i = 0; i < games.size(); i++) {
             float l = LEFT + i * GAME_PITCH + dx;
             if (l > Ps5View.W) break;
             if (l + GAME < 0) continue;
-            Gamer.Game g = games.get(i);
-            Bitmap art = g.art();
-            float radius = GAME * Tiles.RADIUS;
-            if (art != null) {
-                box.set(l, GAME_T, l + GAME, GAME_T + GAME);
-                tiles.picture(c, art, box, radius, a);
-            } else {
-                ui.box(c, l, GAME_T, l + GAME, GAME_T + GAME, radius, PLATE, a);
-                ui.controller(c, l + GAME / 2, GAME_T + GAME / 2, 80, Color.WHITE, a);
-            }
-            float share = g.totalAchievements > 0 ? (float) g.achievements / g.totalAchievements : 0;
-            float bar = GAME_T + GAME + 18;
-            ui.box(c, l, bar, l + GAME, bar + 4, 2, TRACK, a);
-            ui.box(c, l, bar, l + GAME * share, bar + 4, 2, Color.WHITE, a);
+            Ps5Model.Item g = games.get(i);
+            tiles.draw(c, g, l, GAME_T, GAME, a);
+            String ago = Home.ago(now - g.lastOpened);
             boolean focused = row == GAMES && i == game;
             if (focused) {
-                ui.ring(c, l, GAME_T, l + GAME, GAME_T + GAME, radius, a);
-                Ps5Type.text(c, Ps5Type.fit(g.name, label, GAME_PITCH * 2.4f), l, bar + 44, label, a);
-                Ps5Type.text(c, Ps5Type.fit(g.progress(), labelDim, GAME_PITCH * 2.4f), l, bar + 76, labelDim, a);
+                ui.ring(c, l, GAME_T, l + GAME, GAME_T + GAME, GAME * Tiles.RADIUS, a);
+                Ps5Type.text(c, Ps5Type.fit(g.label, label, GAME_PITCH * 2.4f), l, base, label, a);
+                Ps5Type.text(c, "Last played " + ago.toLowerCase(), l, base + 32, labelDim, a);
             } else if (row != GAMES || i != game + 1 && i != game + 2) {
                 // the focused game's name runs on under its neighbours, so theirs give way
-                Ps5Type.text(c, Math.round(share * 100) + "%", l, bar + 44, labelDim, a);
+                Ps5Type.text(c, ago, l, base, labelDim, a);
             }
         }
     }
@@ -225,8 +226,13 @@ final class Profile {
             }
             return true;
         }
-        int games = Gamer.games().size(), friends = Gamer.friends().size();
-        if (k == KeyEvent.KEYCODE_DPAD_DOWN && row == GAMES && friends > 0) {
+        int games = this.games.size(), friends = Gamer.friends().size();
+        if (Home.ok(k) && row == GAMES && games > 0) {
+            if (e.getRepeatCount() == 0) {
+                listener.sound(Home.Sound.SELECT);
+                listener.open(this.games.get(game));
+            }
+        } else if (k == KeyEvent.KEYCODE_DPAD_DOWN && row == GAMES && friends > 0) {
             row = FRIENDS;
             lift.to(1);
             listener.sound(Home.Sound.MOVE);

@@ -18,12 +18,13 @@ import java.util.concurrent.Executors;
 /**
  * The PS5's screen: the boot, then the home. Everything is drawn in a 1920 x 1080 layout (the console's own
  * 1080p picture, where every measurement was taken) and scaled to the view. Draws only while something
- * moves, and once a minute for the clock.
+ * moves (a focus ring's drifting light included), and once a minute for the clock.
  */
 final class Ps5View extends View {
     static final float W = 1920, H = 1080;
     /** Debug only: freezes the boot at a moment, in seconds (set by DebugSnapshot). */
     private static final String INTRO_AT = "gch.introAt";
+    private static final long DRIFT_FRAME_MS = 33;
 
     interface Listener {
         /** The boot finished or was skipped. */
@@ -39,6 +40,8 @@ final class Ps5View extends View {
     private final Search search;
     private final Profile profile;
     private final Rest rest;
+    /** The shared look; its focus rings keep their light moving, so it knows the frame's time. */
+    private final Ps5Ui ui = new Ps5Ui();
     /** Which library is open: the games', else the media's. */
     private boolean gameLibrary;
     private Ps5Model model;
@@ -60,8 +63,7 @@ final class Ps5View extends View {
         listener = l;
         Ps5Type type = new Ps5Type(c.getAssets());
         boot = new Boot(c.getAssets(), type);
-        home = new Home(c, type, worker, this::invalidate, homeListener);
-        Ps5Ui ui = new Ps5Ui();
+        home = new Home(c, type, ui, worker, this::invalidate, homeListener);
         settings = new Settings(type, ui, settingsListener);
         library = new Library(type, ui, home.tiles(), libraryListener);
         controlCenter = new ControlCenter(type, ui, home.tiles(), controlListener);
@@ -80,6 +82,7 @@ final class Ps5View extends View {
         home.set(m);
         if (library.isOpen()) library.set(libraryItems(), sortLabel);
         if (search.isOpen()) search.set(searchable());
+        if (profile.isOpen()) profile.set(m.played);
         invalidate();
     }
 
@@ -119,7 +122,8 @@ final class Ps5View extends View {
     }
 
     void openProfile() {
-        profile.open();
+        if (model == null) return;
+        profile.open(model.played);
         invalidate();
     }
 
@@ -210,6 +214,7 @@ final class Ps5View extends View {
     protected void onDraw(Canvas c) {
         long now = SystemClock.uptimeMillis();
         float t = introTime(now);
+        ui.frame(now);
         if (booting && (t < 0 || t >= Boot.LENGTH)) endBoot();
         c.save();
         c.scale(getWidth() / W, getHeight() / H);
@@ -242,7 +247,9 @@ final class Ps5View extends View {
         removeCallbacks(minute);
         if (t >= 0 || curtainMoving || home.animating(now) || library.animating() || settings.animating()
                 || search.animating() || profile.animating()
-                || controlCenter.animating() || rest.active()) postInvalidateOnAnimation();
+                || controlCenter.animating() || rest.active() || ui.sweeping()) postInvalidateOnAnimation();
+        // the ring's slow drift alone is smooth enough at half the rate, which spares the TV a full redraw a frame
+        else if (ui.glowing()) postInvalidateDelayed(DRIFT_FRAME_MS);
         else postDelayed(minute, 60_000 - System.currentTimeMillis() % 60_000 + 50);
     }
 }

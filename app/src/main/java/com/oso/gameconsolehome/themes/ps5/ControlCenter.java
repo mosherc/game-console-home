@@ -56,7 +56,6 @@ final class ControlCenter {
     /** Cards grow in from a little smaller as the Control Center opens. */
     private static final float POP = 0.06f;
     private static final int CARD_TOP = Color.rgb(27, 28, 33), CARD_BOTTOM = Color.rgb(21, 22, 27);
-    private static final int CARD_RING = Color.argb(150, 255, 255, 255);
     /** The power menu: its right edge and foot, over the strip's end. */
     private static final float POWER_LEFT = 1138, POWER_BOTTOM = 882;
     /** The strip's other controls while the power menu is up. */
@@ -194,7 +193,7 @@ final class ControlCenter {
         else ui.play(c, bx + 2, by, 22, INK, a);
         Ps5Type.text(c, "Recently played", l + TEXT_X, b - SUB_UP, sub, a);
         Ps5Type.text(c, Ps5Type.fit(it.label, title, w - 2 * TEXT_X), l + TEXT_X, b - TITLE_UP, title, a);
-        if (focused) ui.outline(c, l, t, rr, b, CARD_RADIUS, 3, CARD_RING, a);
+        if (focused) ui.ring(c, l, t, rr, b, CARD_RADIUS, a);
     }
 
     /** The controls; p is how far the power menu is up, which dims the rest and hides the label. */
