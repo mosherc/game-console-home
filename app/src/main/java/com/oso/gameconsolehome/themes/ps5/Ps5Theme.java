@@ -1,0 +1,242 @@
+package com.oso.gameconsolehome.themes.ps5;
+
+import android.content.Context;
+import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.animation.LinearInterpolator;
+
+import com.oso.gameconsolehome.R;
+import com.oso.gameconsolehome.core.AppActions;
+import com.oso.gameconsolehome.core.AppHistory;
+import com.oso.gameconsolehome.core.Idle;
+import com.oso.gameconsolehome.core.Music;
+import com.oso.gameconsolehome.core.Sfx;
+import com.oso.gameconsolehome.core.Theme;
+import com.oso.gameconsolehome.core.Tween;
+
+import java.util.List;
+
+/**
+ * PlayStation 5: the console's boot, then its home screen with the TV's apps and inputs as the games and media,
+ * each filling the screen with its own art, plus Settings for switching themes and sort order.
+ */
+public final class Ps5Theme implements Theme {
+    public static final String ID = "ps5", TITLE = "PlayStation 5";
+    /** The system music sits well under the menu sounds, as on the console. */
+    private static final float MUSIC_VOLUME = 0.3f, BOOT_VOLUME = 0.3f;
+
+    private Host host;
+    private Ps5View view;
+    private Sfx sfx;
+    private Music music;
+    /** Opens of what the launcher doesn't record itself: the inputs and Live TV. */
+    private AppHistory history;
+    private int tabSound, toastSound;
+    private final Idle idle = new Idle(10 * 60_000);
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private boolean shown, inIntro, launching;
+
+    @Override public String id() { return ID; }
+
+    @Override public String title() { return TITLE; }
+
+    @Override
+    public View createView(Host h) {
+        host = h;
+        Context c = h.context();
+        sfx = new Sfx(c, R.raw.ps5_move, R.raw.ps5_enter, R.raw.ps5_back, R.raw.ps5_boot);
+        tabSound = sfx.load(R.raw.ps5_space);
+        toastSound = sfx.load(R.raw.ps5_toast);
+        music = new Music(c, MUSIC_VOLUME, 2500);
+        history = new AppHistory(c);
+        view = new Ps5View(c, this::endIntro, homeListener, settingsListener);
+        rebuild();
+        return view;
+    }
+
+    private void rebuild() {
+        if (view == null || host == null) return;
+        view.home().set(Ps5Model.build(host.catalog(), host.hiddenApps(), history, host.appSort()));
+        view.invalidate();
+    }
+
+    private void sound(Home.Sound s) {
+        switch (s) {
+            case MOVE: sfx.move(); break;
+            case SELECT: sfx.select(); break;
+            case BACK: sfx.back(); break;
+            case TAB: sfx.play(tabSound); break;
+            default: sfx.play(toastSound);
+        }
+    }
+
+    private final Home.Listener homeListener = new Home.Listener() {
+        @Override public void sound(Home.Sound s) { Ps5Theme.this.sound(s); }
+
+        @Override
+        public void open(Ps5Model.Item it) {
+            if (it.opens()) launch(it);
+            // Explore and the libraries get their pages with the rest of the console's screens
+        }
+
+        @Override
+        public void options(Ps5Model.Item it) {
+            if (it.pkg == null) return;
+            // the console's options menu comes with its other panels; until then, the shared action that fits
+            AppActions.run(AppActions.INFO, it.pkg, it.label, host, feedback);
+        }
+
+        @Override
+        public void bar(int element) {
+            if (element == TopBar.SETTINGS) view.openSettings();
+        }
+    };
+
+    private final Ps5Settings settingsListener = new Ps5Settings();
+
+    /** The settings panel's link to the launcher. */
+    private final class Ps5Settings implements com.oso.gameconsolehome.themes.ps5.Settings.Listener {
+        @Override public void sound(Home.Sound s) { Ps5Theme.this.sound(s); }
+
+        @Override public void back() { sfx.back(); }
+
+        @Override public List<String[]> themes() { return host.themes(); }
+
+        @Override public String activeThemeId() { return ID; }
+
+        @Override public void switchTheme(String id) { host.switchTheme(id); }
+
+        @Override public AppHistory.SortMode appSort() { return host.appSort(); }
+
+        @Override public void cycleSort() { host.setAppSort(host.appSort().next()); }
+
+        @Override
+        public void openTvSettings() {
+            Intent i = host.catalog().setting(Settings.ACTION_SETTINGS, ".MainSettings");
+            if (i == null || !host.launch(i, null)) say("TV Settings aren't available.");
+        }
+    }
+
+    private final AppActions.Feedback feedback = new AppActions.Feedback() {
+        @Override public void say(String text) { Ps5Theme.this.say(text); }
+
+        @Override public void changed() { rebuild(); }
+    };
+
+    private void say(String text) {
+        view.home().toast(text);
+        sfx.play(toastSound);
+        view.invalidate();
+    }
+
+    // ---------------------------------------------------------------- launching
+
+    /** The screen goes to black, then it starts. */
+    private void launch(Ps5Model.Item it) {
+        if (launching || it.intent == null) return;
+        launching = true;
+        // the launcher records the apps it opens; inputs and Live TV are this theme's to remember
+        if (it.kind == Ps5Model.Kind.INPUT || it.kind == Ps5Model.Kind.LIVE_TV) history.opened(it.key);
+        curtain(1, 450, Tween.EASE);
+        main.postDelayed(() -> {
+            launching = false;
+            if (!host.launch(it.intent, it.pkg)) {
+                curtain(0, 300, new LinearInterpolator());
+                say(it.label + " can't be opened.");
+            }
+        }, 480);
+    }
+
+    private void curtain(float to, long ms, android.view.animation.Interpolator i) {
+        view.curtain.to(to, ms, i);
+        view.invalidate();
+    }
+
+    // ---------------------------------------------------------------- lifecycle
+
+    @Override
+    public void onShown(boolean fromApp) {
+        shown = true;
+        idle.reset();
+        if (fromApp) rebuild();
+        if (fromApp || view.curtain.to > 0) {
+            view.curtain.set(1);
+            curtain(0, 600, new LinearInterpolator());
+        }
+        if (!inIntro) {
+            music.play(R.raw.ps5_home);
+            music.resume();
+        }
+        main.removeCallbacks(tick);
+        main.post(tick);
+    }
+
+    @Override
+    public void onHidden() {
+        shown = false;
+        main.removeCallbacks(tick);
+        music.pause();
+        if (inIntro) {
+            sfx.stopBoot();
+            view.skipIntro();
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        main.removeCallbacksAndMessages(null);
+        if (view != null) view.release();
+        music.release();
+        sfx.release();
+    }
+
+    @Override
+    public void playIntro() {
+        inIntro = true;
+        view.curtain.set(0);
+        music.play(0);
+        sfx.boot(BOOT_VOLUME);
+        view.playIntro();
+    }
+
+    private void endIntro() {
+        inIntro = false;
+        // Select User fades on under home's first moments, then Home Menu takes over
+        main.postDelayed(sfx::stopBoot, 1500);
+        music.play(R.raw.ps5_home);
+        idle.reset();
+    }
+
+    @Override
+    public void onScreenOn() {
+        if (shown && !inIntro) {
+            view.curtain.set(1);
+            curtain(0, 700, new LinearInterpolator());
+        }
+    }
+
+    @Override
+    public boolean dispatchKey(KeyEvent e) {
+        if (inIntro) return view.key(e);
+        if (launching) return true;
+        if (idle.consume(e.getAction() == KeyEvent.ACTION_DOWN, () -> curtain(0, 400, new LinearInterpolator()))) return true;
+        return view.key(e);
+    }
+
+    @Override
+    public void onCatalogChanged() { rebuild(); }
+
+    /** The screen saver: the picture dims after a while untouched. */
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            if (!shown) return;
+            if (!inIntro && !launching && idle.tick()) curtain(0.7f, 2000, new LinearInterpolator());
+            main.postDelayed(this, 250);
+        }
+    };
+}

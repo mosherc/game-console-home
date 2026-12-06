@@ -1,0 +1,141 @@
+package com.oso.gameconsolehome.themes.ps5;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+import android.view.View;
+
+import com.oso.gameconsolehome.core.Tween;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * The PS5's screen: the boot, then the home. Everything is drawn in a 1920 x 1080 layout (the console's own
+ * 1080p picture, where every measurement was taken) and scaled to the view. Draws only while something
+ * moves, and once a minute for the clock.
+ */
+final class Ps5View extends View {
+    static final float W = 1920, H = 1080;
+    /** Debug only: freezes the boot at a moment, in seconds (set by DebugSnapshot). */
+    private static final String INTRO_AT = "gch.introAt";
+
+    interface Listener {
+        /** The boot finished or was skipped. */
+        void introDone();
+    }
+
+    private final Listener listener;
+    private final Boot boot;
+    private final Home home;
+    private final Settings settings;
+    /** Decodes art off the main thread. */
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final Paint shade = new Paint();
+    private boolean booting;
+    /** When the boot began, while its clock still drives the home's entrance; -1 after. */
+    private long introAt = -1;
+    private final Runnable minute = this::invalidate;
+
+    /** Black over everything: launching, coming back from an app, the screen saver. */
+    final Tween curtain = new Tween();
+
+    Ps5View(Context c, Listener l, Home.Listener homeListener, Settings.Listener settingsListener) {
+        super(c);
+        listener = l;
+        Ps5Type type = new Ps5Type(c.getAssets());
+        boot = new Boot(c.getAssets(), type);
+        home = new Home(c, type, worker, this::invalidate, homeListener);
+        settings = new Settings(type, new Ps5Ui(), settingsListener);
+        setFocusable(true);
+    }
+
+    Home home() { return home; }
+
+    void release() { worker.shutdownNow(); }
+
+    void openSettings() {
+        settings.open();
+        invalidate();
+    }
+
+    void playIntro() {
+        booting = true;
+        introAt = SystemClock.uptimeMillis();
+        home.startIntro();
+        invalidate();
+    }
+
+    /** Straight to the home, as it rests. */
+    void skipIntro() {
+        introAt = -1;
+        if (booting) endBoot();
+        invalidate();
+    }
+
+    private void endBoot() {
+        booting = false;
+        listener.introDone();
+    }
+
+    boolean key(KeyEvent e) {
+        if (booting) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) skipIntro();
+            return true;
+        }
+        boolean used;
+        if (settings.isOpen()) used = settings.key(e);
+        else if (e.getKeyCode() == KeyEvent.KEYCODE_SETTINGS) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) settings.open();
+            used = true;
+        } else used = home.key(e);
+        invalidate();
+        return used;
+    }
+
+    /** The boot's clock in seconds while it or the home's entrance plays, else -1. */
+    private float introTime(long now) {
+        if (introAt < 0) return -1;
+        float t = (now - introAt) / 1000f;
+        String at = System.getProperty(INTRO_AT);
+        if (at != null) t = Float.parseFloat(at);
+        if (t >= Home.INTRO_END) {
+            introAt = -1;
+            return -1;
+        }
+        return t;
+    }
+
+    @Override
+    protected void onDraw(Canvas c) {
+        long now = SystemClock.uptimeMillis();
+        float t = introTime(now);
+        if (booting && (t < 0 || t >= Boot.LENGTH)) endBoot();
+        c.save();
+        c.scale(getWidth() / W, getHeight() / H);
+        boolean showBoot = booting && t >= 0;
+        if (!showBoot || t >= Boot.HOME_FROM) home.draw(c, now, t);
+        if (showBoot) {
+            if (t < Boot.HOME_FROM) boot.draw(c, t);
+            else {
+                float fade = 1 - (t - Boot.HOME_FROM) / (Boot.LENGTH - Boot.HOME_FROM);
+                int saved = c.saveLayerAlpha(0, 0, W, H, Math.round(255 * fade));
+                boot.draw(c, t);
+                c.restoreToCount(saved);
+            }
+        }
+        settings.draw(c, now);
+        boolean curtainMoving = curtain.step(now);
+        if (curtain.value > 0) {
+            shade.setColor(Color.argb(Math.round(255 * curtain.value), 0, 0, 0));
+            c.drawRect(0, 0, W, H, shade);
+        }
+        c.restore();
+        removeCallbacks(minute);
+        if (t >= 0 || curtainMoving || home.animating(now) || settings.animating()) postInvalidateOnAnimation();
+        else postDelayed(minute, 60_000 - System.currentTimeMillis() % 60_000 + 50);
+    }
+}
