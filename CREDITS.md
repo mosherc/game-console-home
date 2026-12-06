@@ -153,3 +153,25 @@ licence.
   `gt_start*`).
 - **TeX Gyre Adventor** by the GUST e-foundry (GUST Font License), after URW Gothic L: Gran Turismo's lettering.
 - **Source Sans Pro** by Adobe (SIL Open Font License 1.1): Quick Arcade's lettering.
+
+## PlayStation 5 theme
+
+Private, non-commercial fan recreation. PlayStation is a trademark of Sony Interactive Entertainment; this
+project isn't affiliated with or endorsed by Sony. Sony's pictures, typeface, music and sounds, and the app
+icons and logos below, are used for private use only and aren't covered by this project's licence.
+
+- **Reference footage**: Sony's "PS5 user interface 4K demo"
+  ([YjIvXM763hc](https://www.youtube.com/watch?v=YjIvXM763hc)), which the boot's logo and light-shaft room
+  are traced from (`assets/ps5/boot`) and the boot, timings and Settings are measured from; and a 2024
+  capture of the updated home ([TNeff9qO1xM](https://www.youtube.com/watch?v=TNeff9qO1xM)), which the home
+  screen's layout and type are measured from.
+- **PlayStation 5 System Software Sounds Effects (gamerip) (2020)**
+  ([khinsider](https://downloads.khinsider.com/game-soundtracks/album/playstation-5-system-software-sounds-effects-ps5-gamerip-2020)):
+  the menu sounds (`res/raw/ps5_*.wav`).
+- **PlayStation 5 System Music (gamerip)** (khinsider): Select User under the boot (`res/raw/ps5_boot.m4a`)
+  and Home Menu (`res/raw/ps5_home.m4a`).
+- **SST** (Sony's system typeface): the theme's lettering (`assets/ps5/fonts`).
+- **Art pack** (`assets/ps5/art`, made by `tools/ps5/make_art.py`): each app's icon from its Google Play
+  listing, and wordmarks from Wikimedia Commons (Fandango at Home, Prime Video, Apple TV, Paramount+,
+  Disney+, ESPN, YouTube Music, Google TV, YouTube, Hulu, NBA, NBC Sports, Peacock, HBO Max), some
+  recoloured white to read on a dark backdrop. All are trademarks of their owners.
