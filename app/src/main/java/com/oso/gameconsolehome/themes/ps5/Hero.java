@@ -102,7 +102,8 @@ final class Hero {
             return;
         }
         Bitmap banner = item.banner != null ? item.banner : item.icon;
-        String label = item.label;
+        // Explore's page has its own words over its picture, not the tile's name
+        String label = item.kind == Ps5Model.Kind.EXPLORE ? null : item.label;
         worker.execute(() -> {
             Art art = load(key, banner, label);
             main.post(() -> {
@@ -123,8 +124,8 @@ final class Hero {
 
     boolean animating() { return fade.value != fade.to; }
 
-    /** Draws the art; content is the opacity of what stands on it (the logo, its line, the banner). */
-    void draw(Canvas c, long now, float content) {
+    /** Draws the art and its shading; front draws what stands on it, apart so the home can move it. */
+    void draw(Canvas c, long now) {
         fade.step(now);
         c.drawColor(Color.BLACK);
         if (previous != null && fade.value < 1) picture(c, previous, 1);
@@ -136,6 +137,10 @@ final class Hero {
         shade.setShader(bottom);
         c.drawRect(0, 640, Ps5View.W, Ps5View.H, shade);
         shade.setShader(null);
+    }
+
+    /** What stands on the art (the logo, its line, the banner) at an opacity. */
+    void front(Canvas c, float content) {
         if (content <= 0) return;
         if (previous != null && fade.value < 1) front(c, previous, (1 - fade.value) * content);
         if (shown != null) front(c, shown, (previous == null ? 1 : fade.value) * content);

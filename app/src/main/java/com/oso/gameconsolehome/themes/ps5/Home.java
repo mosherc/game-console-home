@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.view.KeyEvent;
 import android.view.animation.LinearInterpolator;
 
+import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.Tween;
 
 import java.util.List;
@@ -20,16 +21,10 @@ import java.util.concurrent.Executor;
 final class Home {
     enum Sound { MOVE, SELECT, BACK, TAB, TOAST, MENU_OPEN, MENU_CLOSE, CC_OPEN, CC_CLOSE }
 
-    interface Listener extends Options.Actor {
-        /** The tile's main button: open it, or for Explore and the libraries their page. */
-        void open(Ps5Model.Item it);
+    /** Everything the home and the pages it opens ask of the theme. */
+    interface Listener extends Options.Actor, Explore.Listener, Search.Listener, Profile.Listener { }
 
-
-        /** Search, settings or the profile, chosen on the bar (TopBar.SEARCH and so on). */
-        void bar(int element);
-    }
-
-    private enum Focus { ROW, BUTTONS, BAR }
+    private enum Focus { ROW, BUTTONS, BAR, WIDGETS, CARDS }
 
     /** The entrance, on the boot's clock (seconds), from the 2020 reveal: the bar, then the hero, then the toast. */
     private static final float BAR_IN = 11.2f, BAR_SPAN = 0.25f, HERO_IN = 11.45f, HERO_SPAN = 0.25f;
@@ -49,15 +44,19 @@ final class Home {
     /** The chips at the right, level with the buttons: when last opened and how often. */
     private static final float CHIP_T = 862, CHIP_B = 917, CHIP_RIGHT = 1747, CHIP_GAP = 32, CHIP_RADIUS = 10;
     private static final float CHIP_PAD = 16, CHIP_ICON = 22, CHIP_ICON_GAP = 11, CHIP_BASELINE = 897;
-    /** The cards below, peeking over the bottom edge. */
-    private static final float CARD_T = 983, CARD_W = 503, CARD_PITCH = 536, CARD_RADIUS = 16;
-    private static final int CARDS = 3;
+    /** How dark the art goes behind the cards once they're lifted into view. */
+    private static final float CARDS_DIM = 0.6f;
     private static final int BADGE_INK = Color.rgb(24, 24, 27);
     /** The options menu: right of the selected tile, level with its top; or over the "..." button. */
     private static final float MENU_GAP = 26, MENU_OVER_BUTTON = 16;
 
     private final Ps5Ui ui = new Ps5Ui();
     private final Hero hero;
+    private final Explore explore;
+    private final Cards cards;
+    /** How far the page has lifted, 0 to 1, for Explore's widgets or the cards: liftBy at 1. */
+    private final Tween lift = new Tween();
+    private float liftBy = Explore.LIFT;
     private final Panel menu;
     private final TileRow row;
     private final Tiles tiles;
@@ -71,7 +70,7 @@ final class Home {
     private final int[] selection = {FIRST, 0};
     private final String[] selectedKey = new String[2];
     private Focus focus = Focus.ROW;
-    private int button, barFocus;
+    private int button, barFocus, card;
     private String toast;
     private long toastAt;
     private boolean welcomed;
@@ -92,12 +91,16 @@ final class Home {
         buttonFocused.setColor(Color.BLACK);
         chip = Ps5Type.style(type.medium, 20, Color.WHITE);
         menu = new Panel(type, ui);
+        explore = new Explore(c, type, ui, tiles, listener);
+        cards = new Cards(c, type, ui, tiles);
         rowFade.set(1);
     }
 
     /** New rows (start, or the apps changed): each tab keeps the tile it had selected where it still can. */
     void set(Ps5Model m) {
         model = m;
+        explore.set(m);
+        cards.forget();
         for (int t = 0; t < 2; t++) {
             List<Ps5Model.Item> items = items(t);
             int i = indexOf(items, selectedKey[t]);
@@ -117,6 +120,13 @@ final class Home {
             selectedKey[tab] = items(tab).get(selection[tab]).key;
             showTab();
         }
+    }
+
+    /** Focus back on the selected tile, the page lowered: the Control Center's Home. */
+    void toRow() {
+        if (focus == Focus.WIDGETS || focus == Focus.CARDS) settle();
+        if (menu.isOpen()) menu.close();
+        focus = Focus.ROW;
     }
 
     void toast(String text) {
@@ -142,6 +152,7 @@ final class Home {
     /** Something is moving, so the screen needs drawing again next frame. */
     boolean animating(long now) {
         return row.animating() || hero.animating() || menu.animating() || rowFade.value != rowFade.to
+                || lift.value != lift.to || explore.animating()
                 || (toast != null && now - toastAt < TOAST_SECONDS * 1000);
     }
 
@@ -152,15 +163,29 @@ final class Home {
         if (model == null) return;
         float heroA = phase(t, HERO_IN, HERO_SPAN), barA = phase(t, BAR_IN, BAR_SPAN);
         Ps5Model.Item it = selected();
-        hero.draw(c, now, heroA);
-        cards(c, heroA);
-        buttons(c, it, heroA);
-        chips(c, it, heroA);
+        boolean exploring = it.kind == Ps5Model.Kind.EXPLORE;
+        hero.draw(c, now);
         rowFade.step(now);
-        row.draw(c, now, t, focus == Focus.ROW, rowFade.value);
+        lift.step(now);
+        // the art darkens under the cards as they rise
+        if (!exploring && lift.value > 0) ui.box(c, 0, 0, Ps5View.W, Ps5View.H, 0, Color.BLACK, CARDS_DIM * lift.value);
+        // entering Explore's widgets or the cards lifts the page, the row and the bar leaving over the top
+        float stay = 1 - lift.value;
+        c.save();
+        c.translate(0, -liftBy * lift.value);
+        hero.front(c, heroA);
+        if (exploring) {
+            explore.draw(c, now, heroA * rowFade.value);
+        } else {
+            if (it.opens()) cards.draw(c, it, focus == Focus.CARDS ? card : -1, heroA);
+            buttons(c, it, heroA);
+            chips(c, it, heroA);
+        }
+        row.draw(c, now, t, focus == Focus.ROW, rowFade.value * stay);
         // the menu takes the name's place beside the tile
-        label(c, it, heroA * rowFade.value * (1 - menu.shown()));
-        bar.draw(c, tab, focus == Focus.BAR ? barFocus : -1, barA);
+        label(c, it, heroA * rowFade.value * (1 - menu.shown()) * stay);
+        bar.draw(c, tab, focus == Focus.BAR ? barFocus : -1, barA * stay);
+        c.restore();
         menu.draw(c, now);
     }
 
@@ -169,13 +194,6 @@ final class Home {
         if (t < 0) return 1;
         float p = Boot.clamp((t - from) / span, 0, 1);
         return p * p * (3 - 2 * p);
-    }
-
-    private void cards(Canvas c, float a) {
-        for (int i = 0; i < CARDS; i++) {
-            float l = Hero.LOGO_X + i * CARD_PITCH;
-            ui.box(c, l, CARD_T, l + CARD_W, Ps5View.H + CARD_RADIUS, CARD_RADIUS, Ps5Ui.GLASS, a);
-        }
     }
 
     private void buttons(Canvas c, Ps5Model.Item it, float a) {
@@ -273,6 +291,10 @@ final class Home {
         switch (focus) {
             case BUTTONS: return buttonKey(k);
             case BAR: return barKey(k);
+            case CARDS: return cardKey(k);
+            case WIDGETS:
+                if (back(k) || !explore.key(k, e.getRepeatCount() == 0)) lower(Focus.ROW);
+                return true;
             default: return rowKey(k);
         }
     }
@@ -288,10 +310,14 @@ final class Home {
             focus(Focus.BAR);
             barFocus = tab;
         } else if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
-            focus(Focus.BUTTONS);
-            button = 0;
+            if (it.kind == Ps5Model.Kind.EXPLORE) raise(Focus.WIDGETS, Explore.LIFT);
+            else {
+                focus(Focus.BUTTONS);
+                button = 0;
+            }
         } else if (ok(k)) {
-            open(it);
+            if (it.kind == Ps5Model.Kind.EXPLORE) raise(Focus.WIDGETS, Explore.LIFT);
+            else open(it);
         } else if (options(k)) {
             if (Options.has(it)) openMenu(it, false);
         } else {
@@ -305,6 +331,7 @@ final class Home {
         if (k == KeyEvent.KEYCODE_DPAD_LEFT && button == 1) moveButton(0);
         else if (k == KeyEvent.KEYCODE_DPAD_RIGHT && button == 0 && Options.has(it)) moveButton(1);
         else if (k == KeyEvent.KEYCODE_DPAD_UP || back(k)) focus(Focus.ROW);
+        else if (k == KeyEvent.KEYCODE_DPAD_DOWN && it.opens()) raise(Focus.CARDS, Cards.LIFT);
         else if (ok(k)) {
             if (button == 0) open(it);
             else openMenu(it, true);
@@ -314,6 +341,28 @@ final class Home {
             return k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_DPAD_DOWN;
         }
         return true;
+    }
+
+    private boolean cardKey(int k) {
+        Ps5Model.Item it = selected();
+        if (k == KeyEvent.KEYCODE_DPAD_LEFT && card > 0) moveCard(card - 1);
+        else if (k == KeyEvent.KEYCODE_DPAD_RIGHT && card < Cards.COUNT - 1) moveCard(card + 1);
+        else if (k == KeyEvent.KEYCODE_DPAD_UP || back(k)) lower(Focus.BUTTONS);
+        else if (ok(k)) {
+            if (card != Cards.INFO) open(it);
+            else if (cards.installed(it)) {
+                listener.sound(Sound.SELECT);
+                listener.act(it, AppActions.INFO);
+            }
+        } else {
+            return k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_DPAD_DOWN;
+        }
+        return true;
+    }
+
+    private void moveCard(int to) {
+        card = to;
+        listener.sound(Sound.MOVE);
     }
 
     private boolean barKey(int k) {
@@ -340,6 +389,26 @@ final class Home {
         listener.sound(Sound.MOVE);
     }
 
+    /** Lifts the page by distance to show Explore's widgets or the cards, focus going to them. */
+    private void raise(Focus to, float distance) {
+        if (to == Focus.WIDGETS) explore.enter();
+        card = 0;
+        liftBy = distance;
+        lift.to(1, 300, Tween.EASE);
+        focus(to);
+    }
+
+    /** Lowers the page back under the row, focus going to back. */
+    private void lower(Focus back) {
+        settle();
+        focus(back);
+    }
+
+    private void settle() {
+        explore.leave();
+        lift.to(0, 300, Tween.EASE);
+    }
+
     private void focus(Focus f) {
         focus = f;
         listener.sound(Sound.MOVE);
@@ -359,6 +428,10 @@ final class Home {
 
     private void switchTab(int to) {
         if (to == tab) return;
+        if (focus == Focus.WIDGETS || focus == Focus.CARDS) {
+            settle();
+            focus = Focus.ROW;
+        }
         tab = to;
         showTab();
         rowFade.set(0);

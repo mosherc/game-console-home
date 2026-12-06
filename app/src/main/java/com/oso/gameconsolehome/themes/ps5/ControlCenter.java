@@ -1,30 +1,21 @@
 package com.oso.gameconsolehome.themes.ps5;
 
-import android.content.res.AssetManager;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.core.Tween;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.Executor;
 
 /**
  * The Control Center, on the PS button: the home dimmed behind a row of cards (here the two things last played)
@@ -75,28 +66,19 @@ final class ControlCenter {
     private final Tiles tiles;
     private final Panel power;
     private final Listener listener;
-    private final AssetManager assets;
-    private final Executor worker;
-    private final Runnable redraw;
-    private final Handler main = new Handler(Looper.getMainLooper());
     private final Paint label, sub, title, dim = new Paint(Paint.DITHER_FLAG), plate = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG),
             shade = new Paint(Paint.ANTI_ALIAS_FLAG), slash = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private final Tween fade = new Tween();
     private final Tween[] grow = {new Tween(), new Tween()};
-    /** Each item's picture for its card: the art pack's backdrop, decoded small. */
-    private final Map<String, Bitmap> pictures = new HashMap<>();
     private final List<Panel.Row> powerRows;
     private List<Ps5Model.Item> recent = new ArrayList<>();
     private boolean open, onCards;
     private int control, cardIndex;
 
-    ControlCenter(Ps5Type type, Ps5Ui ui, Tiles tiles, AssetManager assets, Executor worker, Runnable redraw, Listener listener) {
+    ControlCenter(Ps5Type type, Ps5Ui ui, Tiles tiles, Listener listener) {
         this.ui = ui;
         this.tiles = tiles;
-        this.assets = assets;
-        this.worker = worker;
-        this.redraw = redraw;
         this.listener = listener;
         power = new Panel(type, ui);
         label = Ps5Type.style(type.light, 22, Color.WHITE);
@@ -136,7 +118,6 @@ final class ControlCenter {
     /** Opens on the first card, or on Home with nothing played yet. */
     void open(List<Ps5Model.Item> recent) {
         this.recent = recent.subList(0, Math.min(CARDS, recent.size()));
-        for (Ps5Model.Item it : this.recent) load(it);
         open = true;
         onCards = !this.recent.isEmpty();
         cardIndex = 0;
@@ -187,7 +168,7 @@ final class ControlCenter {
     private void card(Canvas c, Ps5Model.Item it, float l, float t, float w, float h, boolean focused, float a) {
         float rr = l + w, b = t + h;
         r.set(l, t, rr, b);
-        Bitmap picture = pictures.get(it.key);
+        Bitmap picture = tiles.backdrop(it);
         if (picture != null) {
             // a picture fills the card, darkened at its foot under the text
             tiles.picture(c, picture, r, CARD_RADIUS, a, ART_FOCUS);
@@ -322,30 +303,5 @@ final class ControlCenter {
         // Home, Sound and Accessories leave the Control Center; Music toggles in place, as the console's card does
         if (control != MUSIC) close(false);
         listener.use(control);
-    }
-
-    // ---------------------------------------------------------------- pictures
-
-    /** The art pack's backdrop for a card, at half size; without one the card shows the banner inset. */
-    private void load(Ps5Model.Item it) {
-        if (pictures.containsKey(it.key)) return;
-        pictures.put(it.key, null);
-        String path = Hero.ART + Hero.safe(it.key) + "/bg.jpg";
-        worker.execute(() -> {
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inSampleSize = 2;
-            o.inPreferredConfig = Bitmap.Config.RGB_565;
-            Bitmap b;
-            try (InputStream in = assets.open(path)) {
-                b = BitmapFactory.decodeStream(in, null, o);
-            } catch (IOException e) {
-                return;
-            }
-            if (b == null) return;
-            main.post(() -> {
-                pictures.put(it.key, b);
-                redraw.run();
-            });
-        });
     }
 }

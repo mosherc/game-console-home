@@ -111,6 +111,8 @@ public final class Ps5Theme implements Theme {
         @Override
         public void bar(int element) {
             if (element == TopBar.SETTINGS) view.openSettings();
+            else if (element == TopBar.SEARCH) view.openSearch();
+            else if (element == TopBar.PROFILE) view.openProfile();
         }
     };
 

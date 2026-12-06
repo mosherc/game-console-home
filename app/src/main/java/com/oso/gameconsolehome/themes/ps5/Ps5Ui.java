@@ -20,6 +20,8 @@ final class Ps5Ui {
     /** The focus ring around the selected tile or button. */
     static final int RING = Color.argb(150, 255, 255, 255);
     static final float RING_WIDTH = 3, RING_GAP = 4.5f;
+    /** Trophies, and the dot beside a friend who is online. */
+    static final int GOLD = Color.rgb(232, 182, 62), ONLINE = Color.rgb(60, 200, 90);
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -260,6 +262,98 @@ final class Ps5Ui {
     void ring(Canvas c, float x, float y, float size, int colour, float alpha) {
         pen(size * 0.08f, colour, alpha);
         c.drawCircle(x, y, size * 0.42f, line);
+    }
+
+    // ---------------------------------------------------------------- Explore's widgets, size px tall
+
+    /** A trophy cup on its stand. */
+    void trophy(Canvas c, float x, float y, float size, int colour, float alpha) {
+        pen(size * 0.09f, colour, alpha);
+        float s = size / 2;
+        path.reset();
+        path.moveTo(x - s * 0.62f, y - s * 0.9f);
+        path.lineTo(x + s * 0.62f, y - s * 0.9f);
+        path.cubicTo(x + s * 0.62f, y - s * 0.1f, x + s * 0.35f, y + s * 0.25f, x, y + s * 0.3f);
+        path.cubicTo(x - s * 0.35f, y + s * 0.25f, x - s * 0.62f, y - s * 0.1f, x - s * 0.62f, y - s * 0.9f);
+        path.close();
+        c.drawPath(path, fill);
+        c.drawRect(x - s * 0.1f, y + s * 0.25f, x + s * 0.1f, y + s * 0.7f, fill);
+        c.drawRect(x - s * 0.42f, y + s * 0.68f, x + s * 0.42f, y + s * 0.9f, fill);
+        r.set(x - s * 0.95f, y - s * 0.8f, x - s * 0.35f, y - s * 0.15f);
+        c.drawArc(r, 90, 180, false, line);
+        r.set(x + s * 0.35f, y - s * 0.8f, x + s * 0.95f, y - s * 0.15f);
+        c.drawArc(r, -90, 180, false, line);
+    }
+
+    /** A five-pointed star. */
+    void star(Canvas c, float x, float y, float size, int colour, float alpha) {
+        pen(0, colour, alpha);
+        path.reset();
+        for (int i = 0; i < 10; i++) {
+            double a = -Math.PI / 2 + Math.PI * i / 5;
+            float rad = i % 2 == 0 ? size / 2 : size * 0.2f;
+            float px = x + (float) Math.cos(a) * rad, py = y + (float) Math.sin(a) * rad;
+            if (i == 0) path.moveTo(px, py);
+            else path.lineTo(px, py);
+        }
+        path.close();
+        c.drawPath(path, fill);
+    }
+
+    /** A heart. */
+    void heart(Canvas c, float x, float y, float size, int colour, float alpha) {
+        pen(0, colour, alpha);
+        float s = size / 2;
+        path.reset();
+        path.moveTo(x, y + s * 0.85f);
+        path.cubicTo(x - s * 1.3f, y - s * 0.05f, x - s * 0.75f, y - s * 1.15f, x, y - s * 0.45f);
+        path.cubicTo(x + s * 0.75f, y - s * 1.15f, x + s * 1.3f, y - s * 0.05f, x, y + s * 0.85f);
+        path.close();
+        c.drawPath(path, fill);
+    }
+
+    /** A plus, its arms rounded, as the console marks what's new. */
+    void plus(Canvas c, float x, float y, float size, int colour, float alpha) {
+        pen(size * 0.34f, colour, alpha);
+        float s = size * 0.33f;
+        c.drawLine(x - s, y, x + s, y, line);
+        c.drawLine(x, y - s, x, y + s, line);
+    }
+
+    /** A drive: a short cylinder. */
+    void drive(Canvas c, float x, float y, float size, int colour, float alpha) {
+        pen(0, colour, alpha);
+        float w = size * 0.5f, h = size * 0.36f, e = size * 0.14f;
+        r.set(x - w, y - h, x + w, y + h);
+        c.drawRoundRect(r, w, e * 1.4f, fill);
+        pen(size * 0.06f, Color.BLACK, alpha * 0.6f);
+        r.set(x - w, y - h, x + w, y - h + 2 * e);
+        c.drawArc(r, 0, 180, false, line);
+    }
+
+    /** A battery, its charge (0 to 1) filled in; a negative charge draws it empty. */
+    void battery(Canvas c, float x, float y, float w, float charge, int colour, float alpha) {
+        float h = w * 0.55f;
+        pen(w * 0.09f, colour, alpha);
+        r.set(x - w / 2, y - h / 2, x + w / 2 - w * 0.1f, y + h / 2);
+        c.drawRoundRect(r, w * 0.08f, w * 0.08f, line);
+        c.drawRect(x + w / 2 - w * 0.06f, y - h * 0.22f, x + w / 2, y + h * 0.22f, fill);
+        if (charge > 0) {
+            float in = w * 0.12f;
+            c.drawRect(r.left + in, r.top + in, r.left + in + (r.width() - 2 * in) * Math.min(1, charge), r.bottom - in, fill);
+        }
+    }
+
+    /** Two people, for friends. */
+    void people(Canvas c, float x, float y, float size, int colour, float alpha) {
+        pen(0, colour, alpha);
+        float s = size / 2;
+        c.drawCircle(x - s * 0.3f, y - s * 0.35f, s * 0.3f, fill);
+        r.set(x - s * 0.9f, y + s * 0.05f, x + s * 0.3f, y + s * 0.95f);
+        c.drawRoundRect(r, s * 0.4f, s * 0.4f, fill);
+        c.drawCircle(x + s * 0.45f, y - s * 0.45f, s * 0.24f, fill);
+        r.set(x + s * 0.05f, y - s * 0.12f, x + s * 0.95f, y + s * 0.6f);
+        c.drawRoundRect(r, s * 0.3f, s * 0.3f, fill);
     }
 
     /** Eight dashes round a point, as a spinner: restarting. */

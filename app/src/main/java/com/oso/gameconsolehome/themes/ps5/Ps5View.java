@@ -36,6 +36,8 @@ final class Ps5View extends View {
     private final Settings settings;
     private final Library library;
     private final ControlCenter controlCenter;
+    private final Search search;
+    private final Profile profile;
     private final Rest rest;
     /** Which library is open: the games', else the media's. */
     private boolean gameLibrary;
@@ -62,7 +64,9 @@ final class Ps5View extends View {
         Ps5Ui ui = new Ps5Ui();
         settings = new Settings(type, ui, settingsListener);
         library = new Library(type, ui, home.tiles(), libraryListener);
-        controlCenter = new ControlCenter(type, ui, home.tiles(), c.getAssets(), worker, this::invalidate, controlListener);
+        controlCenter = new ControlCenter(type, ui, home.tiles(), controlListener);
+        search = new Search(type, ui, home.tiles(), homeListener);
+        profile = new Profile(type, ui, home.tiles(), homeListener);
         rest = new Rest(c.getAssets(), type, worker);
         setFocusable(true);
     }
@@ -75,6 +79,7 @@ final class Ps5View extends View {
         this.sortLabel = sortLabel;
         home.set(m);
         if (library.isOpen()) library.set(libraryItems(), sortLabel);
+        if (search.isOpen()) search.set(searchable());
         invalidate();
     }
 
@@ -91,7 +96,7 @@ final class Ps5View extends View {
         return out;
     }
 
-    /** The two things last opened, for the Control Center's cards. */
+    /** What was opened, the most recent first, for the Control Center's cards. */
     private List<Ps5Model.Item> recent() {
         List<Ps5Model.Item> out = new ArrayList<>();
         for (Ps5Model.Item it : model.all) if (it.lastOpened > 0) out.add(it);
@@ -99,10 +104,32 @@ final class Ps5View extends View {
         return out;
     }
 
+    /** Everything that opens, the most recently opened first (the sort is stable, so the rest keep their order). */
+    private List<Ps5Model.Item> searchable() {
+        List<Ps5Model.Item> out = new ArrayList<>();
+        for (Ps5Model.Item it : model.all) if (it.opens()) out.add(it);
+        out.sort((a, b) -> Long.compare(b.lastOpened, a.lastOpened));
+        return out;
+    }
+
+    void openSearch() {
+        if (model == null) return;
+        search.open(searchable());
+        invalidate();
+    }
+
+    void openProfile() {
+        profile.open();
+        invalidate();
+    }
+
     /** Back to the home from whatever page is open, as the Control Center's Home does. */
     void goHome() {
         settings.hide();
+        search.hide();
+        profile.hide();
         library.hide();
+        home.toRow();
         invalidate();
     }
 
@@ -155,6 +182,8 @@ final class Ps5View extends View {
             used = true;
         } else if (controlCenter.isOpen()) used = controlCenter.key(e);
         else if (settings.isOpen()) used = settings.key(e);
+        else if (search.isOpen()) used = search.key(e);
+        else if (profile.isOpen()) used = profile.key(e);
         else if (library.isOpen()) used = library.key(e);
         else if (k == KeyEvent.KEYCODE_SETTINGS) {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) settings.open();
@@ -196,6 +225,8 @@ final class Ps5View extends View {
             }
         }
         library.draw(c, now);
+        profile.draw(c, now);
+        search.draw(c, now);
         settings.draw(c, now);
         controlCenter.draw(c, now);
         // the clock stays bright over the Control Center's dimming
@@ -210,6 +241,7 @@ final class Ps5View extends View {
         c.restore();
         removeCallbacks(minute);
         if (t >= 0 || curtainMoving || home.animating(now) || library.animating() || settings.animating()
+                || search.animating() || profile.animating()
                 || controlCenter.animating() || rest.active()) postInvalidateOnAnimation();
         else postDelayed(minute, 60_000 - System.currentTimeMillis() % 60_000 + 50);
     }

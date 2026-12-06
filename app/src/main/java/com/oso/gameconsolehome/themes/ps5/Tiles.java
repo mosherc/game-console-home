@@ -37,12 +37,12 @@ final class Tiles {
     private final Executor worker;
     private final Runnable redraw;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Map<String, Bitmap> art = new HashMap<>();
+    private final Map<String, Bitmap> art = new HashMap<>(), backdrops = new HashMap<>();
     private final Map<Bitmap, BitmapShader> shaders = new HashMap<>();
     private final Paint plate = new Paint(Paint.ANTI_ALIAS_FLAG),
             picture = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Matrix matrix = new Matrix();
-    private final RectF r = new RectF();
+    private final RectF r = new RectF(), circle = new RectF();
 
     Tiles(Ps5Ui ui, AssetManager assets, Executor worker, Runnable redraw) {
         this.ui = ui;
@@ -101,22 +101,43 @@ final class Tiles {
         picture.setShader(null);
     }
 
+    /** A picture cut to a circle: gamer pictures. */
+    void circle(Canvas c, Bitmap b, float cx, float cy, float radius, float alpha) {
+        circle.set(cx - radius, cy - radius, cx + radius, cy + radius);
+        picture(c, b, circle, radius, alpha);
+    }
+
     /** The art pack's square tile for an item, decoded off the main thread; until then its icon shows. */
-    void load(Ps5Model.Item it) {
-        if (art.containsKey(it.key)) return;
-        art.put(it.key, null);
-        String path = Hero.ART + Hero.safe(it.key) + "/tile.png";
+    void load(Ps5Model.Item it) { fetch(art, it.key, "/tile.png", 1); }
+
+    /**
+     * The art pack's backdrop at half size, for the cards that show an item's picture (the Control Center's,
+     * Explore's); null until it's decoded, and for good when the pack has none.
+     */
+    Bitmap backdrop(Ps5Model.Item it) { return backdrop(it.key); }
+
+    Bitmap backdrop(String key) {
+        fetch(backdrops, key, "/bg.jpg", 2);
+        return backdrops.get(key);
+    }
+
+    private void fetch(Map<String, Bitmap> into, String key, String file, int sample) {
+        if (into.containsKey(key)) return;
+        into.put(key, null);
+        String path = Hero.ART + Hero.safe(key) + file;
         worker.execute(() -> {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = sample;
             Bitmap b = null;
             try (InputStream in = assets.open(path)) {
-                b = BitmapFactory.decodeStream(in);
+                b = BitmapFactory.decodeStream(in, null, o);
             } catch (IOException ignored) {
-                // no tile in the pack: the icon stands in
+                // not in the pack: whatever stands in for it shows
             }
             if (b == null) return;
             Bitmap done = b;
             main.post(() -> {
-                art.put(it.key, done);
+                into.put(key, done);
                 redraw.run();
             });
         });
