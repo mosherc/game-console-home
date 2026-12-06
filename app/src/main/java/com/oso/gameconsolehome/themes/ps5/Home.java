@@ -18,15 +18,12 @@ import java.util.concurrent.Executor;
  * buttons and the bar.
  */
 final class Home {
-    enum Sound { MOVE, SELECT, BACK, TAB, TOAST }
+    enum Sound { MOVE, SELECT, BACK, TAB, TOAST, MENU_OPEN, MENU_CLOSE }
 
-    interface Listener {
-        void sound(Sound s);
-
+    interface Listener extends Options.Actor {
         /** The tile's main button: open it, or for Explore and the libraries their page. */
         void open(Ps5Model.Item it);
 
-        void options(Ps5Model.Item it);
 
         /** Search, settings or the profile, chosen on the bar (TopBar.SEARCH and so on). */
         void bar(int element);
@@ -56,10 +53,14 @@ final class Home {
     private static final float CARD_T = 983, CARD_W = 503, CARD_PITCH = 536, CARD_RADIUS = 16;
     private static final int CARDS = 3;
     private static final int BADGE_INK = Color.rgb(24, 24, 27);
+    /** The options menu: right of the selected tile, level with its top; or over the "..." button. */
+    private static final float MENU_GAP = 26, MENU_OVER_BUTTON = 16;
 
     private final Ps5Ui ui = new Ps5Ui();
     private final Hero hero;
+    private final Panel menu;
     private final TileRow row;
+    private final Tiles tiles;
     private final TopBar bar;
     private final Listener listener;
     private final Paint label, badge, buttonText, buttonFocused, chip;
@@ -75,10 +76,13 @@ final class Home {
     private long toastAt;
     private boolean welcomed;
 
+    Tiles tiles() { return tiles; }
+
     Home(Context c, Ps5Type type, Executor worker, Runnable redraw, Listener listener) {
         this.listener = listener;
         hero = new Hero(c.getAssets(), type, ui, worker, redraw);
-        row = new TileRow(ui, c.getAssets(), worker, redraw);
+        tiles = new Tiles(ui, c.getAssets(), worker, redraw);
+        row = new TileRow(ui, tiles, redraw);
         bar = new TopBar(c, type, ui);
         label = Ps5Type.style(type.light, 30, Color.WHITE);
         badge = Ps5Type.style(type.medium, 18, BADGE_INK);
@@ -87,6 +91,7 @@ final class Home {
         buttonFocused = new Paint(buttonText);
         buttonFocused.setColor(Color.BLACK);
         chip = Ps5Type.style(type.medium, 20, Color.WHITE);
+        menu = new Panel(type, ui);
         rowFade.set(1);
     }
 
@@ -136,7 +141,7 @@ final class Home {
 
     /** Something is moving, so the screen needs drawing again next frame. */
     boolean animating(long now) {
-        return row.animating() || hero.animating() || rowFade.value != rowFade.to
+        return row.animating() || hero.animating() || menu.animating() || rowFade.value != rowFade.to
                 || (toast != null && now - toastAt < TOAST_SECONDS * 1000);
     }
 
@@ -153,9 +158,10 @@ final class Home {
         chips(c, it, heroA);
         rowFade.step(now);
         row.draw(c, now, t, focus == Focus.ROW, rowFade.value);
-        label(c, it, heroA * rowFade.value);
+        // the menu takes the name's place beside the tile
+        label(c, it, heroA * rowFade.value * (1 - menu.shown()));
         bar.draw(c, tab, focus == Focus.BAR ? barFocus : -1, barA);
-        drawToast(c, now, t);
+        menu.draw(c, now);
     }
 
     /** How far into a step of the entrance (eased), or 1 with no entrance playing. */
@@ -179,7 +185,7 @@ final class Home {
         float h = BUTTON_B - BUTTON_T;
         ui.box(c, BUTTON_L, BUTTON_T, BUTTON_L + BUTTON_W, BUTTON_B, h / 2, main ? Ps5Ui.GLASS_FOCUS : Ps5Ui.GLASS, a);
         Ps5Type.text(c, mainLabel(it), BUTTON_L + BUTTON_W / 2, BUTTON_BASELINE, main ? buttonFocused : buttonText, a);
-        if (!hasOptions(it)) return;
+        if (!Options.has(it)) return;
         boolean dots = on && button == 1;
         float l = BUTTON_L + BUTTON_W + BUTTON_GAP;
         ui.box(c, l, BUTTON_T, l + h, BUTTON_B, h / 2, dots ? Ps5Ui.GLASS_FOCUS : Ps5Ui.GLASS, a);
@@ -189,8 +195,6 @@ final class Home {
     private static String mainLabel(Ps5Model.Item it) {
         return (it.kind == Ps5Model.Kind.APP || it.kind == Ps5Model.Kind.INPUT) && it.game ? "Play Game" : "Open";
     }
-
-    private static boolean hasOptions(Ps5Model.Item it) { return it.kind == Ps5Model.Kind.APP; }
 
     private void chips(Canvas c, Ps5Model.Item it, float a) {
         if (a <= 0 || !it.opens() || it.lastOpened <= 0) return;
@@ -231,7 +235,8 @@ final class Home {
         Ps5Type.text(c, Ps5Type.fit(it.label, label, LABEL_MAX), x, LABEL_BASELINE, label, a);
     }
 
-    private void drawToast(Canvas c, long now, float t) {
+    /** The toast at the top right, drawn by the view over everything else so it shows over any page. */
+    void drawToast(Canvas c, long now, float t) {
         if (t >= 0) {
             float a = t < TOAST_OUT ? Boot.clamp((t - TOAST_IN) / TOAST_FADE_IN, 0, 1)
                     : 1 - Boot.clamp((t - TOAST_OUT) / TOAST_FADE_OUT, 0, 1);
@@ -256,6 +261,7 @@ final class Home {
     boolean key(KeyEvent e) {
         if (model == null) return false;
         if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
+        if (menu.isOpen()) return menu.key(e);
         int k = e.getKeyCode();
         if (k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_BUTTON_R1) {
             if (e.getRepeatCount() == 0) switchTab(k == KeyEvent.KEYCODE_BUTTON_L1 ? TopBar.GAMES : TopBar.MEDIA);
@@ -284,7 +290,7 @@ final class Home {
         } else if (ok(k)) {
             open(it);
         } else if (options(k)) {
-            if (hasOptions(it)) listener.options(it);
+            if (Options.has(it)) openMenu(it, false);
         } else {
             return back(k);
         }
@@ -294,13 +300,13 @@ final class Home {
     private boolean buttonKey(int k) {
         Ps5Model.Item it = selected();
         if (k == KeyEvent.KEYCODE_DPAD_LEFT && button == 1) moveButton(0);
-        else if (k == KeyEvent.KEYCODE_DPAD_RIGHT && button == 0 && hasOptions(it)) moveButton(1);
+        else if (k == KeyEvent.KEYCODE_DPAD_RIGHT && button == 0 && Options.has(it)) moveButton(1);
         else if (k == KeyEvent.KEYCODE_DPAD_UP || back(k)) focus(Focus.ROW);
         else if (ok(k)) {
             if (button == 0) open(it);
-            else listener.options(it);
+            else openMenu(it, true);
         } else if (options(k)) {
-            if (hasOptions(it)) listener.options(it);
+            if (Options.has(it)) openMenu(it, true);
         } else {
             return k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_DPAD_DOWN;
         }
@@ -357,6 +363,11 @@ final class Home {
         listener.sound(Sound.TAB);
     }
 
+    private void openMenu(Ps5Model.Item it, boolean fromButton) {
+        if (fromButton) Options.open(menu, it, listener, BUTTON_L + BUTTON_W + BUTTON_GAP, BUTTON_T - MENU_OVER_BUTTON, true);
+        else Options.open(menu, it, listener, row.labelX() - TileRow.SEL_GAP + MENU_GAP, TileRow.TOP, false);
+    }
+
     private void open(Ps5Model.Item it) {
         listener.sound(Sound.SELECT);
         listener.open(it);
@@ -367,10 +378,10 @@ final class Home {
                 || k == KeyEvent.KEYCODE_NUMPAD_ENTER || k == KeyEvent.KEYCODE_BUTTON_A;
     }
 
-    private static boolean back(int k) { return k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_BUTTON_B; }
+    static boolean back(int k) { return k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_BUTTON_B; }
 
     /** The Options button: the controller's Start, a remote's menu key, or X on a keyboard. */
-    private static boolean options(int k) {
+    static boolean options(int k) {
         return k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_BUTTON_X;
     }
 }

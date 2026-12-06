@@ -1,0 +1,120 @@
+package com.oso.gameconsolehome.themes.ps5;
+
+import android.content.res.AssetManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.BitmapShader;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.os.Handler;
+import android.os.Looper;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.Executor;
+
+/**
+ * Draws an item as the PS5's rounded square tile, wherever it shows (the home's row, the libraries): the art
+ * pack's square picture where it has one, else the item's icon on a dark plate, or the console's own glyph for
+ * Explore, the libraries and the TV.
+ */
+final class Tiles {
+    /** The corner radius, as a share of the tile's side. */
+    static final float RADIUS = 0.115f;
+    /** Dark tile under an icon. */
+    private static final int PLATE = Color.argb(215, 28, 28, 31);
+    /** The side the glyphs are drawn for at scale 1. */
+    private static final float GLYPH_BASE = 106;
+
+    private final Ps5Ui ui;
+    private final AssetManager assets;
+    private final Executor worker;
+    private final Runnable redraw;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Map<String, Bitmap> art = new HashMap<>();
+    private final Map<Bitmap, BitmapShader> shaders = new HashMap<>();
+    private final Paint plate = new Paint(Paint.ANTI_ALIAS_FLAG),
+            picture = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Matrix matrix = new Matrix();
+    private final RectF r = new RectF();
+
+    Tiles(Ps5Ui ui, AssetManager assets, Executor worker, Runnable redraw) {
+        this.ui = ui;
+        this.assets = assets;
+        this.worker = worker;
+        this.redraw = redraw;
+        plate.setColor(PLATE);
+    }
+
+    void draw(Canvas c, Ps5Model.Item it, float left, float top, float s, float alpha) {
+        load(it);
+        float radius = s * RADIUS;
+        r.set(left, top, left + s, top + s);
+        Bitmap b = art.get(it.key);
+        // a game's icon is its cover art, filling the tile as the console's covers do
+        if (b == null && it.game && it.icon != null) b = it.icon;
+        if (b != null) {
+            picture(c, b, r, radius, alpha);
+            return;
+        }
+        plate.setAlpha(Math.round(Color.alpha(PLATE) * alpha));
+        c.drawRoundRect(r, radius, radius, plate);
+        float cx = left + s / 2, cy = top + s / 2, k = s / GLYPH_BASE;
+        switch (it.kind) {
+            case EXPLORE: ui.compass(c, cx, cy, 52 * k, Color.WHITE, alpha); break;
+            case LIBRARY: ui.library(c, cx, cy, k, Color.WHITE, alpha); break;
+            case INPUT:
+            case LIVE_TV: ui.tv(c, cx, cy, 54 * k, Color.WHITE, alpha); break;
+            default:
+                if (it.icon != null) {
+                    float inset = s * 0.12f;
+                    r.inset(inset, inset);
+                    picture(c, it.icon, r, radius * 0.6f, alpha);
+                }
+        }
+    }
+
+    /** A bitmap filling a rounded rectangle, through a shader so the corners are cut cleanly. */
+    void picture(Canvas c, Bitmap b, RectF dst, float radius, float alpha) {
+        BitmapShader sh = shaders.get(b);
+        if (sh == null) {
+            sh = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            shaders.put(b, sh);
+        }
+        float s = Math.max(dst.width() / b.getWidth(), dst.height() / b.getHeight());
+        matrix.setScale(s, s);
+        matrix.postTranslate(dst.centerX() - b.getWidth() * s / 2, dst.centerY() - b.getHeight() * s / 2);
+        sh.setLocalMatrix(matrix);
+        picture.setShader(sh);
+        picture.setAlpha(Math.round(255 * alpha));
+        c.drawRoundRect(dst, radius, radius, picture);
+        picture.setShader(null);
+    }
+
+    /** The art pack's square tile for an item, decoded off the main thread; until then its icon shows. */
+    void load(Ps5Model.Item it) {
+        if (art.containsKey(it.key)) return;
+        art.put(it.key, null);
+        String path = Hero.ART + Hero.safe(it.key) + "/tile.png";
+        worker.execute(() -> {
+            Bitmap b = null;
+            try (InputStream in = assets.open(path)) {
+                b = BitmapFactory.decodeStream(in);
+            } catch (IOException ignored) {
+                // no tile in the pack: the icon stands in
+            }
+            if (b == null) return;
+            Bitmap done = b;
+            main.post(() -> {
+                art.put(it.key, done);
+                redraw.run();
+            });
+        });
+    }
+}

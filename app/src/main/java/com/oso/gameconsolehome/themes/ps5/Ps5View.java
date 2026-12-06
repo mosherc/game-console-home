@@ -10,6 +10,8 @@ import android.view.View;
 
 import com.oso.gameconsolehome.core.Tween;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -32,6 +34,11 @@ final class Ps5View extends View {
     private final Boot boot;
     private final Home home;
     private final Settings settings;
+    private final Library library;
+    /** Which library is open: the games', else the media's. */
+    private boolean gameLibrary;
+    private Ps5Model model;
+    private String sortLabel = "";
     /** Decodes art off the main thread. */
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Paint shade = new Paint();
@@ -43,17 +50,41 @@ final class Ps5View extends View {
     /** Black over everything: launching, coming back from an app, the screen saver. */
     final Tween curtain = new Tween();
 
-    Ps5View(Context c, Listener l, Home.Listener homeListener, Settings.Listener settingsListener) {
+    Ps5View(Context c, Listener l, Home.Listener homeListener, Settings.Listener settingsListener, Library.Listener libraryListener) {
         super(c);
         listener = l;
         Ps5Type type = new Ps5Type(c.getAssets());
         boot = new Boot(c.getAssets(), type);
         home = new Home(c, type, worker, this::invalidate, homeListener);
-        settings = new Settings(type, new Ps5Ui(), settingsListener);
+        Ps5Ui ui = new Ps5Ui();
+        settings = new Settings(type, ui, settingsListener);
+        library = new Library(type, ui, home.tiles(), libraryListener);
         setFocusable(true);
     }
 
     Home home() { return home; }
+
+    /** New contents: the home's rows, and the library if one is open. */
+    void setModel(Ps5Model m, String sortLabel) {
+        model = m;
+        this.sortLabel = sortLabel;
+        home.set(m);
+        if (library.isOpen()) library.set(libraryItems(), sortLabel);
+        invalidate();
+    }
+
+    void openLibrary(boolean games) {
+        gameLibrary = games;
+        library.open(games ? "Game Library" : "Media Library", libraryItems(), sortLabel);
+        invalidate();
+    }
+
+    /** The row's own tiles without Explore and the library itself. */
+    private List<Ps5Model.Item> libraryItems() {
+        List<Ps5Model.Item> out = new ArrayList<>();
+        for (Ps5Model.Item it : gameLibrary ? model.games : model.media) if (it.opens()) out.add(it);
+        return out;
+    }
 
     void release() { worker.shutdownNow(); }
 
@@ -88,6 +119,7 @@ final class Ps5View extends View {
         }
         boolean used;
         if (settings.isOpen()) used = settings.key(e);
+        else if (library.isOpen()) used = library.key(e);
         else if (e.getKeyCode() == KeyEvent.KEYCODE_SETTINGS) {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) settings.open();
             used = true;
@@ -127,7 +159,9 @@ final class Ps5View extends View {
                 c.restoreToCount(saved);
             }
         }
+        library.draw(c, now);
         settings.draw(c, now);
+        home.drawToast(c, now, t);
         boolean curtainMoving = curtain.step(now);
         if (curtain.value > 0) {
             shade.setColor(Color.argb(Math.round(255 * curtain.value), 0, 0, 0));
@@ -135,7 +169,7 @@ final class Ps5View extends View {
         }
         c.restore();
         removeCallbacks(minute);
-        if (t >= 0 || curtainMoving || home.animating(now) || settings.animating()) postInvalidateOnAnimation();
+        if (t >= 0 || curtainMoving || home.animating(now) || library.animating() || settings.animating()) postInvalidateOnAnimation();
         else postDelayed(minute, 60_000 - System.currentTimeMillis() % 60_000 + 50);
     }
 }

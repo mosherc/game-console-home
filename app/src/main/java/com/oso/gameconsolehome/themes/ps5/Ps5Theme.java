@@ -35,7 +35,7 @@ public final class Ps5Theme implements Theme {
     private Music music;
     /** Opens of what the launcher doesn't record itself: the inputs and Live TV. */
     private AppHistory history;
-    private int tabSound, toastSound;
+    private int tabSound, toastSound, menuOpenSound, menuCloseSound;
     private final Idle idle = new Idle(10 * 60_000);
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean shown, inIntro, launching;
@@ -51,17 +51,18 @@ public final class Ps5Theme implements Theme {
         sfx = new Sfx(c, R.raw.ps5_move, R.raw.ps5_enter, R.raw.ps5_back, R.raw.ps5_boot);
         tabSound = sfx.load(R.raw.ps5_space);
         toastSound = sfx.load(R.raw.ps5_toast);
+        menuOpenSound = sfx.load(R.raw.ps5_option_open);
+        menuCloseSound = sfx.load(R.raw.ps5_option_close);
         music = new Music(c, MUSIC_VOLUME, 2500);
         history = new AppHistory(c);
-        view = new Ps5View(c, this::endIntro, homeListener, settingsListener);
+        view = new Ps5View(c, this::endIntro, homeListener, settingsListener, libraryListener);
         rebuild();
         return view;
     }
 
     private void rebuild() {
         if (view == null || host == null) return;
-        view.home().set(Ps5Model.build(host.catalog(), host.hiddenApps(), history, host.appSort()));
-        view.invalidate();
+        view.setModel(Ps5Model.build(host.catalog(), host.hiddenApps(), history, host.appSort()), host.appSort().label);
     }
 
     private void sound(Home.Sound s) {
@@ -70,6 +71,8 @@ public final class Ps5Theme implements Theme {
             case SELECT: sfx.select(); break;
             case BACK: sfx.back(); break;
             case TAB: sfx.play(tabSound); break;
+            case MENU_OPEN: sfx.play(menuOpenSound); break;
+            case MENU_CLOSE: sfx.play(menuCloseSound); break;
             default: sfx.play(toastSound);
         }
     }
@@ -80,14 +83,12 @@ public final class Ps5Theme implements Theme {
         @Override
         public void open(Ps5Model.Item it) {
             if (it.opens()) launch(it);
-            // Explore and the libraries get their pages with the rest of the console's screens
+            else if (it.kind == Ps5Model.Kind.LIBRARY) view.openLibrary(it.key.equals(Ps5Model.GAME_LIBRARY));
         }
 
         @Override
-        public void options(Ps5Model.Item it) {
-            if (it.pkg == null) return;
-            // the console's options menu comes with its other panels; until then, the shared action that fits
-            AppActions.run(AppActions.INFO, it.pkg, it.label, host, feedback);
+        public void act(Ps5Model.Item it, String choice) {
+            if (it.pkg != null) AppActions.run(choice, it.pkg, it.label, host, feedback);
         }
 
         @Override
@@ -97,6 +98,18 @@ public final class Ps5Theme implements Theme {
     };
 
     private final Ps5Settings settingsListener = new Ps5Settings();
+
+    private final Library.Listener libraryListener = new Library.Listener() {
+        @Override public void sound(Home.Sound s) { Ps5Theme.this.sound(s); }
+
+        @Override public void act(Ps5Model.Item it, String choice) { homeListener.act(it, choice); }
+
+        @Override public void open(Ps5Model.Item it) { launch(it); }
+
+        @Override public void search() { homeListener.bar(TopBar.SEARCH); }
+
+        @Override public void cycleSort() { settingsListener.cycleSort(); }
+    };
 
     /** The settings panel's link to the launcher. */
     private final class Ps5Settings implements com.oso.gameconsolehome.themes.ps5.Settings.Listener {
@@ -113,6 +126,19 @@ public final class Ps5Theme implements Theme {
         @Override public AppHistory.SortMode appSort() { return host.appSort(); }
 
         @Override public void cycleSort() { host.setAppSort(host.appSort().next()); }
+
+        @Override public int hiddenApps() { return host.hiddenApps().count(); }
+
+        @Override
+        public void showHiddenApps() {
+            if (host.hiddenApps().count() == 0) {
+                say("No apps are hidden.");
+                return;
+            }
+            host.hiddenApps().showAll();
+            rebuild();
+            say("Hidden apps are shown again.");
+        }
 
         @Override
         public void openTvSettings() {

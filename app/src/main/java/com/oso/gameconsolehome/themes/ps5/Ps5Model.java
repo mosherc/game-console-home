@@ -42,7 +42,7 @@ final class Ps5Model {
         boolean opens() { return kind == Kind.APP || kind == Kind.INPUT || kind == Kind.LIVE_TV; }
     }
 
-    static final String LIVE_TV_KEY = "live_tv";
+    static final String LIVE_TV_KEY = "live_tv", GAME_LIBRARY = "game_library", MEDIA_LIBRARY = "media_library";
 
     final List<Item> games = new ArrayList<>(), media = new ArrayList<>();
     /** Every app and input, for the libraries. */
@@ -95,9 +95,9 @@ final class Ps5Model {
         m.all.sort(order);
         m.games.add(new Item(Kind.EXPLORE, "explore", "Explore"));
         m.games.addAll(games);
-        m.games.add(new Item(Kind.LIBRARY, "game_library", "Game Library"));
+        m.games.add(new Item(Kind.LIBRARY, GAME_LIBRARY, "Game Library"));
         m.media.addAll(media);
-        m.media.add(new Item(Kind.LIBRARY, "media_library", "Media Library"));
+        m.media.add(new Item(Kind.LIBRARY, MEDIA_LIBRARY, "Media Library"));
         return m;
     }
 

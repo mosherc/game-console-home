@@ -13,7 +13,7 @@ import java.util.List;
 
 /**
  * The launcher's settings in the PS5's list style, over a darkened home: which console theme, how apps are
- * sorted, and the TV's own settings. Theme opens a second list of every theme.
+ * sorted, showing hidden apps again, and the TV's own settings. Theme opens a second list of every theme.
  */
 final class Settings {
     interface Listener {
@@ -33,9 +33,13 @@ final class Settings {
         void cycleSort();
 
         void openTvSettings();
+
+        int hiddenApps();
+
+        void showHiddenApps();
     }
 
-    private static final int THEME = 0, SORT = 1, TV = 2, ROWS = 3;
+    private static final int THEME = 0, SORT = 1, HIDDEN = 2, TV = 3, ROWS = 4;
     private static final float LEFT = 172, TITLE_BASELINE = 170, ROW_TOP = 240, ROW_H = 84, ROW_W = 1000, ROW_RADIUS = 14;
     private static final float TEXT_PAD = 32, ROW_BASELINE = 54, HINT_BASELINE = 1010;
     /** Lines that fit above the hint; a longer list scrolls with the focus. */
@@ -95,6 +99,8 @@ final class Settings {
         } else {
             row(c, THEME, THEME, "Theme", activeTitle(), a);
             row(c, SORT, SORT, "App Sort", listener.appSort().label, a);
+            int hidden = listener.hiddenApps();
+            row(c, HIDDEN, HIDDEN, "Hidden Apps", hidden == 0 ? "None" : String.valueOf(hidden), a);
             row(c, TV, TV, "TV Settings", null, a);
         }
         Ps5Type.text(c, themes ? "OK: Switch    Back: Settings" : "OK: Select    Back: Close", LEFT, HINT_BASELINE, hint, a);
@@ -154,6 +160,9 @@ final class Settings {
                 break;
             case SORT:
                 listener.cycleSort();
+                break;
+            case HIDDEN:
+                listener.showHiddenApps();
                 break;
             default:
                 listener.openTvSettings();

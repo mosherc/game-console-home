@@ -88,6 +88,15 @@ final class Ps5Ui {
         c.drawPath(path, fill);
     }
 
+    /** Sort: an arrow pointing down beside three lines, each shorter than the last, 44 px across. */
+    void sort(Canvas c, float x, float y, int colour, float alpha) {
+        pen(4, colour, alpha);
+        c.drawLine(x - 12, y - 13, x - 12, y + 12, line);
+        c.drawLine(x - 19, y + 5, x - 12, y + 12, line);
+        c.drawLine(x - 5, y + 5, x - 12, y + 12, line);
+        for (int i = 0; i < 3; i++) c.drawLine(x - 1, y - 10 + i * 9, x + 17 - i * 5, y - 10 + i * 9, line);
+    }
+
     /** Three dots, for the options button. */
     void dots(Canvas c, float x, float y, int colour, float alpha) {
         pen(0, colour, alpha);
