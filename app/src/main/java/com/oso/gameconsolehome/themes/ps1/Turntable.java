@@ -10,6 +10,7 @@ import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.RadialGradient;
+import android.graphics.Rect;
 import android.graphics.Shader;
 
 /**
@@ -33,6 +34,8 @@ final class Turntable {
     private final Paint layer = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG), fade = new Paint();
     private float fadeFor = -1;
+    private final Rect visible = new Rect();
+    private Bitmap visibleOf;
     // the pose of the picture being drawn
     private float w, h, d, cosYaw, sinYaw, cosTilt, sinTilt, cx, top;
 
@@ -51,8 +54,9 @@ final class Turntable {
      * reflection below the floor, reaching down reflectH.
      */
     void draw(Canvas c, Bitmap b, float cx, float floorY, float maxW, float maxH, float depth, float degrees, boolean reflect, float reflectH) {
-        float s = Math.min(maxW / b.getWidth(), maxH / b.getHeight());
-        pose(b.getWidth() * s, b.getHeight() * s, Math.max(6, b.getWidth() * s * depth), degrees, cx, floorY);
+        Rect r = visible(b);
+        float s = Math.min(maxW / r.width(), maxH / r.height());
+        pose(r.width() * s, r.height() * s, Math.max(6, r.width() * s * depth), degrees, cx, floorY);
         // a soft shadow where it stands
         float spread = w * 0.55f;
         shadow.setShader(new RadialGradient(cx, floorY, spread, Color.argb(150, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP));
@@ -61,19 +65,21 @@ final class Turntable {
         c.drawCircle(cx, floorY, spread, shadow);
         c.restore();
         if (reflect) {
-            int saved = c.saveLayer(cx - maxW, floorY, cx + maxW, floorY + reflectH, null);
-            c.save();
-            c.scale(1, -1, 0, floorY);
-            layers(c, b);
-            c.restore();
+            // the floor mirrors it: the picture turned upside down below the floor in 3D, seen by the same
+            // camera, at half strength near the floor and fading out. It meets the picture along its bottom
+            // edge, which recedes above the floor line as it turns, so it starts from the footprint's far side.
+            float from = footTop();
+            int saved = c.saveLayer(cx - maxW, from, cx + maxW, floorY + reflectH, null);
+            c.clipRect(cx - maxW, from, cx + maxW, floorY + reflectH);
+            layers(c, b, true);
             if (reflectH != fadeFor) {
                 fadeFor = reflectH;
-                fade.setShader(new LinearGradient(0, floorY, 0, floorY + reflectH, Color.argb(110, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP));
+                fade.setShader(new LinearGradient(0, floorY, 0, floorY + reflectH, Color.argb(150, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP));
             }
-            c.drawRect(cx - maxW, floorY, cx + maxW, floorY + reflectH, fade);
+            c.drawRect(cx - maxW, from, cx + maxW, floorY + reflectH, fade);
             c.restoreToCount(saved);
         }
-        layers(c, b);
+        layers(c, b, false);
     }
 
     private void pose(float w, float h, float d, float degrees, float cx, float floorY) {
@@ -92,6 +98,16 @@ final class Turntable {
         top = floorY - p[1];
     }
 
+    /** The highest point on screen of where the picture meets the floor. */
+    private float footTop() {
+        float min = Float.MAX_VALUE;
+        for (int i = 0; i < 4; i++) {
+            project(i < 2 ? -w / 2 : w / 2, h / 2, i % 2 == 0 ? -d / 2 : d / 2);
+            min = Math.min(min, p[1]);
+        }
+        return min;
+    }
+
     /** A point of the picture (x right, y down, z away, from its centre) on screen, into p. */
     private void project(float x, float y, float z) {
         float x1 = x * cosYaw + z * sinYaw, z1 = -x * sinYaw + z * cosYaw;
@@ -102,27 +118,32 @@ final class Turntable {
         p[2] = z2;
     }
 
-    /** The picture's layers, the far side first; the outer two in full light, the inner ones as its dark edge. */
-    private void layers(Canvas c, Bitmap b) {
+    /**
+     * The picture's layers, the far side first; the nearest in full light, the rest as its dark edge. mirrored
+     * draws its reflection: the same layers turned over about the floor (y = h/2) before the camera sees them.
+     */
+    private void layers(Canvas c, Bitmap b, boolean mirrored) {
+        float top = mirrored ? 1.5f * h : -h / 2, bottom = h / 2;
         // which side faces us: the front (z = -d/2) when the turned normal points at the camera
         boolean frontFacing = cosYaw >= 0;
         int n = Math.max(2, Math.round(d * LAYERS_PER_PX));
         float faceLight = 0.5f + 0.5f * Math.abs(cosYaw), edgeLight = 0.25f + 0.3f * Math.abs(sinYaw);
         // seen from behind, the picture is flipped so it reads the right way round
         boolean flip = !frontFacing;
-        src[0] = flip ? b.getWidth() : 0; src[1] = 0;
-        src[2] = flip ? 0 : b.getWidth(); src[3] = 0;
-        src[4] = flip ? 0 : b.getWidth(); src[5] = b.getHeight();
-        src[6] = flip ? b.getWidth() : 0; src[7] = b.getHeight();
+        Rect r = visible(b);
+        src[0] = flip ? r.right : r.left; src[1] = r.top;
+        src[2] = flip ? r.left : r.right; src[3] = r.top;
+        src[4] = flip ? r.left : r.right; src[5] = r.bottom;
+        src[6] = flip ? r.right : r.left; src[7] = r.bottom;
         int lastLight = -1;
         for (int i = 0; i < n; i++) {
             // far to near
             float t = i / (float) (n - 1);
             float z = (frontFacing ? 0.5f - t : t - 0.5f) * d;
-            corner(0, -w / 2, -h / 2, z);
-            corner(1, w / 2, -h / 2, z);
-            corner(2, w / 2, h / 2, z);
-            corner(3, -w / 2, h / 2, z);
+            corner(0, -w / 2, top, z);
+            corner(1, w / 2, top, z);
+            corner(2, w / 2, bottom, z);
+            corner(3, -w / 2, bottom, z);
             if (!map.setPolyToPoly(src, 0, dst, 0, 4)) continue;
             boolean outer = i == 0 || i == n - 1;
             int v = Math.round(255 * (outer && i == n - 1 ? faceLight : edgeLight));
@@ -135,6 +156,30 @@ final class Turntable {
             c.drawBitmap(b, 0, 0, layer);
             c.restore();
         }
+    }
+
+    /**
+     * The part of the picture that shows (inside its transparent margins), so it stands on its visible
+     * bottom edge rather than floating above the floor by its padding. Worked out once per picture.
+     */
+    private Rect visible(Bitmap b) {
+        if (b == visibleOf) return visible;
+        visibleOf = b;
+        int w = b.getWidth(), h = b.getHeight(), step = Math.max(1, Math.max(w, h) / 128);
+        int left = w, top = h, right = -1, bottom = -1;
+        for (int y = 0; y < h; y += step) {
+            for (int x = 0; x < w; x += step) {
+                if (Color.alpha(b.getPixel(x, y)) > 128) {
+                    left = Math.min(left, x);
+                    right = Math.max(right, x);
+                    top = Math.min(top, y);
+                    bottom = Math.max(bottom, y);
+                }
+            }
+        }
+        if (right < 0) visible.set(0, 0, w, h);
+        else visible.set(left, top, Math.min(w, right + step), Math.min(h, bottom + step));
+        return visible;
     }
 
     private void corner(int k, float x, float y, float z) {

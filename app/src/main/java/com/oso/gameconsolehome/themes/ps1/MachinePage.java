@@ -48,6 +48,8 @@ final class MachinePage implements Page {
             return;
         }
         App a = apps.get(at);
+        // under the strip's text, which the reflection runs behind as the car's does
+        picture(c, a, now);
         PixelText px = gt.pixel;
         px.begin();
         px.text(Makers.publisher(a.pkg).toUpperCase(), 645, 200, 20, 1.25f, MAKER_RED, 0, Paint.Align.CENTER);
@@ -68,7 +70,6 @@ final class MachinePage implements Page {
         px.text(a.kind, 446, 666, 15, 1.2f, Color.rgb(10, 10, 10), 0, Paint.Align.CENTER);
         px.end(c);
         arrows(c);
-        picture(c, a, now);
     }
 
     private void arrows(Canvas c) {
@@ -91,7 +92,7 @@ final class MachinePage implements Page {
         Bitmap b = a.icon != null ? a.icon : a.banner;
         if (b == null) return;
         if (shownAt < 0) shownAt = now;
-        turntable.draw(c, b, 645, 595, 560, 220, 0.14f, Turntable.angle(shownAt, now), true, 95);
+        turntable.draw(c, b, 645, 556, 560, 200, 0.14f, Turntable.angle(shownAt, now), true, 135);
     }
 
     @Override
