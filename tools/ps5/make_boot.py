@@ -4,6 +4,8 @@
 - logo.png: the white PS logo as an alpha mask, cut from the 1 s frame at its 1080p size, so it lands pixel for pixel.
 - room.png: the light-shaft room the boot ends in (8.5 to 10.1 s), from the 10.0 s frame with its floating dust
   filtered out (the dust is drawn live). Saved small: it is all soft light, and the theme scales it up.
+- rest.jpg: the rest-mode screen's picture (the room with the console standing at the right), from the 79.0 s
+  frame with its text painted out (the theme sets it again). Full size: the console's edges are sharp.
 
 Needs ffmpeg on PATH (or FFMPEG set) and Pillow, numpy.
 """
@@ -45,7 +47,35 @@ def room():
     print('room.png', im.size)
 
 
+# the rest screen's two blocks of text, (left, top, right, bottom)
+REST_TEXT = (205, 405, 945, 690)
+
+
+def soften(x, radius):
+    """A gaussian blur of a float image (one or three channels), kept as floats."""
+    if x.ndim == 3:
+        return np.stack([soften(x[..., i], radius) for i in range(x.shape[-1])], -1)
+    return np.asarray(Image.fromarray(x.clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius)), np.float32)
+
+
+def rest():
+    a = np.asarray(frame(79.0)).astype(np.float32)
+    l, t, r, b = REST_TEXT
+    region = a[t:b, l:r]
+    # the letters are what stands well above the softly lit ground around them
+    text = (region.mean(-1) - soften(region, 20).mean(-1)) > 10
+    letters = np.asarray(Image.fromarray((text * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9)), np.float32) / 255
+    keep = 1 - letters
+    # fill them from what's around, weighted to the pixels that aren't letters (normalised convolution)
+    filled = soften(region * keep[..., None], 10) / np.maximum(soften(keep * 255, 10) / 255, 1e-3)[..., None]
+    a[t:b, l:r] = region * keep[..., None] + filled * letters[..., None]
+    im = Image.fromarray(a.clip(0, 255).astype(np.uint8))
+    im.save(os.path.join(OUT, 'rest.jpg'), quality=90, optimize=True)
+    print('rest.jpg', im.size)
+
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     logo()
     room()
+    rest()

@@ -79,9 +79,14 @@ final class Settings {
     }
 
     private void close() {
+        hide();
+        listener.back();
+    }
+
+    /** Leaves without a sound, when something else takes the screen. */
+    void hide() {
         open = false;
         fade.to(0, 200, new LinearInterpolator());
-        listener.back();
     }
 
     void draw(Canvas c, long now) {

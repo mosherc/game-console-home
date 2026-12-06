@@ -18,7 +18,7 @@ import java.util.concurrent.Executor;
  * buttons and the bar.
  */
 final class Home {
-    enum Sound { MOVE, SELECT, BACK, TAB, TOAST, MENU_OPEN, MENU_CLOSE }
+    enum Sound { MOVE, SELECT, BACK, TAB, TOAST, MENU_OPEN, MENU_CLOSE, CC_OPEN, CC_CLOSE }
 
     interface Listener extends Options.Actor {
         /** The tile's main button: open it, or for Explore and the libraries their page. */
@@ -234,6 +234,9 @@ final class Home {
         }
         Ps5Type.text(c, Ps5Type.fit(it.label, label, LABEL_MAX), x, LABEL_BASELINE, label, a);
     }
+
+    /** The clock alone, for pages that dim the home but keep the time bright (the Control Center). */
+    void drawClock(Canvas c, float alpha) { bar.clock(c, alpha); }
 
     /** The toast at the top right, drawn by the view over everything else so it shows over any page. */
     void drawToast(Canvas c, long now, float t) {

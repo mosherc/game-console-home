@@ -81,7 +81,10 @@ final class Tiles {
     }
 
     /** A bitmap filling a rounded rectangle, through a shader so the corners are cut cleanly. */
-    void picture(Canvas c, Bitmap b, RectF dst, float radius, float alpha) {
+    void picture(Canvas c, Bitmap b, RectF dst, float radius, float alpha) { picture(c, b, dst, radius, alpha, 0.5f); }
+
+    /** The same, cropped where it overflows to keep focusX (0 for its left edge, 1 its right) in view. */
+    void picture(Canvas c, Bitmap b, RectF dst, float radius, float alpha, float focusX) {
         BitmapShader sh = shaders.get(b);
         if (sh == null) {
             sh = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
@@ -89,7 +92,8 @@ final class Tiles {
         }
         float s = Math.max(dst.width() / b.getWidth(), dst.height() / b.getHeight());
         matrix.setScale(s, s);
-        matrix.postTranslate(dst.centerX() - b.getWidth() * s / 2, dst.centerY() - b.getHeight() * s / 2);
+        float spare = b.getWidth() * s - dst.width();
+        matrix.postTranslate(dst.left - spare * focusX, dst.centerY() - b.getHeight() * s / 2);
         sh.setLocalMatrix(matrix);
         picture.setShader(sh);
         picture.setAlpha(Math.round(255 * alpha));

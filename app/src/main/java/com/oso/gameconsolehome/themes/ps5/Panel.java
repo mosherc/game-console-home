@@ -80,9 +80,9 @@ final class Panel {
 
     Panel(Ps5Type type, Ps5Ui ui) {
         this.ui = ui;
-        title = Ps5Type.style(type.light, 27, Color.WHITE);
-        label = Ps5Type.style(type.light, 31, Color.WHITE);
-        desc = Ps5Type.style(type.light, 23, Color.argb(128, 255, 255, 255));
+        title = Ps5Type.style(type.light, 27, Color.argb(180, 255, 255, 255));
+        label = Ps5Type.style(type.light, 30, Color.WHITE);
+        desc = Ps5Type.style(type.light, 24, Color.argb(100, 255, 255, 255));
     }
 
     boolean isOpen() { return open; }
@@ -117,7 +117,7 @@ final class Panel {
         top = bottom - height();
     }
 
-    private void close() {
+    void close() {
         open = false;
         fade.to(0, 120, new LinearInterpolator());
     }

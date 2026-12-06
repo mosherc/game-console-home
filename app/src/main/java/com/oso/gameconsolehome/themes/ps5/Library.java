@@ -95,7 +95,8 @@ final class Library {
         scroll.to(target());
     }
 
-    private void close() {
+    void hide() {
+        if (menu.isOpen()) menu.close();
         open = false;
         fade.to(0, 200, new LinearInterpolator());
     }
@@ -171,7 +172,7 @@ final class Library {
         if (Home.back(k)) {
             if (e.getRepeatCount() == 0) {
                 listener.sound(Home.Sound.BACK);
-                close();
+                hide();
             }
             return true;
         }

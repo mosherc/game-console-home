@@ -35,6 +35,8 @@ final class Ps5View extends View {
     private final Home home;
     private final Settings settings;
     private final Library library;
+    private final ControlCenter controlCenter;
+    private final Rest rest;
     /** Which library is open: the games', else the media's. */
     private boolean gameLibrary;
     private Ps5Model model;
@@ -50,7 +52,8 @@ final class Ps5View extends View {
     /** Black over everything: launching, coming back from an app, the screen saver. */
     final Tween curtain = new Tween();
 
-    Ps5View(Context c, Listener l, Home.Listener homeListener, Settings.Listener settingsListener, Library.Listener libraryListener) {
+    Ps5View(Context c, Listener l, Home.Listener homeListener, Settings.Listener settingsListener, Library.Listener libraryListener,
+            ControlCenter.Listener controlListener) {
         super(c);
         listener = l;
         Ps5Type type = new Ps5Type(c.getAssets());
@@ -59,6 +62,8 @@ final class Ps5View extends View {
         Ps5Ui ui = new Ps5Ui();
         settings = new Settings(type, ui, settingsListener);
         library = new Library(type, ui, home.tiles(), libraryListener);
+        controlCenter = new ControlCenter(type, ui, home.tiles(), c.getAssets(), worker, this::invalidate, controlListener);
+        rest = new Rest(c.getAssets(), type, worker);
         setFocusable(true);
     }
 
@@ -84,6 +89,28 @@ final class Ps5View extends View {
         List<Ps5Model.Item> out = new ArrayList<>();
         for (Ps5Model.Item it : gameLibrary ? model.games : model.media) if (it.opens()) out.add(it);
         return out;
+    }
+
+    /** The two things last opened, for the Control Center's cards. */
+    private List<Ps5Model.Item> recent() {
+        List<Ps5Model.Item> out = new ArrayList<>();
+        for (Ps5Model.Item it : model.all) if (it.lastOpened > 0) out.add(it);
+        out.sort((a, b) -> Long.compare(b.lastOpened, a.lastOpened));
+        return out;
+    }
+
+    /** Back to the home from whatever page is open, as the Control Center's Home does. */
+    void goHome() {
+        settings.hide();
+        library.hide();
+        invalidate();
+    }
+
+    /** The rest mode screen; done runs once it has faded to black. */
+    void rest(Runnable done) {
+        controlCenter.close(false);
+        rest.start(SystemClock.uptimeMillis(), done);
+        invalidate();
     }
 
     void release() { worker.shutdownNow(); }
@@ -117,10 +144,19 @@ final class Ps5View extends View {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) skipIntro();
             return true;
         }
+        if (rest.active()) return true;
+        int k = e.getKeyCode();
         boolean used;
-        if (settings.isOpen()) used = settings.key(e);
+        if (ControlCenter.guide(k)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && model != null) {
+                if (controlCenter.isOpen()) controlCenter.close(true);
+                else controlCenter.open(recent());
+            }
+            used = true;
+        } else if (controlCenter.isOpen()) used = controlCenter.key(e);
+        else if (settings.isOpen()) used = settings.key(e);
         else if (library.isOpen()) used = library.key(e);
-        else if (e.getKeyCode() == KeyEvent.KEYCODE_SETTINGS) {
+        else if (k == KeyEvent.KEYCODE_SETTINGS) {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) settings.open();
             used = true;
         } else used = home.key(e);
@@ -161,7 +197,11 @@ final class Ps5View extends View {
         }
         library.draw(c, now);
         settings.draw(c, now);
+        controlCenter.draw(c, now);
+        // the clock stays bright over the Control Center's dimming
+        if (controlCenter.shown() > 0) home.drawClock(c, controlCenter.shown());
         home.drawToast(c, now, t);
+        rest.draw(c, now);
         boolean curtainMoving = curtain.step(now);
         if (curtain.value > 0) {
             shade.setColor(Color.argb(Math.round(255 * curtain.value), 0, 0, 0));
@@ -169,7 +209,8 @@ final class Ps5View extends View {
         }
         c.restore();
         removeCallbacks(minute);
-        if (t >= 0 || curtainMoving || home.animating(now) || library.animating() || settings.animating()) postInvalidateOnAnimation();
+        if (t >= 0 || curtainMoving || home.animating(now) || library.animating() || settings.animating()
+                || controlCenter.animating() || rest.active()) postInvalidateOnAnimation();
         else postDelayed(minute, 60_000 - System.currentTimeMillis() % 60_000 + 50);
     }
 }

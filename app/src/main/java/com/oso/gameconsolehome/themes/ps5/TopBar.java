@@ -57,8 +57,11 @@ final class TopBar {
         icon(c, SEARCH, SEARCH_X, focus, alpha);
         icon(c, SETTINGS, SETTINGS_X, focus, alpha);
         icon(c, PROFILE, PROFILE_X, focus, alpha);
-        String time = DateFormat.getTimeFormat(context).format(new Date());
-        Ps5Type.text(c, time, CLOCK_RIGHT, BASELINE, clock, alpha);
+        clock(c, alpha);
+    }
+
+    void clock(Canvas c, float alpha) {
+        Ps5Type.text(c, DateFormat.getTimeFormat(context).format(new Date()), CLOCK_RIGHT, BASELINE, clock, alpha);
     }
 
     private void tab(Canvas c, String name, float x, boolean open, boolean focused, float alpha) {

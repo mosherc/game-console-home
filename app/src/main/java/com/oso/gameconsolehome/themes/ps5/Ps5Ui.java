@@ -178,6 +178,101 @@ final class Ps5Ui {
         c.drawPath(path, fill);
     }
 
+    // ---------------------------------------------------------------- the Control Center's and power menu's, 40 px across
+
+    /** A house with a doorway, filled. */
+    void home(Canvas c, float x, float y, int colour, float alpha) {
+        pen(0, colour, alpha);
+        path.reset();
+        path.moveTo(x, y - 16);
+        path.lineTo(x + 17, y + 1);
+        path.lineTo(x + 13, y + 1);
+        path.lineTo(x + 13, y + 15);
+        path.lineTo(x - 13, y + 15);
+        path.lineTo(x - 13, y + 1);
+        path.lineTo(x - 17, y + 1);
+        path.close();
+        path.addRoundRect(x - 4.5f, y + 4, x + 4.5f, y + 15, DOOR, Path.Direction.CCW);
+        path.setFillType(Path.FillType.EVEN_ODD);
+        c.drawPath(path, fill);
+    }
+
+    private static final float[] DOOR = {4.5f, 4.5f, 4.5f, 4.5f, 0, 0, 0, 0};
+
+    /** Two quavers under one beam. */
+    void note(Canvas c, float x, float y, int colour, float alpha) {
+        pen(3, colour, alpha);
+        head(c, x - 9, y + 11);
+        head(c, x + 10, y + 8);
+        c.drawLine(x - 3.5f, y + 9, x - 3.5f, y - 11, line);
+        c.drawLine(x + 15.5f, y + 6, x + 15.5f, y - 15, line);
+        line.setStrokeWidth(6);
+        c.drawLine(x - 3.5f, y - 12, x + 15.5f, y - 16, line);
+    }
+
+    private void head(Canvas c, float x, float y) {
+        c.save();
+        c.rotate(-20, x, y);
+        r.set(x - 6.5f, y - 5, x + 6.5f, y + 5);
+        c.drawOval(r, fill);
+        c.restore();
+    }
+
+    /** A speaker sending out two waves. */
+    void speaker(Canvas c, float x, float y, int colour, float alpha) {
+        pen(3, colour, alpha);
+        path.reset();
+        path.moveTo(x - 17, y - 6);
+        path.lineTo(x - 10, y - 6);
+        path.lineTo(x - 1, y - 14);
+        path.lineTo(x - 1, y + 14);
+        path.lineTo(x - 10, y + 6);
+        path.lineTo(x - 17, y + 6);
+        path.close();
+        c.drawPath(path, fill);
+        r.set(x - 6, y - 8, x + 10, y + 8);
+        c.drawArc(r, -50, 100, false, line);
+        r.set(x - 6, y - 16, x + 18, y + 16);
+        c.drawArc(r, -50, 100, false, line);
+    }
+
+    /** A controller with a battery at its foot, for the accessories. */
+    void accessories(Canvas c, float x, float y, int colour, float alpha) {
+        // compact enough to sit inside the focus disc
+        controller(c, x - 4, y - 3, 31, colour, alpha);
+        pen(2, colour, alpha);
+        r.set(x + 7, y + 8, x + 20, y + 16);
+        c.drawRoundRect(r, 1.5f, 1.5f, line);
+        c.drawRect(x + 20.5f, y + 10.5f, x + 22.5f, y + 13.5f, fill);
+        c.drawRect(x + 9.5f, y + 10.5f, x + 17.5f, y + 13.5f, fill);
+    }
+
+    /** The power symbol: a ring open at the top, a bar down into it. */
+    void power(Canvas c, float x, float y, float size, int colour, float alpha) {
+        pen(size * 0.08f, colour, alpha);
+        float rad = size * 0.4f, drop = size * 0.04f;
+        r.set(x - rad, y - rad + drop, x + rad, y + rad + drop);
+        c.drawArc(r, -55, 290, false, line);
+        c.drawLine(x, y - size * 0.46f, x, y - size * 0.02f, line);
+    }
+
+    /** A plain ring: off. */
+    void ring(Canvas c, float x, float y, float size, int colour, float alpha) {
+        pen(size * 0.08f, colour, alpha);
+        c.drawCircle(x, y, size * 0.42f, line);
+    }
+
+    /** Eight dashes round a point, as a spinner: restarting. */
+    void spinner(Canvas c, float x, float y, float size, int colour, float alpha) {
+        pen(size * 0.08f, colour, alpha);
+        float in = size * 0.2f, out = size * 0.45f;
+        for (int i = 0; i < 8; i++) {
+            double a = Math.PI / 4 * i;
+            float dx = (float) Math.cos(a), dy = (float) Math.sin(a);
+            c.drawLine(x + dx * in, y + dy * in, x + dx * out, y + dy * out, line);
+        }
+    }
+
     /** A TV screen on its stand, for Live TV and the inputs. */
     void tv(Canvas c, float x, float y, float size, int colour, float alpha) {
         pen(size * 0.07f, colour, alpha);
