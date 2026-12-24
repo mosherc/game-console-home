@@ -1,12 +1,9 @@
 package com.oso.gameconsolehome.themes.gbc;
 
-import android.content.Context;
 import android.graphics.Color;
-import android.location.Location;
-import android.location.LocationManager;
+import android.os.SystemClock;
 
 import java.util.Calendar;
-import java.util.TimeZone;
 
 /**
  * Computes real-world sunrise and sunset times using standard NOAA solar geometry and maps the
@@ -45,61 +42,49 @@ final class GbcTimeOfDay {
         final float nightBlend;
         /** Subtle atmospheric ARGB overlay tint (warm amber at dusk/dawn, 0 during pure day/night). */
         final int tintColor;
-        final float sunriseHour;
-        final float sunsetHour;
 
-        Snapshot(Phase phase, float nightBlend, int tintColor, float sunriseHour, float sunsetHour) {
+        Snapshot(Phase phase, float nightBlend, int tintColor) {
             this.phase = phase;
             this.nightBlend = nightBlend;
             this.tintColor = tintColor;
-            this.sunriseHour = sunriseHour;
-            this.sunsetHour = sunsetHour;
         }
     }
 
-    private final double latDeg;
-    private final double lonDeg;
-    private final boolean hasRealCoords;
+    /** The launcher asks for no location: a middle latitude, and the longitude the time zone is centred on. */
+    private static final double LAT_DEG = 38;
+    private static final long KEEP_MS = 15_000;
 
-    GbcTimeOfDay(Context ctx) {
-        double lat = 38.0; // Mid-latitude default if passive location is unavailable
-        double lon = TimeZone.getDefault().getRawOffset() / 3600000.0 * 15.0;
-        boolean found = false;
-        try {
-            LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
-            if (lm != null) {
-                Location loc = lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER);
-                if (loc != null) {
-                    lat = loc.getLatitude();
-                    lon = loc.getLongitude();
-                    found = true;
-                }
-            }
-        } catch (SecurityException ignored) {
-            // No location permission required; timezone solar longitude fallback works offline.
-        }
-        this.latDeg = Math.max(-60.0, Math.min(60.0, lat));
-        this.lonDeg = lon;
-        this.hasRealCoords = found;
-    }
+    private Mode lastMode;
+    private Snapshot last;
+    private long lastAt;
 
+    /** The sky for a mode, worked out again every few seconds rather than on every frame. */
     Snapshot evaluate(Mode mode) {
-        Calendar cal = Calendar.getInstance();
-        int dayOfYear = cal.get(Calendar.DAY_OF_YEAR);
-        float tzHours = cal.getTimeZone().getOffset(cal.getTimeInMillis()) / 3600000.0f;
-        float[] sun = computeSunriseSunset(dayOfYear, latDeg, lonDeg, tzHours, hasRealCoords);
-        float sunrise = sun[0];
-        float sunset = sun[1];
+        long now = SystemClock.uptimeMillis();
+        if (last == null || mode != lastMode || now - lastAt > KEEP_MS) {
+            last = compute(mode);
+            lastMode = mode;
+            lastAt = now;
+        }
+        return last;
+    }
 
+    private static Snapshot compute(Mode mode) {
         if (mode == Mode.DAY) {
-            return new Snapshot(Phase.DAY, 0f, 0, sunrise, sunset);
+            return new Snapshot(Phase.DAY, 0f, 0);
         }
         if (mode == Mode.DUSK) {
-            return new Snapshot(Phase.DUSK, 0.42f, Color.argb(46, 255, 110, 40), sunrise, sunset);
+            return new Snapshot(Phase.DUSK, 0.42f, Color.argb(46, 255, 110, 40));
         }
         if (mode == Mode.NIGHT) {
-            return new Snapshot(Phase.NIGHT, 1f, 0, sunrise, sunset);
+            return new Snapshot(Phase.NIGHT, 1f, 0);
         }
+
+        Calendar cal = Calendar.getInstance();
+        float tzHours = cal.getTimeZone().getOffset(cal.getTimeInMillis()) / 3600000f;
+        double lonDeg = cal.getTimeZone().getRawOffset() / 3600000.0 * 15;
+        float[] sun = computeSunriseSunset(cal.get(Calendar.DAY_OF_YEAR), LAT_DEG, lonDeg, tzHours);
+        float sunrise = sun[0], sunset = sun[1];
 
         float nowH = cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60f
                 + cal.get(Calendar.SECOND) / 3600f;
@@ -120,30 +105,29 @@ final class GbcTimeOfDay {
             float nightBlend = 1f - t;
             float glow = (float) Math.sin(t * Math.PI);
             int tint = Color.argb(Math.round(glow * 36f), 255, 155, 85);
-            return new Snapshot(Phase.MORNING, nightBlend, tint, sunrise, sunset);
+            return new Snapshot(Phase.MORNING, nightBlend, tint);
         }
         if (nowH >= dawnEnd && nowH < mornEnd) {
             float t = 1f - (nowH - dawnEnd) / (mornEnd - dawnEnd);
             int tint = Color.argb(Math.round(t * 20f), 255, 215, 130);
-            return new Snapshot(Phase.MORNING, 0f, tint, sunrise, sunset);
+            return new Snapshot(Phase.MORNING, 0f, tint);
         }
         if (nowH >= mornEnd && nowH < duskStart) {
-            return new Snapshot(Phase.DAY, 0f, 0, sunrise, sunset);
+            return new Snapshot(Phase.DAY, 0f, 0);
         }
         if (nowH >= duskStart && nowH < duskEnd) {
             float t = (nowH - duskStart) / (duskEnd - duskStart);
             float glow = (float) Math.sin(t * Math.PI);
             int tint = Color.argb(Math.round(glow * 52f), 255, 105, 38);
-            return new Snapshot(Phase.DUSK, t, tint, sunrise, sunset);
+            return new Snapshot(Phase.DUSK, t, tint);
         }
-        return new Snapshot(Phase.NIGHT, 1f, 0, sunrise, sunset);
+        return new Snapshot(Phase.NIGHT, 1f, 0);
     }
 
     /**
      * NOAA approximation of local civil sunrise and sunset hours (0..24).
      */
-    private static float[] computeSunriseSunset(int dayOfYear, double latDeg, double lonDeg,
-                                                float tzHours, boolean useLonOffset) {
+    private static float[] computeSunriseSunset(int dayOfYear, double latDeg, double lonDeg, float tzHours) {
         double gamma = 2.0 * Math.PI / 365.0 * (dayOfYear - 1);
         double eqTimeMin = 229.18 * (0.000075
                 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma)
@@ -160,9 +144,7 @@ final class GbcTimeOfDay {
         cosH = Math.max(-0.99, Math.min(0.99, cosH));
         double haDeg = Math.toDegrees(Math.acos(cosH));
 
-        double solarNoonMin = useLonOffset
-                ? (720.0 - 4.0 * lonDeg - eqTimeMin + tzHours * 60.0)
-                : (720.0 - eqTimeMin);
+        double solarNoonMin = 720.0 - 4.0 * lonDeg - eqTimeMin + tzHours * 60.0;
         float sunrise = (float) ((solarNoonMin - haDeg * 4.0) / 60.0);
         float sunset = (float) ((solarNoonMin + haDeg * 4.0) / 60.0);
         return new float[]{

@@ -85,13 +85,6 @@ final class Orbs {
         moveStart = now;
     }
 
-    float x() { return cx; }
-
-    float y() { return cy; }
-
-    boolean moving(long now) {
-        return moveStart >= 0 && now - moveStart < MOVE_MS + MOVE_LAG_MS * N;
-    }
 
     private final float[] centre = new float[2];
 

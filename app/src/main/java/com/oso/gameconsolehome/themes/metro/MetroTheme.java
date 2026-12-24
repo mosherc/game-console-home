@@ -21,15 +21,16 @@ import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.Idle;
 import com.oso.gameconsolehome.core.IntroVideo;
+import com.oso.gameconsolehome.core.RecentApps;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.avatar.AvatarView;
+import com.oso.gameconsolehome.core.AppHistory;
 import com.oso.gameconsolehome.xbox.Gamer;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -65,6 +66,7 @@ public final class MetroTheme implements Theme {
     private Host host;
     private Context ctx;
     private SharedPreferences prefs;
+    private RecentApps recent;
     private FrameLayout root;
     private MetroView view;
     private Sfx sfx;
@@ -85,6 +87,7 @@ public final class MetroTheme implements Theme {
         host = h;
         ctx = h.context();
         prefs = ctx.getSharedPreferences("metro", Context.MODE_PRIVATE);
+        recent = new RecentApps(prefs, RECENT_MAX);
         root = new FrameLayout(ctx);
         root.setBackgroundColor(Color.BLACK);
         sfx = new Sfx(ctx, R.raw.metro_focus, R.raw.metro_select, R.raw.metro_back, 0);
@@ -107,7 +110,7 @@ public final class MetroTheme implements Theme {
 
             @Override public void onNotify() { sfx.play(notifySound); }
 
-            @Override public void onAvatar(float a, float x, float y, float w, float h) { placeAvatar(a, x, y, w, h); }
+            @Override public void onAvatar(float a, float x, float y, float w, float h) { if (avatar != null) avatar.place(a, x, y, w, h); }
         }, host.watchNext());
         root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         avatar = new AvatarView(ctx, "xbox/avatar/avatar.glb", "standing", "Warhorse");
@@ -146,7 +149,6 @@ public final class MetroTheme implements Theme {
         tabs.add(home(cat));
         WatchNext wn = host.watchNext();
         if (wn != null && !wn.isEmpty()) {
-            // Option B: Dedicated 'up next' pivot tab
             tabs.add(upNextTab(cat, wn));
         }
         tabs.add(social());
@@ -201,7 +203,7 @@ public final class MetroTheme implements Theme {
         tiles.add(green("My Video Apps", "video", () -> view.openPage(page("my video apps", videoApps))));
         tiles.add(green("Video\nMarketplace", "bag", this::openStore));
         if (wn != null && !wn.isEmpty()) {
-            // Option A: Hero live tile on video pivot
+            // a live tile for the first of them
             tiles.add(watchNextTile(wn.all().get(0), cat));
             tiles.addAll(videoApps.subList(0, Math.min(2, videoApps.size())));
         } else {
@@ -238,7 +240,7 @@ public final class MetroTheme implements Theme {
     private MetroTab home(Catalog cat) {
         MetroTab t = new MetroTab("home", "home");
         List<Tile> tiles = new ArrayList<>();
-        Catalog.App last = lastPlayed(cat);
+        Catalog.App last = recent.last(host);
         tiles.add(green("Open Tray", "tray", last != null ? () -> launch(last.intent, null, last.pkg)
                 : () -> notice("There's no disc in the tray.", "Play something to put it here.")));
         tiles.add(green("My Pins", "pin", () -> notice("You haven't pinned", "anything yet.")));
@@ -246,7 +248,7 @@ public final class MetroTheme implements Theme {
         tiles.add(green("Recent", "recent", () -> view.openPage(page("recent", recent))));
         WatchNext wn = host.watchNext();
         if (wn != null && !wn.isEmpty()) {
-            // Option A: Hero live tile on home pivot + recent tiles beside it
+            // a live tile for the first of them, with the recent apps beside it
             tiles.add(watchNextTile(wn.all().get(0), cat));
             tiles.addAll(recent.subList(0, Math.min(2, recent.size())));
         } else {
@@ -264,8 +266,7 @@ public final class MetroTheme implements Theme {
         t.add(green("My Social Apps", "myapps", this::noLive).at(0, s + G, 150, s));
         t.add(green("Sign In/Out", "signin", this::noLive).at(0, 2 * (s + G), 150, s));
         t.add(new Tile(Tile.Kind.PROFILE, null).at(177, 4, 120, 50));
-        Tile avatars = t.add(new Tile(Tile.Kind.AVATARS, null).at(300, -26, 420, R2 + 26));
-        avatars.icon = "avatars";
+        t.add(new Tile(Tile.Kind.AVATARS, null).at(300, -26, 420, R2 + 26));
         return t;
     }
 
@@ -398,8 +399,8 @@ public final class MetroTheme implements Theme {
 
     private List<Tile> sortTiles() {
         List<Tile> l = new ArrayList<>();
-        com.oso.gameconsolehome.core.AppHistory.SortMode cur = host.appSort();
-        for (com.oso.gameconsolehome.core.AppHistory.SortMode m : com.oso.gameconsolehome.core.AppHistory.SortMode.values()) {
+        AppHistory.SortMode cur = host.appSort();
+        for (AppHistory.SortMode m : AppHistory.SortMode.values()) {
             Tile t = green(m.label, "preferences", () -> {
                 view.closePage(false);
                 host.setAppSort(m);
@@ -465,32 +466,11 @@ public final class MetroTheme implements Theme {
 
     // ---------------------------------------------------------------- recent
 
-    private List<String> recentPkgs() {
-        String s = prefs.getString("recent", "");
-        return s.isEmpty() ? new ArrayList<>() : new ArrayList<>(Arrays.asList(s.split(",")));
-    }
-
-    private void remember(String pkg) {
-        Set<String> l = new LinkedHashSet<>();
-        l.add(pkg);
-        l.addAll(recentPkgs());
-        List<String> out = new ArrayList<>(l).subList(0, Math.min(RECENT_MAX, l.size()));
-        prefs.edit().putString("recent", String.join(",", out)).apply();
-    }
-
-    private Catalog.App lastPlayed(Catalog cat) {
-        for (String p : recentPkgs()) {
-            Catalog.App a = cat.app(p);
-            if (a != null && !host.hiddenApps().contains(p)) return a;
-        }
-        return null;
-    }
-
     /** What was opened last, most recent first; the first apps alphabetically until anything has been. */
     private List<Tile> recentTiles(Catalog cat) {
         List<Tile> l = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
-        for (String p : recentPkgs()) {
+        for (String p : recent.packages()) {
             Catalog.App a = cat.app(p);
             if (a != null && !host.hiddenApps().contains(p) && seen.add(p)) l.add(appTile(a));
         }
@@ -572,7 +552,7 @@ public final class MetroTheme implements Theme {
     private void launch(Intent i, String fallbackPkg, String pkg) {
         if (launching || i == null) return;
         launching = true;
-        if (pkg != null) remember(pkg);
+        if (pkg != null) recent.remember(pkg);
         view.curtain.to(1, 320, Tween.EASE);
         view.invalidate();
         main.postDelayed(() -> {
@@ -653,37 +633,6 @@ public final class MetroTheme implements Theme {
     @Override
     public void onCatalogChanged() { rebuild(); }
 
-    // ---------------------------------------------------------------- the live avatar
-
-    private int avW, avH;
-
-    /** Positions the avatar overlay over the social pivot each frame; it renders only while shown. */
-    private void placeAvatar(float alpha, float x, float y, float w, float h) {
-        if (avatar == null) return;
-        boolean show = alpha > 0.02f && w > 1 && h > 1;
-        avatar.setRendering(show);
-        if (!show) {
-            if (avatar.getVisibility() != View.INVISIBLE) avatar.setVisibility(View.INVISIBLE);
-            return;
-        }
-        final int iw = Math.round(w), ih = Math.round(h);
-        if (iw != avW || ih != avH) {
-            avW = iw;
-            avH = ih;
-            // layout can't change during a draw pass, so apply it next frame
-            avatar.post(() -> {
-                ViewGroup.LayoutParams lp = avatar.getLayoutParams();
-                lp.width = iw;
-                lp.height = ih;
-                avatar.setLayoutParams(lp);
-            });
-        }
-        avatar.setX(x);
-        avatar.setY(y);
-        avatar.setAlpha(Math.min(1, alpha));
-        if (avatar.getVisibility() != View.VISIBLE) avatar.setVisibility(View.VISIBLE);
-    }
-
     // ---------------------------------------------------------------- the guide
 
     private void openGuide() {
@@ -728,7 +677,7 @@ public final class MetroTheme implements Theme {
                 view.showTab("home");
                 break;
             case "Open Tray": {
-                Catalog.App last = lastPlayed(cat);
+                Catalog.App last = recent.last(host);
                 guide.close();
                 if (last != null) launch(last.intent, null, last.pkg);
                 else notice("There's no disc in the tray.", "Play something to put it here.");

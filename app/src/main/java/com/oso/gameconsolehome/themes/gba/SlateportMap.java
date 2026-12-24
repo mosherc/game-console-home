@@ -1,5 +1,7 @@
 package com.oso.gameconsolehome.themes.gba;
 
+import com.oso.gameconsolehome.core.PokeKeys;
+
 import android.os.SystemClock;
 
 import java.util.ArrayList;
@@ -18,7 +20,7 @@ import java.util.Random;
  * flowers, '~' animated ocean water, 'D' door/warp, 'S' interactive sign/shelf, '#' solid.
  */
 final class SlateportMap {
-    static final int DIR_DOWN = 0, DIR_UP = 1, DIR_LEFT = 2, DIR_RIGHT = 3;
+    static final int DIR_DOWN = PokeKeys.DOWN, DIR_UP = PokeKeys.UP, DIR_LEFT = PokeKeys.LEFT, DIR_RIGHT = PokeKeys.RIGHT;
     static final int[] DX = {0, 0, -1, 1};
     static final int[] DY = {1, -1, 0, 0};
 
@@ -509,16 +511,8 @@ final class SlateportMap {
         return m.grid[y].charAt(x);
     }
 
-    boolean isWater(MapId m, int x, int y) {
-        return tileAt(m, x, y) == '~';
-    }
-
     boolean isSand(MapId m, int x, int y) {
         return tileAt(m, x, y) == 's';
-    }
-
-    boolean isFlower(MapId m, int x, int y) {
-        return tileAt(m, x, y) == 'f';
     }
 
     boolean isWalkable(MapId m, int x, int y) {

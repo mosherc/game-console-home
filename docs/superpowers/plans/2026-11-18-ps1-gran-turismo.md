@@ -16,7 +16,7 @@
 - No AI attribution in commits.
 - Commit only PS1 paths and the shared files a task names. Another session has uncommitted GBC work in this checkout (`themes/gbc/*`, `MainActivity.java`, `CREDITS.md`, gbc assets): when a shared file also carries its changes, stage only this plan's hunk (`git diff file > p; edit p; git apply --cached p`).
 - If the main folder doesn't compile because of the other session's files, build in a temporary `git worktree` with this plan's files copied in, as for the PS2 work.
-- Build: `JAVA_HOME=~/.jdks/jdk-17.0.21+9/Contents/Home ./gradlew -q assembleDebug`; install on the `GameConsoleTV` emulator (`/Users/colin/Downloads/platform-tools/adb -s emulator-5554`). Never take over the TV.
+- Build: `JAVA_HOME=~/.jdks/jdk-17.0.21+9/Contents/Home ./gradlew -q assembleDebug`; install on the `GameConsoleTV` emulator (`adb -s emulator-5554`). Never take over the TV.
 - Sony and Polyphony assets are for private use only. CREDITS.md lists only copied code or assets, never services.
 - Text in English (US release wording), the Japanese video's look.
 - Boot: 100% match to the reference in picture, timing and sound. Menus: 95% look and feel.

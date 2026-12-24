@@ -64,7 +64,6 @@ final class Hero {
 
     private final AssetManager assets;
     private final Runnable redraw;
-    private final Ps5Type type;
     private final Ps5Ui ui;
     private final Executor worker;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -81,7 +80,6 @@ final class Hero {
     Hero(AssetManager assets, Ps5Type type, Ps5Ui ui, Executor worker, Runnable redraw) {
         this.assets = assets;
         this.worker = worker;
-        this.type = type;
         this.ui = ui;
         this.redraw = redraw;
         name = Ps5Type.style(type.medium, 76, Color.WHITE);
@@ -276,10 +274,6 @@ final class Hero {
         }
     }
 
-    /**
-     * The banner as a soft wash of its colours: shrunk to a few pixels and grown back with filtering, twice,
-     * which blurs like a wide gaussian at almost no cost. Drawn full screen, filtered again.
-     */
     /** The picture's mean brightness, 0 to 255, sampled on a coarse grid. */
     private static float luminance(Bitmap b) {
         float sum = 0;
@@ -293,6 +287,10 @@ final class Hero {
         return n == 0 ? 0 : sum / n;
     }
 
+    /**
+     * The banner as a soft wash of its colours: shrunk to a few pixels and grown back with filtering, twice,
+     * which blurs like a wide gaussian at almost no cost. Drawn full screen, filtered again.
+     */
     private static Bitmap blur(Bitmap b) {
         Bitmap tiny = Bitmap.createScaledBitmap(b, 24, 14, true);
         Bitmap mid = Bitmap.createScaledBitmap(tiny, 96, 54, true);

@@ -51,7 +51,6 @@ final class CrystalUi {
     private final Map<Character, Rect> glyphs = new HashMap<>();
     private final Paint bmpPaint = new Paint();
     private final Paint fillPaint = new Paint();
-    private final Rect srcR = new Rect();
     private final RectF dstR = new RectF();
 
     CrystalUi(Context ctx) {

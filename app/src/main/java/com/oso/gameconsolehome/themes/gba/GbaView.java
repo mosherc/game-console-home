@@ -20,7 +20,6 @@ import androidx.core.graphics.PathParser;
 import com.oso.gameconsolehome.core.Tween;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -30,20 +29,13 @@ import java.util.List;
  * purple-magenta sheen and circular pink highlight in sync with the startup chime.
  *
  * Layout, colours, trajectories and shine timings measured frame-by-frame against a 60 fps GBA
- * capture (youtube.com/watch?v=g8Z3zrNQjkY). {@code assets/gba/fonts/game_boy_1989.ttf} is bundled
- * alongside these fitted BIOS letter paths for any custom Game Boy style logos in the future.
+ * capture (youtube.com/watch?v=g8Z3zrNQjkY). The letters are
+ * {@code assets/gba/fonts/game_boy_1989.ttf}.
  */
 final class GbaView extends View {
-    interface Listener {
-        void onPickTheme(String id);
-    }
-
     interface IntroDoneListener {
         void onIntroDone(boolean skipped);
     }
-
-    /** Set to a string (e.g. "GAME BOY") to render with game_boy_1989.ttf, or null for the BIOS paths. */
-    private static final String LOGO_TEXT = "GAME BOY";
 
     /** Reference capture coordinate space (1076 x 720, 59.94 fps). */
     private static final float REF_W = 1076f, REF_H = 720f;
@@ -54,17 +46,9 @@ final class GbaView extends View {
     private static final long NINTENDO_FADE_MS = 300;
     private static final long LETTERS_START_MS = 1384; // frame 29 in reference video (900 ms + 484 ms)
     private static final long INTRO_DONE_MS = 4700;
-    private static final long MENU_FADE_MS = 300;
 
     private static final int GBA_BLUE = Color.rgb(0, 0, 241);
     private static final int NINTENDO_COLOR = Color.rgb(230, 0, 242);
-
-    /** Fitted GAME BOY placement in 1076 x 720 space (x: 173..906, y: 221..357). */
-    private static final float GB_SX = 734.0f / 848.05f;
-    private static final float GB_SY = 137.0f / 152.14f;
-    private static final float GB_TX = 173.0f - 80.45f * GB_SX;
-    private static final float GB_TY = 221.0f - 0.40f * GB_SY;
-    private static final float[] LETTER_X = {2.5f, 104.0f, 211.0f, 378.5f, 498.5f, 617.0f, 729.5f};
 
     /** Fitted Nintendo placement in 1076 x 720 space (x: 326..781, y: 500..568). */
     private static final float NIN_SX = 412.0f / (854.75f - 449.32f);
@@ -72,10 +56,6 @@ final class GbaView extends View {
     private static final float NIN_TX = 326.0f - 449.32f * NIN_SX;
     private static final float NIN_TY = 500.0f - 388.72f * NIN_SY;
     private static final float[] NIN_GLYPH_DX = {0.0f, -0.5f, -1.0f, -1.0f, 4.5f, 4.5f, -1.0f, 1.5f, 1.5f, -2.0f};
-
-    /** Per-letter horizontal entry and overshoot amplitudes in 1076 x 720 pixels. */
-    private static final float[] DX_INIT = {-165f, -145f, -55f, 45f, 145f, 155f, 185f};
-    private static final float[] DX_OVER = {104f, 66f, 32f, -10f, -35f, -78f, -118f};
 
     /** Keyframe frame-age stops k (0..80 frames at 59.94 fps) for scale, vertical bounce, and X weights. */
     private static final float[] K_STOPS = {
@@ -116,41 +96,6 @@ final class GbaView extends View {
             Color.rgb( 17, 255, 125), Color.rgb( 17, 255, 155), Color.rgb( 18, 255, 188), Color.rgb( 17, 255, 217),
             Color.rgb( 18, 255, 249), Color.rgb( 16, 242, 249), Color.rgb( 14, 206, 248), Color.rgb( 12, 163, 248),
             Color.rgb(  9, 126, 246), Color.rgb(  7,  84, 246), Color.rgb(  5,  48, 244), GBA_BLUE
-    };
-
-    private static final String[] LETTER_PATHS = {
-            // G
-            "M112.8,135.3 L118.9,75.5 H62.6 L56.5,104.5 H82.5 L81.9,110.7"
-                    + " C81.3,116.7,77.6,117.1,61.6,117.1 C45.5,117.1,31.6,104.8,31.6,82.0"
-                    + " C31.6,59.2,60.6,32.6,89.6,32.6 C115.7,32.6,116.5,37.1,126.5,39.6"
-                    + " L133.4,7.0 C73.1,-13.8,-1.4,30.2,-1.4,81.8 C-1.4,122.3,31.2,146.0,65.1,146.0"
-                    + " C90.2,146.0,102.8,138.8,112.8,135.3 Z",
-            // A
-            "M121.7,118.5l-0.1,0.2L101.8,0.4H65L9.8,125L4.7,137l0.1,0l-4.4,9.8h31.3l20.1-43.6h34.5"
-                    + "l7.7,43.6h32.6L121.7,118.5z M63.3,74.6l12.8-28.2l5.6,28.2H63.3z",
-            // M
-            "M164.1,1.1 L127.7,1.1 L93.6,81.1 L78.9,1.1 L49.1,1.1 L31.9,53.7 L31.9,53.7 L1.5,147.4"
-                    + " L33.9,147.4 L60,65.7 L76.8,147.4 L97.1,147.4 L136.3,56.9 L140.3,147.4 L170.2,147.4 Z",
-            // E
-            "M107,0.8 L23.7,0.8 L0.3,147.1 L84.1,147.1 L89.5,116 L36.7,116 L40.9,89.9 L86.7,89.9"
-                    + " L91.6,58.4 L45.4,58.4 L49.3,32.3 L102.1,32.3 Z",
-            // B
-            "M96.4,6.7c-5.8-3.7-11.7-5.6-17.3-5.6h-56L0,146.4h67.2c7.2,0,14.7-2.3,22.4-7"
-                    + "s13.5-10.5,18.2-17.5c4.9-8.2,6.8-16.1,5.8-24.5c-0.9-9.1-5.8-17.7-14.5-25.9"
-                    + "c17-17.5,21-34.1,12.1-49.9C107.8,15.8,102.9,10.6,96.4,6.7z M44.3,58.9L49,31.9h19.6"
-                    + "c4.9,0,8.6,1.4,11.2,4.2c2.1,2.6,3,5.6,2.6,9.3c-0.5,3.7-2.3,6.8-5.1,9.3"
-                    + "c-3.3,2.8-7.2,4.2-11.9,4.2H44.3l33.8,34.5c2.8,2.8,4.2,6.3,4,10.3"
-                    + "c-0.2,4-2.1,7.2-5.6,10c-3.5,2.8-8.4,4.4-15.2,4.4l-26.4,0l4.7-29.4h25.2"
-                    + "c5.6,0,10,1.6,13.3,4.7L44.3,58.9L44.3,58.9z",
-            // O
-            "M81.3,2c-17-4-32.7,0-47.8,11.7C18.3,24.8,8.5,40.9,3.3,61.2c-4.4,20.1-2.3,39,5.8,55.8"
-                    + "c8.6,17.3,21,27.8,38,31.5c16.8,4,32.4,0,47.6-11.4C110,125.4,120,109.3,124.7,89"
-                    + "c4.7-20.1,2.6-38.7-5.8-55.8S97.8,5.7,81.3,2L81.3,2z M78.7,31.1c8.2,3.3,13.3,10.7,16.1,21.7"
-                    + "c2.8,11.2,2.1,22.9-1.9,35.2c-4,12.1-10.5,21.2-18.9,27.1c-8.6,6.3-16.8,7.5-24.5,4"
-                    + "c-8.2-3.3-13.5-10.7-16.3-21.7c-3-11.4-1.9-23.1,2.1-35.2c4-11.9,10.5-21.2,18.9-27.5"
-                    + "C62.4,28.8,70.8,27.4,78.7,31.1L78.7,31.1z",
-            // Y
-            "M118.5,0.6 L83.5,0.6 L53.6,48.5 L35,0.6 L0.4,0.6 L36.1,77.9 L25,146.9 L55.3,146.9 L64.4,86 Z"
     };
 
     private static final String[] NINTENDO_PATHS = {
@@ -251,7 +196,6 @@ final class GbaView extends View {
                     + " L 856.00349,397.51912"
     };
 
-    private final Listener listener;
     private final GbaShell gbaShell = new GbaShell();
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     /**
@@ -261,15 +205,6 @@ final class GbaView extends View {
     private static final int LCD_W = 240, LCD_H = 160;
     private final Bitmap lcd = Bitmap.createBitmap(LCD_W, LCD_H, Bitmap.Config.ARGB_8888);
     private final Canvas lcdCanvas = new Canvas(lcd);
-    /** No filtering (on by default since Android 9), so each GBA pixel stays a hard square. */
-    private final Paint pixels = new Paint();
-    {
-        pixels.setFilterBitmap(false);
-        pixels.setDither(false);
-    }
-    private final RectF lcdRect = new RectF();
-    private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
-    private final RectF pill = new RectF();
     private final Path[] letters;
     private final float[] letterCx;
     private final float[] letterCy;
@@ -279,64 +214,37 @@ final class GbaView extends View {
     private final Path gameboyPath = new Path();
     private final Path tempPath = new Path();
     private final Matrix mat = new Matrix();
-    private List<String[]> themes = Collections.emptyList();
-    private int focus;
     final Tween curtain = new Tween();
     private long startMs;
     private IntroDoneListener introDoneListener;
     private boolean introDoneFired;
 
-    GbaView(Context c, Listener l) {
+    GbaView(Context c) {
         super(c);
-        listener = l;
         fill.setStyle(Paint.Style.FILL);
-        text.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
 
-        if (LOGO_TEXT != null) {
-            List<Path> built = buildFontLetters(c, LOGO_TEXT);
-            int n = built.size();
-            letters = built.toArray(new Path[0]);
-            letterCx = new float[n];
-            letterCy = new float[n];
-            dxInit = new float[n];
-            dxOver = new float[n];
-            RectF bounds = new RectF();
-            float minX = Float.MAX_VALUE, maxX = -Float.MAX_VALUE;
-            for (int i = 0; i < n; i++) {
-                letters[i].computeBounds(bounds, true);
-                letterCx[i] = bounds.centerX();
-                letterCy[i] = bounds.centerY();
-                minX = Math.min(minX, bounds.left);
-                maxX = Math.max(maxX, bounds.right);
-            }
-            float midX = (minX + maxX) * 0.5f;
-            float halfSpan = Math.max(1f, (maxX - minX) * 0.5f);
-            for (int i = 0; i < n; i++) {
-                float u = (letterCx[i] - midX) / halfSpan;
-                dxInit[i] = u * 175f;
-                dxOver[i] = -u * 110f;
-            }
-        } else {
-            int n = LETTER_PATHS.length;
-            letters = new Path[n];
-            letterCx = new float[n];
-            letterCy = new float[n];
-            dxInit = DX_INIT;
-            dxOver = DX_OVER;
-            RectF bounds = new RectF();
-            for (int i = 0; i < n; i++) {
-                Path p = PathParser.createPathFromPathData(LETTER_PATHS[i]);
-                p.setFillType(Path.FillType.WINDING);
-                mat.reset();
-                mat.postTranslate(80f + LETTER_X[i], 0f);
-                mat.postScale(GB_SX, GB_SY);
-                mat.postTranslate(GB_TX, GB_TY);
-                p.transform(mat);
-                p.computeBounds(bounds, true);
-                letterCx[i] = bounds.centerX();
-                letterCy[i] = bounds.centerY();
-                letters[i] = p;
-            }
+        List<Path> built = buildFontLetters(c, "GAME BOY");
+        int n = built.size();
+        letters = built.toArray(new Path[0]);
+        letterCx = new float[n];
+        letterCy = new float[n];
+        dxInit = new float[n];
+        dxOver = new float[n];
+        RectF bounds = new RectF();
+        float minX = Float.MAX_VALUE, maxX = -Float.MAX_VALUE;
+        for (int i = 0; i < n; i++) {
+            letters[i].computeBounds(bounds, true);
+            letterCx[i] = bounds.centerX();
+            letterCy[i] = bounds.centerY();
+            minX = Math.min(minX, bounds.left);
+            maxX = Math.max(maxX, bounds.right);
+        }
+        float midX = (minX + maxX) * 0.5f;
+        float halfSpan = Math.max(1f, (maxX - minX) * 0.5f);
+        for (int i = 0; i < n; i++) {
+            float u = (letterCx[i] - midX) / halfSpan;
+            dxInit[i] = u * 175f;
+            dxOver[i] = -u * 110f;
         }
 
         nintendoPath.setFillType(Path.FillType.WINDING);
@@ -363,18 +271,6 @@ final class GbaView extends View {
         setFocusable(true);
     }
 
-    void setThemes(List<String[]> list, String currentId) {
-        themes = list != null ? list : Collections.emptyList();
-        focus = 0;
-        for (int i = 0; i < themes.size(); i++) {
-            if (themes.get(i)[0].equals(currentId)) {
-                focus = i;
-                break;
-            }
-        }
-        invalidate();
-    }
-
     void setOnIntroDone(IntroDoneListener r) {
         introDoneListener = r;
     }
@@ -388,35 +284,19 @@ final class GbaView extends View {
     boolean key(KeyEvent e) {
         if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
         int k = e.getKeyCode();
-        if (introDoneListener != null) {
-            if (!introDoneFired && e.getRepeatCount() == 0
-                    && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
-                    || k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_SPACE
-                    || k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_MENU
-                    || k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE)) {
-                introDoneFired = true;
-                post(() -> introDoneListener.onIntroDone(true));
-                return true;
-            }
-            return true;
+        if (!introDoneFired && e.getRepeatCount() == 0
+                && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
+                || k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_SPACE
+                || k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_MENU
+                || k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE)) {
+            finish(true);
         }
-        if (themes.isEmpty()) return false;
-        if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_UP) {
-            focus = (focus - 1 + themes.size()) % themes.size();
-            invalidate();
-            return true;
-        }
-        if (k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_DPAD_DOWN) {
-            focus = (focus + 1) % themes.size();
-            invalidate();
-            return true;
-        }
-        if ((k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_BUTTON_A)
-                && e.getRepeatCount() == 0) {
-            listener.onPickTheme(themes.get(focus)[0]);
-            return true;
-        }
-        return false;
+        return true;
+    }
+
+    private void finish(boolean skipped) {
+        introDoneFired = true;
+        post(() -> introDoneListener.onIntroDone(skipped));
     }
 
     @Override
@@ -428,11 +308,7 @@ final class GbaView extends View {
 
         long now = SystemClock.uptimeMillis();
         long elapsed = Math.max(0L, now - startMs);
-        boolean animating = elapsed < INTRO_DONE_MS + MENU_FADE_MS;
-
-        float scale = Math.min(w / REF_W, h / REF_H);
-        float ox = (w - REF_W * scale) * 0.5f;
-        float oy = (h - REF_H * scale) * 0.5f;
+        boolean animating = elapsed < INTRO_DONE_MS;
 
         Canvas c0 = c;
         c = lcdCanvas;
@@ -530,24 +406,10 @@ final class GbaView extends View {
         c.restore();
         fill.setAntiAlias(true);
         c = c0;
-        if (introDoneListener != null) {
-            gbaShell.draw(c, w, h, lcd, 0.20f);
-        } else {
-            lcdRect.set(ox, oy, ox + REF_W * scale, oy + REF_H * scale);
-            c.drawBitmap(lcd, null, lcdRect, pixels);
-        }
+        gbaShell.draw(c, w, h, lcd, 0.20f);
 
         // 3. Hand off to Pokemon Emerald opening movie once BIOS boot completes
-        if (introDoneListener != null) {
-            if (elapsed >= INTRO_DONE_MS && !introDoneFired) {
-                introDoneFired = true;
-                post(() -> introDoneListener.onIntroDone(false));
-            }
-        } else if (!themes.isEmpty() && elapsed > INTRO_DONE_MS) {
-            long menuElapsed = elapsed - INTRO_DONE_MS;
-            float menuAlpha = Math.min(1f, (float) menuElapsed / MENU_FADE_MS);
-            drawThemeBar(c, w, h, menuAlpha);
-        }
+        if (elapsed >= INTRO_DONE_MS && !introDoneFired) finish(false);
 
         boolean curtainMoving = curtain.step(now);
         float cur = curtain.value;
@@ -641,43 +503,5 @@ final class GbaView extends View {
         int g = Math.round(Color.green(c0) + (Color.green(c1) - Color.green(c0)) * u);
         int b = Math.round(Color.blue(c0) + (Color.blue(c1) - Color.blue(c0)) * u);
         return Color.rgb(r, g, b);
-    }
-
-    private void drawThemeBar(Canvas c, int w, int h, float alpha) {
-        float unit = h / 720f;
-        text.setTextSize(16f * unit);
-        float padX = 16f * unit, padY = 8f * unit, gap = 12f * unit;
-        float totalW = -gap;
-        float[] widths = new float[themes.size()];
-        for (int i = 0; i < themes.size(); i++) {
-            widths[i] = text.measureText(themes.get(i)[1]) + 2f * padX;
-            totalW += widths[i] + gap;
-        }
-        float pillH = 20f * unit + 2f * padY;
-        float top = h - pillH - 28f * unit;
-        float x = (w - totalW) * 0.5f;
-        Paint.FontMetrics fm = text.getFontMetrics();
-        float textY = top + (pillH - fm.ascent - fm.descent) * 0.5f;
-
-        for (int i = 0; i < themes.size(); i++) {
-            boolean sel = i == focus;
-            pill.set(x, top, x + widths[i], top + pillH);
-            if (sel) {
-                fill.setColor(withAlpha(GBA_BLUE, alpha));
-                c.drawRoundRect(pill, pillH * 0.5f, pillH * 0.5f, fill);
-                text.setColor(withAlpha(Color.WHITE, alpha));
-            } else {
-                fill.setColor(withAlpha(0xFFEEF1FF, alpha));
-                c.drawRoundRect(pill, pillH * 0.5f, pillH * 0.5f, fill);
-                text.setColor(withAlpha(0xFF5A67A8, alpha));
-            }
-            c.drawText(themes.get(i)[1], x + padX, textY, text);
-            x += widths[i] + gap;
-        }
-    }
-
-    private static int withAlpha(int color, float a) {
-        int alpha = Math.round(Color.alpha(color) * a);
-        return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color));
     }
 }

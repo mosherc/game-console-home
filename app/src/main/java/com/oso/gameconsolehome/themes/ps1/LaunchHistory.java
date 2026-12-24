@@ -17,10 +17,6 @@ final class LaunchHistory {
         history = new AppHistory(c);
     }
 
-    void opened(String pkg) {
-        history.opened(pkg);
-    }
-
     /** When it was last opened, or 0 for never. */
     long lastOpened(String pkg) {
         return history.lastOpened(pkg);

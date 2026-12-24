@@ -18,8 +18,6 @@ import androidx.core.graphics.PathParser;
 
 import com.oso.gameconsolehome.core.Tween;
 
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Hardware-accurate Game Boy Color boot, Pokemon Crystal splash/opening movie, and interactive
@@ -336,9 +334,7 @@ final class GbcIntroView extends View {
                 || k == KeyEvent.KEYCODE_BUTTON_A
                 || k == KeyEvent.KEYCODE_SPACE
                 || k == KeyEvent.KEYCODE_BUTTON_START
-                || k == KeyEvent.KEYCODE_MENU
-                || k == KeyEvent.KEYCODE_G
-                || k == KeyEvent.KEYCODE_X;
+                || k == KeyEvent.KEYCODE_MENU;
         boolean isSkip = isAction
                 || k == KeyEvent.KEYCODE_BUTTON_B
                 || k == KeyEvent.KEYCODE_BACK

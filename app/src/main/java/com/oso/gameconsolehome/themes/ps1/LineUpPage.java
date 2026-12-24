@@ -2,8 +2,6 @@ package com.oso.gameconsolehome.themes.ps1;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
 
 import com.oso.gameconsolehome.themes.ps1.Ps1Model.App;
 

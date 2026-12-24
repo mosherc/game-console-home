@@ -12,6 +12,7 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.LruCache;
 
 import com.oso.gameconsolehome.core.WatchNext;
 
@@ -46,7 +47,8 @@ final class Tiles {
     private final WatchNext watchNext;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, Bitmap> art = new HashMap<>(), backdrops = new HashMap<>();
-    private final Map<Bitmap, BitmapShader> shaders = new HashMap<>();
+    /** Bounded, as each holds its bitmap and Watch Next's posters keep changing. */
+    private final LruCache<Bitmap, BitmapShader> shaders = new LruCache<>(96);
     private final Paint plate = new Paint(Paint.ANTI_ALIAS_FLAG),
             picture = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Matrix matrix = new Matrix();

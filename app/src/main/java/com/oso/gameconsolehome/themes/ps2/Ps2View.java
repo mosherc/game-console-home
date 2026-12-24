@@ -20,6 +20,8 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 
+import com.oso.gameconsolehome.core.Idle;
+import com.oso.gameconsolehome.core.IntroTime;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.themes.ps2.Ps2Model.Device;
@@ -32,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BiPredicate;
 
 /**
  * The PlayStation 2's system menu (OSDSYS): the startup's towers, the main menu's ring of lights, the
@@ -204,11 +207,25 @@ final class Ps2View extends View {
         return 100 * width / text.measureText(sample);
     }
 
+    /** Shows these devices, keeping the pointer on the device and save it was on where they're still there. */
     void setDevices(List<Device> d) {
+        Device wasDevice = currentDevice();
+        Save wasSave = currentSave();
         devices = d;
-        device = Math.min(device, Math.max(0, d.size() - 1));
+        device = keep(d, wasDevice, device, (a, b) -> a.kind == b.kind && a.name.equals(b.name));
+        Device now = currentDevice();
+        if (now != null) save = keep(now.saves, wasSave, save, (a, b) -> a.pkg.equals(b.pkg) && a.label.equals(b.label));
         clampSave();
+        Save nowSave = currentSave();
+        boolean same = wasSave != null && nowSave != null && wasSave.pkg.equals(nowSave.pkg) && wasSave.label.equals(nowSave.label);
+        if (screen == Screen.SAVE && !same) screen = Screen.CARD;
         invalidate();
+    }
+
+    /** Where was is in the new list, or the old index held to the list's end. */
+    private static <T> int keep(List<T> list, T was, int index, BiPredicate<T, T> same) {
+        if (was != null) for (int i = 0; i < list.size(); i++) if (same.test(list.get(i), was)) return i;
+        return Math.max(0, Math.min(index, list.size() - 1));
     }
 
     void setSettings(List<Setting> c, List<Setting> o) {
@@ -221,8 +238,6 @@ final class Ps2View extends View {
     void setVersion(String[][] rows) { version = rows; }
 
     void setFreeSpace(String s) { freeSpace = s; }
-
-    Screen screen() { return screen; }
 
     private Device currentDevice() { return devices.isEmpty() ? null : devices.get(Math.min(device, devices.size() - 1)); }
 
@@ -259,20 +274,7 @@ final class Ps2View extends View {
     /** Leave the startup for the menu, the lights gathering as they would have. */
     void skipIntro() {
         if (screen != Screen.BOOT) return;
-        bootAt = SystemClock.uptimeMillis() - 7000;
-        invalidate();
-    }
-
-    /** Straight to the main menu (back from an app that was started from the menu's own screens). */
-    void showMain() {
-        screen = Screen.MAIN;
-        next = null;
-        gathering = false;
-        orbs.alpha = 1;
-        orbs.gather = 1;
-        orbs.spread = 1;
-        orbs.place(RING_X, MENU_Y[menu] - 10);
-        enteredAt = SystemClock.uptimeMillis() - 2000;
+        bootAt = Math.min(bootAt, SystemClock.uptimeMillis() - 7000);
         invalidate();
     }
 
@@ -603,7 +605,7 @@ final class Ps2View extends View {
         float black = Math.max(veil, curtain.value);
         if (black > 0) canvas.drawColor(Color.argb(Math.round(255 * Math.min(1, black)), 0, 0, 0));
         canvas.restore();
-        postInvalidateOnAnimation();
+        Idle.nextFrame(this, curtain);
     }
 
     // ------------------------------------------------ the startup
@@ -613,10 +615,7 @@ final class Ps2View extends View {
     private static final float STRETCH = 4 / 3f;
 
     private void drawBoot(Canvas c, long now) {
-        float t = (now - bootAt) / 1000f;
-        // debug snapshots can fix the moment (see DebugSnapshot); never set otherwise
-        String at = System.getProperty("gch.introAt");
-        if (at != null) t = Float.parseFloat(at);
+        float t = IntroTime.at((now - bootAt) / 1000f);
         // the towers are drawn in the console's 640 x 480 and stretched to the screen, as a PS2 fills a 16:9 set
         if (Towers.showing(t)) {
             c.save();

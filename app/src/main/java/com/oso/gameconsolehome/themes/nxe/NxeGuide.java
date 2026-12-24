@@ -15,6 +15,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
 
+import com.oso.gameconsolehome.core.Colours;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.xbox.Gamer;
 import com.oso.gameconsolehome.xbox.XboxNotice;
@@ -215,7 +216,7 @@ final class NxeGuide extends View {
         // the blade's full body runs on under the ones in front of it
         if (e < 0) drawBlade(canvas, true, l, top, l + 100, bottom, alpha);
         else drawBlade(canvas, true, r - 100, top, r, bottom, alpha);
-        text.setColor(withAlpha(0xFF474C51, alpha));
+        text.setColor(Colours.scaleAlpha(0xFF474C51, alpha));
         spineText(canvas, tabTitle(i), (l + r) / 2, (top + bottom) / 2, k);
     }
 
@@ -232,7 +233,7 @@ final class NxeGuide extends View {
             canvas.drawBitmap(ring, null, rect, img);
             img.setAlpha(255);
         }
-        text.setColor(withAlpha(0xFFD6D6D6, a));
+        text.setColor(Colours.scaleAlpha(0xFFD6D6D6, a));
         spineText(canvas, tabTitle(near), CX0 + SPINE / 2, (CY0 + CY1) / 2, k);
         String[] r = rows[near];
         for (int j = 0; j < r.length; j++) {
@@ -249,7 +250,7 @@ final class NxeGuide extends View {
             }
             text.setTextSize(rowSize);
             text.setTextAlign(Paint.Align.LEFT);
-            text.setColor(withAlpha(Color.WHITE, a));
+            text.setColor(Colours.scaleAlpha(Color.WHITE, a));
             XboxNotice.sharp(canvas, text, XboxNotice.ellipsize(text, r[j], ROW_X1 - ROW_X0 - 60), ROW_X0 + 6, top + 31, k);
             if (near == HOME && j == 3 && trayArt != null) {
                 rect.set(852, top + 4, 885, top + 37);
@@ -270,7 +271,7 @@ final class NxeGuide extends View {
         img.setAlpha(255);
         text.setTextSize(clockSize);
         text.setTextAlign(Paint.Align.RIGHT);
-        text.setColor(withAlpha(Color.WHITE, alpha));
+        text.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
         String time = DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date());
         XboxNotice.sharp(canvas, text, time, 905, 191, k);
     }
@@ -300,7 +301,7 @@ final class NxeGuide extends View {
         }
         text.setTextSize(legendSize);
         text.setTextAlign(Paint.Align.LEFT);
-        text.setColor(withAlpha(Color.WHITE, alpha));
+        text.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
         XboxNotice.sharp(canvas, text, label, x + 23, 544, k);
         return x + 23 + text.measureText(label);
     }
@@ -325,7 +326,7 @@ final class NxeGuide extends View {
     private void drawBlade(Canvas canvas, boolean grey, float l, float t, float r, float b, int alpha) {
         Bitmap tex = assets.apply(grey ? "nxe/guide/blade_grey.png" : "nxe/guide/blade_dark.png");
         if (tex == null) {
-            fill.setColor(withAlpha(grey ? 0xFFC1C6CB : 0xFF42505E, alpha));
+            fill.setColor(Colours.scaleAlpha(grey ? 0xFFC1C6CB : 0xFF42505E, alpha));
             rect.set(l, t, r, b);
             canvas.drawRoundRect(rect, 6, 6, fill);
             return;
@@ -345,10 +346,5 @@ final class NxeGuide extends View {
         rect.set(right - edge, top, right, bottom);
         canvas.drawBitmap(tex, src, rect, img);
         img.setAlpha(255);
-    }
-
-    private static int withAlpha(int c, int a) {
-        int base = Color.alpha(c);
-        return (c & 0x00FFFFFF) | (Math.max(0, Math.min(255, base * a / 255)) << 24);
     }
 }

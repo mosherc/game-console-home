@@ -15,6 +15,7 @@ import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.R;
 import com.oso.gameconsolehome.core.AppActions;
+import com.oso.gameconsolehome.core.AppHistory;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.Crt;
 import com.oso.gameconsolehome.core.Idle;
@@ -267,13 +268,13 @@ public final class Ps1Theme implements Theme {
             crt.setScanlines(on);
         }
 
-        @Override public String[] sortModes() { return com.oso.gameconsolehome.core.AppHistory.SortMode.labels(); }
+        @Override public String[] sortModes() { return AppHistory.SortMode.labels(); }
 
         @Override public int sortMode() { return host.appSort().ordinal(); }
 
         @Override
         public void sortMode(int which) {
-            com.oso.gameconsolehome.core.AppHistory.SortMode[] modes = com.oso.gameconsolehome.core.AppHistory.SortMode.values();
+            AppHistory.SortMode[] modes = AppHistory.SortMode.values();
             if (which >= 0 && which < modes.length) host.setAppSort(modes[which]);
         }
     };
@@ -375,7 +376,6 @@ public final class Ps1Theme implements Theme {
     private void launch(Intent i, String pkg) {
         if (launching || i == null) return;
         launching = true;
-        if (pkg != null) history.opened(pkg);
         view.curtain.to(1, 450, Tween.EASE);
         main.postDelayed(() -> {
             launching = false;

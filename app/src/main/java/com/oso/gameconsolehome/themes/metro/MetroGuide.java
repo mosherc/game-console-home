@@ -15,6 +15,7 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 
+import com.oso.gameconsolehome.core.Colours;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.xbox.Gamer;
 import com.oso.gameconsolehome.xbox.XboxNotice;
@@ -217,7 +218,7 @@ final class MetroGuide extends View {
     private void drawHeader(Canvas canvas, float k, int alpha) {
         text.setTextSize(headSize);
         text.setTextAlign(Paint.Align.LEFT);
-        text.setColor(withAlpha(Color.WHITE, alpha));
+        text.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
         XboxNotice.sharp(canvas, text, "Xbox Guide", 548 * K, 272 * K, k);
         rect.set(924 * K, 222 * K, 995 * K, 292 * K);
         img.setAlpha(alpha);
@@ -228,17 +229,17 @@ final class MetroGuide extends View {
         // the ring of light, player one's quarter lit
         float cx = 1351 * K, cy = 238 * K, r = 11;
         line.setStrokeWidth(2.4f);
-        line.setColor(withAlpha(Color.rgb(150, 150, 150), alpha));
+        line.setColor(Colours.scaleAlpha(Color.rgb(150, 150, 150), alpha));
         canvas.drawArc(cx - r, cy - r, cx + r, cy + r, -60, 300, false, line);
-        line.setColor(withAlpha(Color.rgb(120, 200, 40), alpha));
+        line.setColor(Colours.scaleAlpha(Color.rgb(120, 200, 40), alpha));
         canvas.drawArc(cx - r, cy - r, cx + r, cy + r, -150, 85, false, line);
         // the controller's battery
         float bx = 1268 * K, by = 230 * K;
         line.setStrokeWidth(1.6f);
-        line.setColor(withAlpha(Color.WHITE, alpha));
+        line.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
         rect.set(bx, by, bx + 26, by + 12);
         canvas.drawRect(rect, line);
-        fill.setColor(withAlpha(Color.WHITE, alpha));
+        fill.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
         canvas.drawRect(bx + 26, by + 3.5f, bx + 28, by + 8.5f, fill);
         for (int i = 0; i < 4; i++) canvas.drawRect(bx + 2.5f + i * 5.6f, by + 2.5f, bx + 6.5f + i * 5.6f, by + 9.5f, fill);
     }
@@ -265,18 +266,18 @@ final class MetroGuide extends View {
         if (x >= RIGHT) return;
         // a soft shadow on the blade beneath, then the spine: slate while folded, light grey while open
         if (i > 0) {
-            fill.setColor(withAlpha(0x40000000, alpha));
+            fill.setColor(Colours.scaleAlpha(0x40000000, alpha));
             canvas.drawRect(x - 3, TOP, x, BOTTOM, fill);
         }
-        fill.setColor(withAlpha(blend(SLATE, SPINE_FILL, openness), alpha));
+        fill.setColor(Colours.scaleAlpha(Colours.blend(SLATE, SPINE_FILL, openness), alpha));
         canvas.drawRect(x, TOP, x + SPINE, BOTTOM, fill);
-        fill.setColor(withAlpha(SLATE_SEAM, Math.round(alpha * (1 - openness))));
+        fill.setColor(Colours.scaleAlpha(SLATE_SEAM, Math.round(alpha * (1 - openness))));
         canvas.drawRect(x, TOP, x + SEAM, BOTTOM, fill);
         // its name, down the spine (the Home tab's is the gamertag), centred in what shows of it
         String name = i == 1 ? Gamer.tag() : TABS[i];
         text.setTextSize(spineSize);
         text.setTextAlign(Paint.Align.LEFT);
-        text.setColor(withAlpha(blend(Color.rgb(222, 226, 230), Color.rgb(70, 80, 90), openness), alpha));
+        text.setColor(Colours.scaleAlpha(Colours.blend(Color.rgb(222, 226, 230), Color.rgb(70, 80, 90), openness), alpha));
         float shown = STRIP + (SPINE - STRIP) * openness;
         canvas.save();
         float tx = x + shown / 2 - spineSize * 0.36f, ty = TOP + 18;
@@ -296,16 +297,16 @@ final class MetroGuide extends View {
             float y = TOP + r * ROW;
             boolean on = r == focus[i];
             if (on) {
-                fill.setColor(withAlpha(GREEN, alpha));
+                fill.setColor(Colours.scaleAlpha(GREEN, alpha));
                 canvas.drawRect(x, y + (r == 0 ? 1 : 0), x + w, y + ROW - 1, fill);
             } else {
-                fill.setColor(withAlpha(SEPARATOR, alpha));
+                fill.setColor(Colours.scaleAlpha(SEPARATOR, alpha));
                 canvas.drawRect(x, y + ROW - 1.4f, x + w, y + ROW, fill);
             }
             int ink = on ? Color.WHITE : INK;
             text.setTextSize(rowSize);
             text.setTextAlign(Paint.Align.LEFT);
-            text.setColor(withAlpha(ink, alpha));
+            text.setColor(Colours.scaleAlpha(ink, alpha));
             float base = y + ROW / 2 + rowSize * 0.34f;
             XboxNotice.sharp(canvas, text, rows[r].label, x + 23 * K, base, k);
             float ix = x + w - 14 * K - 30 * K;
@@ -337,30 +338,20 @@ final class MetroGuide extends View {
         int[] colours = {Color.rgb(96, 176, 44), Color.rgb(210, 50, 40), Color.rgb(40, 110, 210), Color.rgb(230, 170, 30)};
         for (int i = 0; i < items.length; i++) {
             float r = 10;
-            fill.setColor(withAlpha(colours[i], alpha));
+            fill.setColor(Colours.scaleAlpha(colours[i], alpha));
             canvas.drawCircle(x + r, cy, r, fill);
             text.setTypeface(Typeface.create(face, Typeface.BOLD));
             text.setTextSize(13.5f);
             text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(withAlpha(Color.WHITE, alpha));
+            text.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
             XboxNotice.sharp(canvas, text, items[i][0], x + r, cy + 5, k);
             text.setTypeface(face);
             text.setTextSize(rowSize * 0.94f);
             text.setTextAlign(Paint.Align.LEFT);
-            text.setColor(withAlpha(Color.rgb(222, 222, 222), alpha));
+            text.setColor(Colours.scaleAlpha(Color.rgb(222, 222, 222), alpha));
             float tx = x + 2 * r + 7;
             XboxNotice.sharp(canvas, text, items[i][1], tx, cy + 7, k);
             x = tx + text.measureText(items[i][1]) + 16;
         }
-    }
-
-    private static int blend(int a, int b, float f) {
-        return Color.rgb(Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * f),
-                Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * f),
-                Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f));
-    }
-
-    private static int withAlpha(int c, int a) {
-        return (c & 0x00FFFFFF) | (Math.max(0, Math.min(255, Color.alpha(c) * a / 255)) << 24);
     }
 }

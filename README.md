@@ -1,90 +1,110 @@
-# XMB Home
+# Game Console Home
 
-An XMB-inspired home screen for Android TV / Google TV: the cross bar of the PS3's early (0.83)
-firmware, the PSP's slow two-sheet waves, and the PS3's rule for colour (a colour per half month,
-brightness that follows the hour, black at night). Made with the
-[cleanyourtv](https://github.com/Gathin23/cleanyourtv) prompt, as its own app.
+[![Nine console home screens side by side, cut by slashes](docs/splash.webp)](#the-themes)
 
-![XMB Home on a Philips 55PUD7908](docs/screenshot.png)
+An Android TV home screen that becomes a different games console every time the TV turns on. Nine themes, from
+the Game Boy Color to the PlayStation 5, each with its console's own startup, menus and sounds, and each
+filled with what's really on your TV: its apps, HDMI inputs, live TV, Watch Next and settings.
 
-**Built and tested on:** Philips 55PUD7908 (Google TV 14, MediaTek T32, 1080p, ~1.9 GB RAM).
+## The themes
 
-## What it does
+Each theme has its own page with screenshots, what's where, and its controls.
 
-- **Cross bar:** Settings · Inputs · Music · Video · Apps. Left/Right moves between categories,
-  Up/Down through the column; each column remembers where you were. The item column slides with
-  its category icon. Opens on Video.
-- **Columns fill themselves:** TV apps from the launcher's app list (Music and Apps by package,
-  everything else under Video), HDMI inputs with the names you gave them in TV settings, and Live
-  TV.
-- **Background:** the PS3's 24 colours (on the 15th and 24th of each month, blending over the three
-  days before), brightness by hour, and two translucent sheets drifting in opposite directions.
-  30 fps, drawn at half resolution, paused whenever Home isn't on screen.
-- **Motion:** a breathing glow on the focused title; a fade with a faint zoom when the screen comes
-  on; the reverse when an app opens; Display and Sound settings open over a dimmed Home.
-- **Screensaver:** after two minutes without a key, the menu dims to 30% and drifts back to 95%;
-  the clock dims, Now Playing stays. The first key only wakes it.
-- **Now Playing:** "Now Playing..." next to the clock while audio plays, and under the app that is
-  probably playing it (the last one opened from this launcher).
+| Theme | Its home screen |
+| --- | --- |
+| [PlayStation 5](app/src/main/java/com/oso/gameconsolehome/themes/ps5/README.md) | The Games and Media home, with a Control Center and Explore |
+| [PlayStation 3](app/src/main/java/com/oso/gameconsolehome/themes/xmb/README.md) | The XMB: the cross of icons over the wave |
+| [PlayStation 2](app/src/main/java/com/oso/gameconsolehome/themes/ps2/README.md) | The system menu, with apps as saves on memory cards |
+| [PlayStation](app/src/main/java/com/oso/gameconsolehome/themes/ps1/README.md) | Gran Turismo's menus, with app makers as car dealers |
+| [Xbox 360 (Blades)](app/src/main/java/com/oso/gameconsolehome/themes/blades/README.md) | The 2005 dashboard's five blades |
+| [Xbox 360 (NXE)](app/src/main/java/com/oso/gameconsolehome/themes/nxe/README.md) | The 2008 New Xbox Experience: channels of receding panes |
+| [Xbox 360 (Metro)](app/src/main/java/com/oso/gameconsolehome/themes/metro/README.md) | The 2011 dashboard's pages of tiles |
+| [Game Boy Advance](app/src/main/java/com/oso/gameconsolehome/themes/gba/README.md) | Pokemon Emerald's Slateport City, to walk around |
+| [Game Boy Color](app/src/main/java/com/oso/gameconsolehome/themes/gbc/README.md) | Pokemon Crystal's Goldenrod City, to walk around |
 
-**No permissions at all**: no internet, no notification access. That is also why Now Playing can't
-show song titles: apps like Spotify only share them with apps holding notification access or with
-apps they allow-list.
+## How it works
 
-**Optional Settings-button helper:** with the stock launcher disabled, the remote's Settings button
-may do nothing (on the 55PUD7908 it asks the stock launcher for its panel). XMB Home includes a
-small accessibility service that only listens for that key and opens TV Settings; it reads no screen
-content and stays off unless you turn it on:
+- **A console a day.** Each time the TV turns on (a restart, or the screen off for a minute or more) it gets the
+  next theme, in the order above. Every theme can switch to any other; a theme you pick lasts until the TV next
+  turns off, and the rotation carries on from where it was.
+- **The startup** plays once each time the TV turns on, if Home is on screen within 15 seconds. Any theme you
+  switch to plays its own.
+- **Shared between themes:** which apps are hidden, how apps are sorted (Last Opened, Most Opened or
+  Alphabetical), and when each was last opened.
+- **Watch Next:** the shows your streaming apps have you part way through appear in every theme, once you
+  [allow it](#optional-extras).
+- **Screen saver:** after ten minutes without a key the picture dims. The next key only wakes it.
+- **Web games:** Need for Speed Underground 2 opens in [Cromite](https://github.com/uazo/cromite) if it's
+  installed, or in the launcher's own player. If G1R Deluxe is installed, its Pokemon games are listed one by one.
+
+## Build and install
+
+Needs JDK 17, the Android SDK (platform 34), `adb`, and ADB debugging turned on on the TV. The TV needs
+Android 9 or later. It's been used on a Sony BRAVIA VH1 (Android 12) and a BRAVIA 4K GB (Android TV 9).
+
+```bash
+TV_HOST=192.168.1.50 ./install.sh
+```
+
+This builds a debug APK, installs it beside your current launcher (it replaces nothing) and makes it the Home
+app. To go back, make your previous launcher Home again:
+
+```bash
+adb shell cmd package set-home-activity <your.launcher.package>/.MainActivity
+```
+
+To update a TV that already has it, or to try it in an Android TV emulator, build and install without changing
+the Home app:
+
+```bash
+./gradlew assembleDebug && TV=emulator-5554 tools/install-tv.sh
+```
+
+### Optional extras
+
+**Watch Next.** Android TV only lets an app read other apps' Watch Next shows if you allow it over ADB:
+
+```bash
+adb shell pm grant com.oso.gameconsolehome android.permission.READ_TV_LISTINGS
+```
+
+**Your Xbox profile.** The three Xbox themes show a made-up gamer unless you give them yours, through
+[OpenXBL](https://xbl.io). Sign in there with your Microsoft account, create a personal API key on
+[your dashboard](https://xbl.io/dashboard), and put it in `local.properties` before building:
+
+```bash
+sed -i '' '/^openxbl\.key=/d' local.properties && echo 'openxbl.key=PASTE_KEY_HERE' >> local.properties
+```
+
+Your gamertag, picture, gamerscore, friends, games and achievements are then fetched once each time the TV turns
+on, and kept on the TV in between. Without a key nothing is fetched. Git ignores `local.properties`, but the key
+is built into the APK, so don't share an APK you built with one.
+
+**The remote's Settings button.** With the stock launcher disabled this button may do nothing. A small
+accessibility service opens TV Settings for it, and makes a keyboard's Esc go back in every app. It reads no
+screen content, and stays off unless you turn it on (this replaces any other accessibility service that's on):
 
 ```bash
 adb shell settings put secure enabled_accessibility_services com.oso.gameconsolehome/com.oso.gameconsolehome.KeyHelperService
 adb shell settings put secure accessibility_enabled 1
 ```
 
-Uses about 55-60 MB while on screen.
+### Permissions
 
-## Build and install
-
-Needs JDK 17 and the Android SDK (platform 34, build-tools 34.0.0), and ADB debugging enabled on
-the TV.
-
-**Optional, your Xbox profile.** The Xbox themes (Blades, NXE, Metro) show a made-up gamer unless
-you give them yours. Do this before building, as the key is built into the app:
-
-1. Go to https://xbl.io, choose **Login with Xbox Live** and sign in with your Microsoft account.
-2. On your dashboard (https://xbl.io/dashboard), create a personal API key under **API Keys** and
-   copy it.
-3. Add it to `local.properties` in the repo (git ignores this file, so the key is never committed).
-   This replaces any key that's already there:
-
-```bash
-sed -i '' '/^openxbl\.key=/d' local.properties && echo 'openxbl.key=PASTE_KEY_HERE' >> local.properties
-```
-
-Your gamertag, gamer picture, gamerscore and friends online are then fetched once each time the TV
-turns on, and kept on the TV in between. Without a key, nothing is fetched.
-
-**Install:**
-
-```bash
-TV_HOST=192.168.1.50 ./install.sh
-```
-
-This builds a debug APK, installs it next to your current launcher (it doesn't replace anything)
-and makes it the Home app. To go back, make your previous launcher Home again, for example:
-
-```bash
-adb shell cmd package set-home-activity <your.launcher.package>/.MainActivity
-```
-
-On recent macOS the stock `adb` can be blocked from the local network; cleanyourtv's
-`tools/tv.py` is a Python ADB client that works around it.
+| Permission | For |
+| --- | --- |
+| Internet | The Internet Browser, web games, and the Xbox profile if you add a key |
+| Network state | The PlayStation 2 theme's Network Settings line |
+| Request delete packages | Delete in an app's options; Android asks you to confirm |
+| TV listings, program guide | Watch Next |
 
 ## Controls
 
-A TV remote, a game controller and a computer keyboard all work, at the same time, in every theme.
-On a keyboard (an emulator on a Mac, or a USB or Bluetooth keyboard on the TV) press **H** to see
-the controls:
+A TV remote, a game controller and a keyboard all work in every theme, at the same time. The arrows, OK and
+Back do what you'd expect; Menu opens an app's options (information, delete, hide). Each theme's page lists what
+else it uses.
+
+On a keyboard, press **H** to see the controls:
 
 | Key | Does |
 | --- | --- |
@@ -97,27 +117,34 @@ the controls:
 | Q / E | Previous / next (LB / RB) |
 | Tab | Start |
 
-In the PlayStation 2 theme the PS2's own buttons map as: Enter is ✕, Esc is ○, M or Y is △, and X is □.
-On the remote, Menu or the green button is △, and the yellow button is □.
+## Changing it
 
-In the PlayStation theme (Gran Turismo) Enter chooses and Back or Esc goes back; the arrows move the pointer
-from place to place on the city map and between buttons on Gran Turismo mode's screens.
+- **A theme** is a folder in [`themes/`](app/src/main/java/com/oso/gameconsolehome/themes) with a class that
+  implements [`Theme`](app/src/main/java/com/oso/gameconsolehome/core/Theme.java), listed in `REGISTRY` in
+  [`MainActivity`](app/src/main/java/com/oso/gameconsolehome/MainActivity.java), whose order is the rotation's.
+- **What the themes share** (apps, inputs, history, hidden apps, sounds, music, the CRT glass) is in
+  [`core/`](app/src/main/java/com/oso/gameconsolehome/core).
+- **Packages never to list** are in [`config.xml`](app/src/main/res/values/config.xml).
+- **Live TV** opens the TV's tuner through the MediaTek TV app (`com.mediatek.wwtv.tvcenter`). A TV with a
+  different one needs its package in
+  [`Catalog`](app/src/main/java/com/oso/gameconsolehome/core/Catalog.java).
+- **To see one theme** on a debug build, add `--ez intro true` to replay its startup or
+  `--ez watch_next_demo true` for sample shows:
 
-To try it on a Mac without the TV, run it in an Android TV emulator and install with
-`TV=emulator-5554 sh tools/install-tv.sh`.
+  ```bash
+  adb shell am start -n com.oso.gameconsolehome/.MainActivity --es theme ps2
+  ```
 
-## Making it yours
-
-- `app/src/main/res/values/config.xml`: which packages go in Music and Apps, the first apps in
-  Video, and packages to hide.
-- Live TV opens the MediaTek TV app (`com.mediatek.wwtv.tvcenter`) through the tuner's passthrough
-  URI, which is what works on the 55PUD7908. Other TVs may need a different package in
-  `Catalog.java`.
+  The ids are `ps5`, `ps3`, `ps2`, `ps1`, `x360blades`, `x360nxe`, `x360metro`, `gba` and `gbc`.
+- **The pictures in these pages** come from an emulator, through
+  [`tools/screenshots`](tools/screenshots): `demo_apps.py` installs stand-in apps, `capture.py` takes the
+  screenshots and `make_splash.py` cuts the splash.
+- **Tests:** `./gradlew testDebugUnitTest`.
 
 ## Credits
 
-Icons, font and trademark notes are in [CREDITS.md](CREDITS.md). In short: most icons are
-sah4pok's CC BY 4.0 redraws of Sony's XMB icons, two are drawn by me, and the font is M PLUS 1p
-(OFL). PlayStation, PSP and XMB are Sony trademarks; this project isn't affiliated with Sony.
+This grew out of XMB Home by amachador. Everyone whose work it uses, and where each console's artwork and sounds
+come from, is in [CREDITS.md](CREDITS.md). It's a private, non-commercial fan project, not affiliated with Sony,
+Microsoft or Nintendo, whose trademarks and artwork remain theirs.
 
-Code: [MIT](LICENSE).
+The code is [MIT licensed](LICENSE).

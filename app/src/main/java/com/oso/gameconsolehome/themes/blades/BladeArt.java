@@ -245,8 +245,6 @@ final class BladeArt {
 
     static float bodyRight(int state) { return BODY[state][1]; }
 
-    static float shellLeft(int state) { return SHELL[state][0]; }
-
     static float shellRight(int state) { return SHELL[state][1]; }
 
     // ---------------------------------------------------------------- the moving backdrop

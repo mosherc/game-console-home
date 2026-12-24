@@ -9,6 +9,8 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 
+import com.oso.gameconsolehome.core.Idle;
+import com.oso.gameconsolehome.core.IntroTime;
 import com.oso.gameconsolehome.core.Tween;
 
 import java.util.ArrayDeque;
@@ -28,8 +30,6 @@ final class Ps1View extends View implements Page.Nav {
     private static final long SOUND_AT_MS = 100;
     /** The black between pages (GT1 waits 0.37 to 3.2 s for its disc; capped here). */
     private static final long BLACK_MS = 350;
-    /** Debug only: freezes the boot at a moment, in seconds (set by DebugSnapshot). */
-    private static final String INTRO_AT = "gch.introAt";
 
     interface Listener {
         /** The boot finished or was skipped. */
@@ -175,7 +175,6 @@ final class Ps1View extends View implements Page.Nav {
     @Override public Gt gt() { return gt; }
 
     /** The page showing (for coming back to it, with its music, after an app). */
-    Page current() { return stack.peek(); }
 
     // ---------------------------------------------------------------- input and drawing
 
@@ -205,9 +204,7 @@ final class Ps1View extends View implements Page.Nav {
         c.save();
         c.scale(getWidth() / W, getHeight() / H);
         if (booting) {
-            float t = (now - bootAt) / 1000f;
-            String at = System.getProperty(INTRO_AT);
-            if (at != null) t = Float.parseFloat(at);
+            float t = IntroTime.at((now - bootAt) / 1000f);
             if (t >= Boot.LENGTH) endBoot();
             else boot.draw(c, t);
         }
@@ -230,7 +227,7 @@ final class Ps1View extends View implements Page.Nav {
             c.drawRect(0, 0, W, H, shade);
         }
         c.restore();
-        postInvalidateOnAnimation();
+        Idle.nextFrame(this, curtain);
     }
 
     private void finishChange(long now) {

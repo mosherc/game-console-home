@@ -5,14 +5,13 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.media.AudioAttributes;
-import android.media.MediaPlayer;
 import android.net.ConnectivityManager;
 import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.StatFs;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
@@ -20,9 +19,11 @@ import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.R;
 import com.oso.gameconsolehome.core.AppActions;
+import com.oso.gameconsolehome.core.AppHistory;
 import com.oso.gameconsolehome.core.Crt;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.Idle;
+import com.oso.gameconsolehome.core.Music;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
@@ -41,7 +42,7 @@ import java.util.Locale;
 
 /**
  * PlayStation 2: the system menu. The Browser's first memory card holds the apps and the second the games
- * (as saves), and every input is a disc in the tray; System Configuration opens the TV's own settings and
+ * (as saves), Watch Next has a card of its own and up to three DVDs, and every input is a disc in the tray; System Configuration opens the TV's own settings and
  * switches console; Version Information reads the TV.
  */
 public final class Ps2Theme implements Theme {
@@ -49,15 +50,18 @@ public final class Ps2Theme implements Theme {
     private static final float AMBIENCE_VOLUME = 0.35f;
     /** The menu's picture height, for the scanlines. */
     private static final int PS2_ROWS = 448;
+    private static final long NETWORK_MS = 2000;
 
     private Host host;
     private Ps2View view;
     private Sfx sfx;
     private int cubeSound;
-    private MediaPlayer ambience;
+    private Music ambience;
     private final Idle idle = new Idle(10 * 60_000);
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean shown, launching, inIntro;
+    private String network;
+    private long networkAt;
 
     @Override public String id() { return ID; }
 
@@ -69,6 +73,7 @@ public final class Ps2Theme implements Theme {
         Context c = h.context();
         sfx = new Sfx(c, R.raw.ps2_move, R.raw.ps2_enter, R.raw.ps2_back, R.raw.ps2_boot);
         cubeSound = sfx.load(R.raw.ps2_cube);
+        ambience = new Music(c, AMBIENCE_VOLUME, 0);
         view = new Ps2View(c, new Ps2View.Listener() {
             @Override public void move() { sfx.move(); }
 
@@ -129,7 +134,7 @@ public final class Ps2Theme implements Theme {
         devices.add(games);
         List<WatchNext.Item> queue = wn != null ? wn.all() : java.util.Collections.emptyList();
         if (!queue.isEmpty()) {
-            // Option B: 3rd Memory Card ('Bookmarks') holding unified cross-app Watch Next saves
+            // a third card holds what every app has in Watch Next
             Device bookmarks = new Device(Device.Kind.CARD, "Memory Card (PS2)/Bookmarks", "");
             bookmarks.bookmarks = true;
             for (WatchNext.Item item : queue) {
@@ -138,7 +143,7 @@ public final class Ps2Theme implements Theme {
                 bookmarks.saves.add(new Save(item, fb, item.launchIntent(cat)));
             }
             devices.add(bookmarks);
-            // Option A: Glowing DVD-Video discs in Browser for the top 3 Watch Next items
+            // and the first three of them are gold DVD-Video discs in the tray
             int discCount = Math.min(3, queue.size());
             for (int i = 0; i < discCount; i++) {
                 WatchNext.Item item = queue.get(i);
@@ -208,8 +213,8 @@ public final class Ps2Theme implements Theme {
             if (themes.get(i)[0].equals(ID)) at = i;
         }
         l.add(new Setting("Console", names, at, choice -> host.switchTheme(themes.get(choice)[0])));
-        com.oso.gameconsolehome.core.AppHistory.SortMode[] sortModes = com.oso.gameconsolehome.core.AppHistory.SortMode.values();
-        l.add(new Setting("App Sort", com.oso.gameconsolehome.core.AppHistory.SortMode.labels(),
+        AppHistory.SortMode[] sortModes = AppHistory.SortMode.values();
+        l.add(new Setting("App Sort", AppHistory.SortMode.labels(),
                 host.appSort().ordinal(), choice -> {
             if (choice >= 0 && choice < sortModes.length) {
                 host.setAppSort(sortModes[choice]);
@@ -260,9 +265,15 @@ public final class Ps2Theme implements Theme {
         if (i != null) l.add(new Setting(label, value, choice -> launch(i, null)));
     }
 
+    /** Asked on every frame the line is drawn, so the answer is kept for a moment. */
     private String network() {
-        ConnectivityManager cm = host.context().getSystemService(ConnectivityManager.class);
-        return cm != null && cm.getActiveNetwork() != null ? "Connected" : "Not Connected";
+        long now = SystemClock.uptimeMillis();
+        if (network == null || now - networkAt > NETWORK_MS) {
+            ConnectivityManager cm = host.context().getSystemService(ConnectivityManager.class);
+            network = cm != null && cm.getActiveNetwork() != null ? "Connected" : "Not Connected";
+            networkAt = now;
+        }
+        return network;
     }
 
     private String[][] version(PackageManager pm) {
@@ -300,21 +311,7 @@ public final class Ps2Theme implements Theme {
     // ---------------------------------------------------------------- the menu's hum
 
     private void startAmbience() {
-        if (ambience != null || !shown || inIntro) return;
-        ambience = MediaPlayer.create(host.context(), R.raw.ps2_ambience,
-                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(),
-                android.media.AudioManager.AUDIO_SESSION_ID_GENERATE);
-        if (ambience == null) return;
-        ambience.setLooping(true);
-        ambience.setVolume(AMBIENCE_VOLUME, AMBIENCE_VOLUME);
-        ambience.start();
-    }
-
-    private void stopAmbience() {
-        if (ambience != null) {
-            ambience.release();
-            ambience = null;
-        }
+        if (shown && !inIntro) ambience.play(R.raw.ps2_ambience);
     }
 
     // ---------------------------------------------------------------- lifecycle
@@ -329,6 +326,7 @@ public final class Ps2Theme implements Theme {
         }
         if (fromApp) rebuild();
         view.setFreeSpace(freeSpace());
+        ambience.resume();
         startAmbience();
         main.removeCallbacks(tick);
         main.post(tick);
@@ -338,7 +336,7 @@ public final class Ps2Theme implements Theme {
     public void onHidden() {
         shown = false;
         main.removeCallbacks(tick);
-        stopAmbience();
+        ambience.pause();
         if (inIntro) {
             sfx.stopBoot();
             view.skipIntro();
@@ -348,14 +346,14 @@ public final class Ps2Theme implements Theme {
     @Override
     public void onDestroy() {
         main.removeCallbacksAndMessages(null);
-        stopAmbience();
+        ambience.release();
         sfx.release();
     }
 
     @Override
     public void playIntro() {
         inIntro = true;
-        stopAmbience();
+        ambience.play(0);
         view.curtain.set(0);
         view.playIntro();
         sfx.boot(1f);

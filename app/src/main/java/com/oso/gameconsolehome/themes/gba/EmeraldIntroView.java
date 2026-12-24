@@ -94,12 +94,12 @@ final class EmeraldIntroView extends View {
 
     final Tween curtain = new Tween();
     private Listener listener;
-    private long startMs;
+    private long startMs, stoppedAt;
     private boolean running;
     private boolean finished;
     private boolean audioCue1Fired;
     private boolean audioCue2Fired;
-    private boolean useBrendan = true;
+    private boolean useBrendan;
 
     EmeraldIntroView(Context ctx) {
         super(ctx);
@@ -163,7 +163,7 @@ final class EmeraldIntroView extends View {
     }
 
     void startMovie() {
-        useBrendan = prefs.getBoolean("use_brendan", true);
+        useBrendan = prefs.getBoolean("use_brendan", false);
         startMs = SystemClock.uptimeMillis();
         running = true;
         finished = false;
@@ -174,7 +174,16 @@ final class EmeraldIntroView extends View {
     }
 
     void stopMovie() {
+        if (running) stoppedAt = SystemClock.uptimeMillis();
         running = false;
+    }
+
+    /** Carries on from where stopMovie() left it. */
+    void resumeMovie() {
+        if (running || finished) return;
+        startMs += SystemClock.uptimeMillis() - stoppedAt;
+        running = true;
+        invalidate();
     }
 
     boolean handleKey(KeyEvent e) {

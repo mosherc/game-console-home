@@ -9,6 +9,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.animation.Interpolator;
 import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.R;
@@ -47,7 +48,7 @@ public final class Ps5Theme implements Theme {
     private int tabSound, toastSound, menuOpenSound, menuCloseSound, ccOpenSound, ccCloseSound;
     /** The screen is dark after the power menu: what a key does then (null while awake). */
     private Runnable asleep;
-    private final Runnable powerOnLater = this::powerOn;
+    private final Runnable powerOnLater = this::powerOn, stopBootLater = () -> sfx.stopBoot();
     private final Idle idle = new Idle(10 * 60_000);
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean shown, inIntro, launching;
@@ -280,7 +281,7 @@ public final class Ps5Theme implements Theme {
         }, 480);
     }
 
-    private void curtain(float to, long ms, android.view.animation.Interpolator i) {
+    private void curtain(float to, long ms, Interpolator i) {
         view.curtain.to(to, ms, i);
         view.invalidate();
     }
@@ -291,11 +292,9 @@ public final class Ps5Theme implements Theme {
     public void onShown(boolean fromApp) {
         shown = true;
         idle.reset();
-        if (fromApp) {
-            // back from the screen saver (or anything else): awake again
-            asleep = null;
-            rebuild();
-        }
+        // back from the screen saver, an app or the TV's own standby: awake again
+        asleep = null;
+        if (fromApp) rebuild();
         if (fromApp || view.curtain.to > 0) {
             view.curtain.set(1);
             curtain(0, 600, new LinearInterpolator());
@@ -312,6 +311,7 @@ public final class Ps5Theme implements Theme {
     public void onHidden() {
         shown = false;
         main.removeCallbacks(tick);
+        main.removeCallbacks(powerOnLater);
         music.pause();
         if (inIntro) {
             sfx.stopBoot();
@@ -330,6 +330,7 @@ public final class Ps5Theme implements Theme {
     @Override
     public void playIntro() {
         inIntro = true;
+        main.removeCallbacks(stopBootLater);
         view.curtain.set(0);
         music.play(0);
         sfx.boot(BOOT_VOLUME);
@@ -339,7 +340,7 @@ public final class Ps5Theme implements Theme {
     private void endIntro() {
         inIntro = false;
         // Select User fades on under home's first moments, then Home Menu takes over
-        main.postDelayed(sfx::stopBoot, 1500);
+        main.postDelayed(stopBootLater, 1500);
         music.play(R.raw.ps5_home);
         idle.reset();
     }

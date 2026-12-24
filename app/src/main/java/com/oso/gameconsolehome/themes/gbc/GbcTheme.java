@@ -33,7 +33,6 @@ public final class GbcTheme implements Theme {
     private CrystalView worldView;
 
     private boolean shown;
-    private boolean playedOnce;
     private boolean inIntro;
 
     @Override
@@ -46,7 +45,7 @@ public final class GbcTheme implements Theme {
     public View createView(Host host) {
         sfx = new GbcSfx(host.context());
         bgm = new GbcBgm(host.context());
-        timeOfDay = new GbcTimeOfDay(host.context());
+        timeOfDay = new GbcTimeOfDay();
 
         root = new FrameLayout(host.context());
         root.setBackgroundColor(0xFF000000);
@@ -58,19 +57,14 @@ public final class GbcTheme implements Theme {
             }
 
             @Override
-            public void refreshCatalog() {
-                if (worldView != null) worldView.onCatalogChanged();
-            }
-
-            @Override
             public void onMusicStateChanged(MapId map, boolean onBike, boolean ridingTrain) {
                 if (!inIntro && bgm != null) bgm.setWorldState(map, onBike, ridingTrain);
             }
         });
-        worldView.setVisibility(View.GONE);
 
         introView = new GbcIntroView(host.context(), sfx, bgm, timeOfDay);
         introView.setOnEnterWorld(this::enterWorldFromIntro);
+        introView.setVisibility(View.GONE);
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
@@ -85,9 +79,7 @@ public final class GbcTheme implements Theme {
         idle.reset();
         bgm.setDucked(false);
         bgm.setActive(true);
-        if (!fromApp && !playedOnce) {
-            playIntro();
-        } else if (inIntro) {
+        if (inIntro) {
             introView.setVisibility(View.VISIBLE);
             worldView.setVisibility(View.GONE);
             introView.invalidate();
@@ -125,7 +117,6 @@ public final class GbcTheme implements Theme {
 
     @Override
     public void playIntro() {
-        playedOnce = true;
         inIntro = true;
         idle.reset();
         if (bgm != null) {

@@ -173,12 +173,10 @@ public final class AvatarRenderer {
         return model == null ? null : model.animation(nameContains);
     }
 
-    /** Renders one frame of the animation at time t (seconds). The caller clears and swaps. */
-    public void drawFrame(Gltf.Animation anim, float t, int w, int h) {
-        drawFrame(anim, t, w, h, false);
-    }
-
-    /** As above; includeProp draws the carryable (the horse) too, for the Warhorse clip. */
+    /**
+     * Renders one frame of the animation at time t (seconds); the caller swaps. includeProp draws the
+     * carryable (the horse) too, for the Warhorse clip.
+     */
     public void drawFrame(Gltf.Animation anim, float t, int w, int h, boolean includeProp) {
         GLES30.glClearColor(0, 0, 0, 0);
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT | GLES30.GL_DEPTH_BUFFER_BIT);

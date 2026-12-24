@@ -15,6 +15,7 @@ import android.view.KeyEvent;
 import android.view.View;
 
 import com.oso.gameconsolehome.avatar.AvatarRenderer;
+import com.oso.gameconsolehome.core.Colours;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.xbox.Banners;
@@ -179,7 +180,6 @@ final class MetroView extends View {
 
     private float cameraFor(int i) { return tabX[i] + tabs.get(i).width() / 2 - W / 2; }
 
-    String currentId() { return tabs.isEmpty() ? null : tabs.get(current).id; }
 
     void showTab(String id) {
         for (int i = 0; i < tabs.size(); i++) if (tabs.get(i).id.equals(id)) current = i;
@@ -209,7 +209,6 @@ final class MetroView extends View {
         invalidate();
     }
 
-    boolean pageOpen() { return page != null; }
 
     void closePage(boolean sound) {
         if (page == null) return;
@@ -441,7 +440,7 @@ final class MetroView extends View {
         for (int i = 0; i < tabs.size(); i++) {
             float c = closeness(i);
             c = c * c;
-            text.setColor(withAlpha(blend(TAB_OFF, Color.WHITE, c), alpha));
+            text.setColor(Colours.scaleAlpha(Colours.blend(TAB_OFF, Color.WHITE, c), alpha));
             XboxNotice.sharp(canvas, text, tabs.get(i).label, labelX[i], 165, k);
         }
     }
@@ -500,22 +499,22 @@ final class MetroView extends View {
         // "show me / all games" and "sort / titles", top left
         // on this dashboard's dark grey, in its own light greys (the 2012 capture's darks were for a pale one)
         text.setTextSize(legendSize * 0.8f);
-        text.setColor(withAlpha(TAB_OFF, alpha));
+        text.setColor(Colours.scaleAlpha(TAB_OFF, alpha));
         XboxNotice.sharp(canvas, text, "\u02c5 show me", SHELF_X, 112, k);
         XboxNotice.sharp(canvas, text, "\u02c5 sort", SHELF_X + 260, 112, k);
         text.setTextSize(legendSize * 1.15f);
-        text.setColor(withAlpha(Color.WHITE, alpha));
+        text.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
         XboxNotice.sharp(canvas, text, "all games", SHELF_X + 14, 140, k);
         XboxNotice.sharp(canvas, text, "titles", SHELF_X + 274, 140, k);
         // the page's name and where you are, top right
         text.setTextAlign(Paint.Align.RIGHT);
         text.setTypeface(light);
         text.setTextSize(tabSize * 0.55f);
-        text.setColor(withAlpha(Color.WHITE, alpha));
+        text.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
         XboxNotice.sharp(canvas, text, p.label, 1184, 112, k);
         text.setTypeface(regular);
         text.setTextSize(legendSize * 0.8f);
-        text.setColor(withAlpha(TAB_OFF, alpha));
+        text.setColor(Colours.scaleAlpha(TAB_OFF, alpha));
         XboxNotice.sharp(canvas, text, (p.focus + 1) + " of " + p.tiles.size(), 1184, 136, k);
         float ox = SHELF_X - pageScroll.value * (CASE_W + CASE_GAP);
         for (int i = 0; i < p.tiles.size(); i++) {
@@ -528,7 +527,7 @@ final class MetroView extends View {
             // its name (two lines at most), then its platform
             text.setTextAlign(Paint.Align.LEFT);
             text.setTextSize(legendSize * 0.82f);
-            text.setColor(withAlpha(on ? Color.WHITE : 0xFFD8DADC, alpha));
+            text.setColor(Colours.scaleAlpha(on ? Color.WHITE : 0xFFD8DADC, alpha));
             String name = t.name != null ? t.name : t.title != null ? t.title.replace('\n', ' ') : "";
             float ty = SHELF_Y + CASE_H + 22;
             for (String ln : twoLines(name, CASE_W - 8)) {
@@ -536,7 +535,7 @@ final class MetroView extends View {
                 ty += legendSize;
             }
             text.setTextSize(legendSize * 0.7f);
-            text.setColor(withAlpha(TAB_OFF, alpha));
+            text.setColor(Colours.scaleAlpha(TAB_OFF, alpha));
             XboxNotice.sharp(canvas, text, t.game != null ? "Xbox 360" : "This TV", x + 4, SHELF_Y + CASE_H + 72, k);
         }
     }
@@ -548,7 +547,7 @@ final class MetroView extends View {
             shadow.setShadowLayer(14, 0, 5, Color.argb(alpha * 110 / 255, 0, 0, 0));
             canvas.drawRect(x, y, x + w, y + h, shadow);
         }
-        fill.setColor(withAlpha(on ? Color.WHITE : 0xFFEDEFF0, alpha));
+        fill.setColor(Colours.scaleAlpha(on ? Color.WHITE : 0xFFEDEFF0, alpha));
         canvas.drawRect(x, y, x + w, y + h, fill);
         rect.set(x + 4, y + 4, x + w - 4, y + h - 4);
         Bitmap b = t.art != null ? t.art : t.game != null ? t.game.art() : null;
@@ -562,7 +561,7 @@ final class MetroView extends View {
                     t.fill = Banners.edgeColour(b);
                     t.fillKnown = true;
                 }
-                fill.setColor(withAlpha(t.fill, alpha));
+                fill.setColor(Colours.scaleAlpha(t.fill, alpha));
                 canvas.drawRect(rect, fill);
             }
             float bw = b.getWidth() * s, bh = b.getHeight() * s, cx = rect.centerX(), cy = rect.centerY();
@@ -571,7 +570,7 @@ final class MetroView extends View {
             canvas.drawBitmap(b, null, caseArt, img);
             img.setAlpha(255);
         } else {
-            fill.setColor(withAlpha(GREEN, alpha));
+            fill.setColor(Colours.scaleAlpha(GREEN, alpha));
             canvas.drawRect(rect, fill);
             Bitmap icon = t.icon != null ? asset("metro/icons/" + t.icon + ".png") : null;
             if (icon != null) {
@@ -612,7 +611,7 @@ final class MetroView extends View {
         text.setTypeface(light);
         text.setTextSize(tabSize);
         text.setTextAlign(Paint.Align.LEFT);
-        text.setColor(withAlpha(Color.WHITE, alpha));
+        text.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
         float left = (W - (PAGE_W * PAGE_COLS + GAP * (PAGE_COLS - 1))) / 2;
         XboxNotice.sharp(canvas, text, p.label, left, 165, k);
         canvas.save();
@@ -623,7 +622,7 @@ final class MetroView extends View {
         // more rows below, or above: a faint arrow, as the console's scroll hints
         int rows = (p.tiles.size() + (int) PAGE_COLS - 1) / (int) PAGE_COLS;
         text.setTextSize(tileSize);
-        text.setColor(withAlpha(0xB0FFFFFF, alpha));
+        text.setColor(Colours.scaleAlpha(0xB0FFFFFF, alpha));
         text.setTextAlign(Paint.Align.CENTER);
         if (p.scroll + 2 < rows) XboxNotice.sharp(canvas, text, "▾", W / 2, TOP + 2 * ROW + GAP + 28, k);
         if (p.scroll > 0) XboxNotice.sharp(canvas, text, "▴", W / 2, TOP - 12, k);
@@ -640,7 +639,7 @@ final class MetroView extends View {
                 text.setTypeface(Typeface.create(regular, Typeface.BOLD));
                 text.setTextSize(logoSize);
                 text.setTextAlign(Paint.Align.LEFT);
-                text.setColor(withAlpha(Color.WHITE, alpha));
+                text.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
                 XboxNotice.sharp(canvas, text, "bing", x, y + t.h * 0.5f + logoSize * 0.3f, k);
                 break;
             }
@@ -651,7 +650,7 @@ final class MetroView extends View {
                 text.setTypeface(regular);
                 text.setTextAlign(Paint.Align.LEFT);
                 text.setTextSize(tileSize);
-                text.setColor(withAlpha(Color.WHITE, alpha));
+                text.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
                 XboxNotice.sharp(canvas, text, Gamer.tag(), x, y + 22, k);
                 text.setTextSize(tileSize * 0.7f);
                 XboxNotice.sharp(canvas, text, Gamer.score() + " G", x, y + 44, k);
@@ -663,7 +662,7 @@ final class MetroView extends View {
     }
 
     private void drawGreen(Canvas canvas, Tile t, float x, float y, int alpha, float k) {
-        fill.setColor(withAlpha(t.dim ? blend(GREEN, Color.rgb(52, 56, 59), 0.45f) : GREEN, alpha));
+        fill.setColor(Colours.scaleAlpha(t.dim ? Colours.blend(GREEN, Color.rgb(52, 56, 59), 0.45f) : GREEN, alpha));
         rect.set(x, y, x + t.w, y + t.h);
         canvas.drawRect(rect, fill);
         canvas.save();
@@ -695,7 +694,7 @@ final class MetroView extends View {
         text.setTypeface(regular);
         text.setTextSize(t.w < 160 && t.h < 120 ? tileSize * 0.85f : tileSize);
         text.setTextAlign(Paint.Align.LEFT);
-        text.setColor(withAlpha(Color.WHITE, alpha));
+        text.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
         String[] lines = t.title.split("\n");
         float base = y + t.h - 11;
         for (int i = lines.length - 1; i >= 0; i--) {
@@ -722,7 +721,7 @@ final class MetroView extends View {
                 t.fill = Banners.edgeColour(b);
                 t.fillKnown = true;
             }
-            fill.setColor(withAlpha(t.fill, alpha));
+            fill.setColor(Colours.scaleAlpha(t.fill, alpha));
             rect.set(x, y, x + t.w, y + t.h);
             canvas.drawRect(rect, fill);
             // halfway between showing the whole banner and filling the tile with it: a little off its sides,
@@ -758,9 +757,9 @@ final class MetroView extends View {
             text.setTextAlign(Paint.Align.LEFT);
             String btxt = t.badge.toUpperCase(java.util.Locale.US);
             float bw = Math.min(t.w - 16f, text.measureText(btxt) + 12f);
-            fill.setColor(withAlpha(0xCC107C10, alpha));
+            fill.setColor(Colours.scaleAlpha(0xCC107C10, alpha));
             canvas.drawRect(x + 8f, y + 8f, x + 8f + bw, y + 26f, fill);
-            text.setColor(withAlpha(Color.WHITE, alpha));
+            text.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
             canvas.save();
             canvas.clipRect(x + 8f, y + 8f, x + 8f + bw, y + 26f);
             XboxNotice.sharp(canvas, text, btxt, x + 14f, y + 21f, k);
@@ -768,25 +767,25 @@ final class MetroView extends View {
         }
         if (t.watchNext != null && t.watchNext.progress() > 0f) {
             float bh = 5f;
-            fill.setColor(withAlpha(0x88000000, alpha));
+            fill.setColor(Colours.scaleAlpha(0x88000000, alpha));
             canvas.drawRect(x, y + t.h - bh, x + t.w, y + t.h, fill);
-            fill.setColor(withAlpha(0xFF9BF00B, alpha));
+            fill.setColor(Colours.scaleAlpha(0xFF9BF00B, alpha));
             canvas.drawRect(x, y + t.h - bh, x + t.w * Math.max(0f, Math.min(1f, t.watchNext.progress())), y + t.h, fill);
         }
     }
 
     private void drawSearch(Canvas canvas, Tile t, float x, float y, int alpha, float k) {
-        fill.setColor(withAlpha(0xC8000000, alpha));
+        fill.setColor(Colours.scaleAlpha(0xC8000000, alpha));
         rect.set(x, y, x + t.w, y + t.h);
         canvas.drawRect(rect, fill);
         line.setStrokeWidth(2);
-        line.setColor(withAlpha(Color.WHITE, alpha));
+        line.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
         rect.inset(1, 1);
         canvas.drawRect(rect, line);
         text.setTypeface(regular);
         text.setTextSize(searchSize);
         text.setTextAlign(Paint.Align.LEFT);
-        text.setColor(withAlpha(Color.WHITE, alpha));
+        text.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
         XboxNotice.sharp(canvas, text, "search Xbox for TV...", x + 21, y + t.h / 2 + searchSize * 0.33f, k);
         // the magnifier
         float mx = x + t.w - 47, my = y + t.h / 2 - 3;
@@ -807,7 +806,7 @@ final class MetroView extends View {
         text.setTextAlign(Paint.Align.RIGHT);
         text.setColor(Color.WHITE);
         float x = 1134;
-        x = headerItem(canvas, k, x, "blades/icons/gscore.png", Gamer.score(), true);
+        x = headerItem(canvas, k, x, "nxe/icons/gscore.png", Gamer.score(), true);
         x = headerItem(canvas, k, x - 22, "metro/icons/mail.png", String.valueOf(Gamer.messages()), false);
         headerItem(canvas, k, x - 22, "metro/icons/friends.png", String.valueOf(Gamer.friendsOnline()), false);
     }
@@ -856,7 +855,7 @@ final class MetroView extends View {
         Shader s = buttons.get(colour);
         if (s == null) {
             s = new android.graphics.RadialGradient(r - 3, -4, r * 1.6f,
-                    new int[] {blend(colour, Color.WHITE, 0.35f), colour, blend(colour, Color.BLACK, 0.3f)},
+                    new int[] {Colours.blend(colour, Color.WHITE, 0.35f), colour, Colours.blend(colour, Color.BLACK, 0.3f)},
                     new float[] {0, 0.55f, 1}, Shader.TileMode.CLAMP);
             buttons.put(colour, s);
         }
@@ -892,16 +891,5 @@ final class MetroView extends View {
         }
         assets.put(path, b);
         return b;
-    }
-
-    private static int withAlpha(int c, int a) {
-        int base = Color.alpha(c);
-        return (c & 0x00FFFFFF) | (Math.max(0, Math.min(255, base * a / 255)) << 24);
-    }
-
-    private static int blend(int a, int b, float t) {
-        return Color.rgb(Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * t),
-                Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * t),
-                Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t));
     }
 }

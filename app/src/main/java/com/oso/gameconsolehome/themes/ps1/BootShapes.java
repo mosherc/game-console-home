@@ -9,8 +9,6 @@ import android.graphics.Color;
 final class BootShapes {
     private BootShapes() {}
 
-    /** The background the white screen fades to. */
-    static final int GREY = Color.rgb(180, 180, 180);
     static final int NAVY = Color.rgb(6, 33, 70);
     /** The diamond's corners: top, right, bottom, left (x, y). */
     static final float[] DIAMOND = {639.57f, 149.80f, 896.58f, 356.37f, 639.74f, 562.77f, 382.68f, 356.43f};

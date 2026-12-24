@@ -11,6 +11,7 @@ import com.oso.gameconsolehome.R;
 import com.oso.gameconsolehome.themes.ps1.Ps1Model.App;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Machine Selection: one app at a time, as the game shows one car. Its maker sits where the car maker's logo
@@ -52,7 +53,7 @@ final class MachinePage implements Page {
         picture(c, a, now);
         PixelText px = gt.pixel;
         px.begin();
-        px.text(Makers.publisher(a.pkg).toUpperCase(), 645, 200, 20, 1.25f, MAKER_RED, 0, Paint.Align.CENTER);
+        px.text(Makers.publisher(a.pkg).toUpperCase(Locale.ROOT), 645, 200, 20, 1.25f, MAKER_RED, 0, Paint.Align.CENTER);
         String name = a.label;
         float size = 26;
         while (size > 14 && px.width(name, size, 1.3f) > 780) size -= 1;

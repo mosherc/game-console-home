@@ -16,6 +16,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
 
+import com.oso.gameconsolehome.core.Colours;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.xbox.Gamer;
 
@@ -414,7 +415,7 @@ final class BladesGuide extends View {
         rect.set(l, t, r, b);
         int top = on ? Color.rgb(250, 250, 250) : Color.rgb(196, 196, 196);
         int bottom = on ? Color.rgb(214, 214, 214) : Color.rgb(160, 160, 160);
-        fill.setShader(new LinearGradient(0, t, 0, b, new int[] {top, blend(top, bottom, 0.4f), bottom},
+        fill.setShader(new LinearGradient(0, t, 0, b, new int[] {top, Colours.blend(top, bottom, 0.4f), bottom},
                 new float[] {0, 0.5f, 1}, Shader.TileMode.CLAMP));
         canvas.drawRoundRect(rect, 6, 6, fill);
         fill.setShader(null);
@@ -580,12 +581,6 @@ final class BladesGuide extends View {
         text.setTextSize(size);
         text.setColor(keep);
         text.setTextAlign(align);
-    }
-
-    private static int blend(int a, int b, float t) {
-        return Color.rgb(Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * t),
-                Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * t),
-                Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t));
     }
 
     /** Text at the screen's own pixel size (see BladesView.drawSharp). */

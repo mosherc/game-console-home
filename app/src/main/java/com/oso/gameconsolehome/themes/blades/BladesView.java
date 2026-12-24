@@ -5,13 +5,10 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.ColorMatrix;
-import android.graphics.ColorMatrixColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
-import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -21,6 +18,8 @@ import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 
+import com.oso.gameconsolehome.core.Colours;
+import com.oso.gameconsolehome.core.Idle;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.xbox.Gamer;
 import com.oso.gameconsolehome.xbox.XboxNotice;
@@ -86,10 +85,8 @@ final class BladesView extends View {
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final Paint img = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Paint grey = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint mask = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF rect = new RectF();
-    private final Rect src = new Rect();
     private final Matrix local = new Matrix();
     private final Map<String, Bitmap> assets = new HashMap<>();
     private final Shader highlight, bodyShade, greenGlow, tileGloss, trayGloss;
@@ -127,7 +124,7 @@ final class BladesView extends View {
 
     private Page page;
     private long okDown;
-    private boolean okLong;
+    private boolean okLong, pressed;
 
     BladesView(Context c, Listener l) {
         super(c);
@@ -143,9 +140,6 @@ final class BladesView extends View {
         typeface = t;
         notices = new XboxNotice(t, name -> asset("icons/" + name + ".png"), () -> listener.onNotify());
         line.setStyle(Paint.Style.STROKE);
-        ColorMatrix cm = new ColorMatrix();
-        cm.setSaturation(0);
-        grey.setColorFilter(new ColorMatrixColorFilter(cm));
         highlight = new LinearGradient(0, 0, 400, 0,
                 new int[] {Color.argb(255, 255, 255, 255), Color.argb(238, 250, 250, 252), Color.argb(150, 240, 240, 244),
                         Color.argb(0, 255, 255, 255)},
@@ -262,10 +256,12 @@ final class BladesView extends View {
         if (ok) {
             // A acts on release, so holding it can open the options instead
             if (down) {
-                if (e.getRepeatCount() == 0) { okDown = e.getEventTime(); okLong = false; }
-                else if (!okLong && e.getEventTime() - okDown > 600) { okLong = true; options(); }
-            } else if (!okLong) {
-                select();
+                if (e.getRepeatCount() == 0) { okDown = e.getEventTime(); okLong = false; pressed = true; }
+                else if (pressed && !okLong && e.getEventTime() - okDown > 600) { okLong = true; options(); }
+            } else {
+                // a press that began in the Guide, which acts on key down, isn't a select here
+                if (pressed && !okLong) select();
+                pressed = false;
             }
             return true;
         }
@@ -435,7 +431,7 @@ final class BladesView extends View {
             canvas.drawRect(0, 0, getWidth(), getHeight(), fill);
         }
         // the backdrop drifts and the Xbox LIVE tile's rings ripple, so the view draws every frame while up
-        if (anim || open.value > 0 && curtain.value < 1) postInvalidateOnAnimation();
+        if (anim || open.value > 0 && curtain.value < 1) Idle.nextFrame(this, curtain);
     }
 
     /** The blades, in artwork space (1920 x 1080). */
@@ -506,19 +502,19 @@ final class BladesView extends View {
         if (headerFill != null && c == bandColor) return;
         bandColor = c;
         // both bands are darkest in a fine line right at their inner edge, under a light rim
-        int edge = blend(c, Color.BLACK, 0.55f);
-        int deep = blend(c, Color.BLACK, 0.43f);
+        int edge = Colours.blend(c, Color.BLACK, 0.55f);
+        int deep = Colours.blend(c, Color.BLACK, 0.43f);
         int[] t = tones != null ? tones : new int[] {tone(c, 0.335f, 85.7f), tone(c, 0.49f, 67.6f), tone(c, 0.648f, 37.5f),
                 tone(c, 0.457f, 40.5f), tone(c, 0.377f, 65.9f), tone(c, 0.291f, 84.7f)};
         int hTop = t[0], hMid = t[1], hBot = t[2], fTop = t[3], fMid = t[4], fBot = t[5];
         float[] hStops = {0, 0.5f, 0.96f, 1}, fStops = {0, 0.04f, 0.4f, 1};
         headerLit = new LinearGradient(0, 0, 0, 1, new int[] {hTop, hMid, hBot, edge}, hStops, Shader.TileMode.CLAMP);
         headerFill = new LinearGradient(0, 0, 0, 1,
-                new int[] {blend(hTop, deep, 0.8f), blend(hMid, deep, 0.8f), blend(hBot, deep, 0.8f), edge},
+                new int[] {Colours.blend(hTop, deep, 0.8f), Colours.blend(hMid, deep, 0.8f), Colours.blend(hBot, deep, 0.8f), edge},
                 hStops, Shader.TileMode.CLAMP);
         footerLit = new LinearGradient(0, 0, 0, 1, new int[] {edge, fTop, fMid, fBot}, fStops, Shader.TileMode.CLAMP);
         footerFill = new LinearGradient(0, 0, 0, 1,
-                new int[] {edge, blend(fTop, deep, 0.45f), blend(fMid, deep, 0.45f), blend(fBot, deep, 0.45f)},
+                new int[] {edge, Colours.blend(fTop, deep, 0.45f), Colours.blend(fMid, deep, 0.45f), Colours.blend(fBot, deep, 0.45f)},
                 fStops, Shader.TileMode.CLAMP);
     }
 
@@ -789,11 +785,6 @@ final class BladesView extends View {
         b.scroll = scrollFor(Math.max(0, Math.min(b.selected, b.rows.size() - 1)), b.scroll, b.rows.size(), top, bottom);
         drawRows(canvas, b.rows, rowSel, b.selected < 0, b.scroll, listX, listW, top, bottom, ink, a);
         if (b.tray != null) drawTray(canvas, b.tray, faceL, faceR, b.selected == b.rows.size(), ink, a);
-        if (b.rows.isEmpty() && b.empty != null) {
-            text.setTextSize(22);
-            text.setColor(withAlpha(ink, a));
-            drawWrapped(canvas, b.empty, listX + 12, top + 32, listW - 24, 30, 6);
-        }
         // right side: the row's art (or the blade's logo), then what the row is
         float descTop = 128;
         Bitmap selArt = sel != null ? sel.art() : null;
@@ -906,7 +897,7 @@ final class BladesView extends View {
             text.setTextAlign(Paint.Align.LEFT);
             // progress, as the achievements' share
             float pw = vx - tx, pct = g.totalAchievements == 0 ? 0 : (float) g.achievements / g.totalAchievements;
-            fill.setColor(withAlpha(0x40000000, a));
+            fill.setColor(Colours.scaleAlpha(0x40000000, a));
             canvas.drawRect(tx, y + 80, tx + pw, y + 90, fill);
             fill.setColor(withAlpha(Color.rgb(120, 200, 40), a));
             canvas.drawRect(tx, y + 80, tx + pw * pct, y + 90, fill);
@@ -1188,13 +1179,13 @@ final class BladesView extends View {
         fill.setShader(null);
         fill.setAlpha(255);
         line.setStrokeWidth(1);
-        line.setColor(scaleAlpha(0x22000000, a));
+        line.setColor(Colours.scaleAlpha(0x22000000, a));
         canvas.drawLine(x + 2, y + header, x + w - 2, y + header, line);
-        line.setColor(scaleAlpha(0x60FFFFFF, a));
+        line.setColor(Colours.scaleAlpha(0x60FFFFFF, a));
         canvas.drawLine(x + 6, y + 1.5f, x + w - 6, y + 1.5f, line);
         canvas.drawLine(x + 2, y + header + 1, x + w - 2, y + header + 1, line);
         line.setStrokeWidth(1.5f);
-        line.setColor(scaleAlpha(0x66102010, a));
+        line.setColor(Colours.scaleAlpha(0x66102010, a));
         canvas.drawRoundRect(rect, 8, 8, line);
 
         text.setTextAlign(Paint.Align.LEFT);
@@ -1213,7 +1204,7 @@ final class BladesView extends View {
         rect.set(px, py, px + 78, py + 78);
         canvas.drawBitmap(Gamer.picture(), null, rect, img);
         line.setStrokeWidth(2);
-        line.setColor(scaleAlpha(0x7D5F6A62, a));
+        line.setColor(Colours.scaleAlpha(0x7D5F6A62, a));
         canvas.drawRect(rect, line);
 
         float tx = x + 14 + 84, right = x + w - 10, row = 27;
@@ -1221,7 +1212,7 @@ final class BladesView extends View {
         text.setColor(withAlpha(0xFF101010, a));
         float base = y + 44 + 20;
         drawSharp(canvas, "Rep", tx, base);
-        for (int i = 0; i < 5; i++) drawStar(canvas, right - 35 * (4 - i) - 14, base - 9, i < rep, a);
+        for (int i = 0; i < 5; i++) drawStar(canvas, right - 35 * (4 - i) - 14, base - 9, i < REP, a);
         Bitmap g = asset("icons/gscore.png");
         float gx = tx;
         if (g != null) {
@@ -1271,18 +1262,18 @@ final class BladesView extends View {
         if (earned) {
             canvas.save();
             canvas.translate(1, 1);
-            fill.setColor(scaleAlpha(0xCC645727, a));
+            fill.setColor(Colours.scaleAlpha(0xCC645727, a));
             canvas.drawPath(star, fill);
             canvas.restore();
-            fill.setColor(scaleAlpha(0xFFD2BD29, a));
+            fill.setColor(Colours.scaleAlpha(0xFFD2BD29, a));
             canvas.drawPath(star, fill);
         } else {
             // an unearned star is clear glass with a darker outline (style guide, Live blade)
-            fill.setColor(scaleAlpha(0x26FFFFFF, a));
+            fill.setColor(Colours.scaleAlpha(0x26FFFFFF, a));
             canvas.drawPath(star, fill);
             line.setStrokeWidth(1.6f);
             line.setStrokeJoin(Paint.Join.ROUND);
-            line.setColor(scaleAlpha(0xB0806E52, a));
+            line.setColor(Colours.scaleAlpha(0xB0806E52, a));
             canvas.drawPath(star, line);
             line.setStrokeJoin(Paint.Join.MITER);
         }
@@ -1295,7 +1286,7 @@ final class BladesView extends View {
     private void drawLiveTile(Canvas canvas, float x, float y, float w, int a) {
         float h = 92;
         rect.set(x, y, x + w, y + h);
-        fill.setColor(scaleAlpha(0xD45C5F5F, a));
+        fill.setColor(Colours.scaleAlpha(0xD45C5F5F, a));
         canvas.drawRoundRect(rect, 8, 8, fill);
         canvas.save();
         canvas.clipRect(rect);
@@ -1310,7 +1301,7 @@ final class BladesView extends View {
         drawRings(canvas, x, y + h / 2, h, a);
         canvas.restore();
         line.setStrokeWidth(2);
-        line.setColor(scaleAlpha(0x87434644, a));
+        line.setColor(Colours.scaleAlpha(0x87434644, a));
         rect.set(x, y, x + w, y + h);
         canvas.drawRoundRect(rect, 8, 8, line);
         Bitmap logo = asset("icons/live_stack.png");
@@ -1363,7 +1354,7 @@ final class BladesView extends View {
         trayShadow(canvas, a, true, half);
         engrave(canvas, a, true, half);
         rect.set(cx - ring, cy - ring, cx + ring, cy + ring);
-        fill.setColor(scaleAlpha(0x0CFFFFFF, a));
+        fill.setColor(Colours.scaleAlpha(0x0CFFFFFF, a));
         canvas.drawOval(rect, fill);
         trayShadow(canvas, a, false, ring);
         engrave(canvas, a, false, ring);
@@ -1375,10 +1366,10 @@ final class BladesView extends View {
         trayGlyph.lineTo(gx - 7, cy);
         trayGlyph.close();
         trayGlyph.addRect(gx + 4, cy - 6.5f, gx + 7, cy + 6.5f, android.graphics.Path.Direction.CW);
-        fill.setColor(scaleAlpha(0x3CFFFFFF, a));
+        fill.setColor(Colours.scaleAlpha(0x3CFFFFFF, a));
         canvas.drawPath(trayGlyph, fill);
         line.setStrokeWidth(1.2f);
-        line.setColor(scaleAlpha(0x6A1E3A1E, a));
+        line.setColor(Colours.scaleAlpha(0x6A1E3A1E, a));
         canvas.drawPath(trayGlyph, line);
         text.setTextAlign(Paint.Align.LEFT);
         text.setTextSize(ROW_SIZE - 1);
@@ -1398,7 +1389,7 @@ final class BladesView extends View {
             softShadow.setStyle(Paint.Style.STROKE);
             softShadow.setStrokeWidth(4);
         }
-        softShadow.setColor(scaleAlpha(0x46102810, a));
+        softShadow.setColor(Colours.scaleAlpha(0x46102810, a));
         canvas.save();
         trayClip.reset();
         if (pill) trayClip.addRoundRect(rect, radius, radius, android.graphics.Path.Direction.CW);
@@ -1416,22 +1407,18 @@ final class BladesView extends View {
     private void engrave(Canvas canvas, int a, boolean pill, float radius) {
         rect.inset(-1.5f, -1.5f);
         line.setStrokeWidth(1.2f);
-        line.setColor(scaleAlpha(0x34FFFFFF, a));
+        line.setColor(Colours.scaleAlpha(0x34FFFFFF, a));
         if (pill) canvas.drawRoundRect(rect, radius + 1.5f, radius + 1.5f, line); else canvas.drawOval(rect, line);
         rect.inset(1.5f, 1.5f);
         line.setStrokeWidth(1.6f);
-        line.setColor(scaleAlpha(0x6A1E3A1E, a));
+        line.setColor(Colours.scaleAlpha(0x6A1E3A1E, a));
         if (pill) canvas.drawRoundRect(rect, radius, radius, line); else canvas.drawOval(rect, line);
     }
 
     private final android.graphics.Path trayGlyph = new android.graphics.Path();
 
-    private static int scaleAlpha(int argb, int a) {
-        return (argb & 0x00FFFFFF) | ((((argb >>> 24) * a) / 255) << 24);
-    }
-
     /** Reputation, out of five stars. */
-    int rep = 1;
+    private static final int REP = 1;
 
     /** A row's art in the logo's place: fitted to the box and centred on the same point as the logos. */
     private void drawArt(Canvas canvas, Bitmap art, float x, float y, float w, float h, int a) {
@@ -1517,12 +1504,11 @@ final class BladesView extends View {
         }
         Bitmap orb = asset("icons/" + letter + "-Button.png");
         if (orb != null) {
-            Paint p = active ? img : grey;
-            int was = p.getAlpha();
-            p.setAlpha(active ? a : a * 150 / 255);
+            int was = img.getAlpha();
+            img.setAlpha(a);
             rect.set(cx - r, cy - r, cx + r, cy + r);
-            canvas.drawBitmap(orb, null, rect, p);
-            p.setAlpha(was);
+            canvas.drawBitmap(orb, null, rect, img);
+            img.setAlpha(was);
         }
         int keep = text.getColor();
         Paint.Align align = text.getTextAlign();
@@ -1584,14 +1570,6 @@ final class BladesView extends View {
     }
 
     private static int withAlpha(int c, int a) { return (c & 0x00FFFFFF) | (Math.max(0, Math.min(255, a)) << 24); }
-
-    private static int blend(int a, int b, float t) {
-        return Color.rgb(Math.round(lerp(Color.red(a), Color.red(b), t)),
-                Math.round(lerp(Color.green(a), Color.green(b), t)),
-                Math.round(lerp(Color.blue(a), Color.blue(b), t)));
-    }
-
-    private static int clamp255(float v) { return Math.max(0, Math.min(255, Math.round(v))); }
 
     private static float lerp(float a, float b, float t) { return a + (b - a) * t; }
 

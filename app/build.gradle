@@ -11,7 +11,7 @@ android {
     compileSdk 34
     defaultConfig {
         applicationId 'com.oso.gameconsolehome'
-        minSdk 28        // Sony BRAVIA 4K GB runs Android TV 9 (VH1 is 12; upstream was 34)
+        minSdk 28        // Sony BRAVIA 4K GB runs Android TV 9 (VH1 is 12)
         targetSdk 34
         versionCode 1
         versionName '1.0'

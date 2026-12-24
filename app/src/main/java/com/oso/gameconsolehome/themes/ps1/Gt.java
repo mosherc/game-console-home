@@ -218,7 +218,8 @@ final class Gt {
     void bottomBar(Canvas c, String day, String credits, String myCar) {
         fill.setColor(RULE_LOW);
         c.drawRect(100, 603, 1153, 606, fill);
-        text(c, day, 192, 647, header.size(26).colour(TEXT_DIM), Paint.Align.LEFT);
+        Style date = header.size(26).colour(TEXT_DIM);
+        text(c, day, Math.min(192, 267 - width(day, date)), 647, date, Paint.Align.LEFT);   // clear of the coin
         coin(c, 275, 613, 333, 661, true);
         text(c, credits, 616, 647, money, Paint.Align.RIGHT);
         r.set(636, 617, 741, 657);

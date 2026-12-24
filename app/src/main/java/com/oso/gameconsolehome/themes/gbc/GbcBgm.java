@@ -345,6 +345,7 @@ final class GbcBgm {
                 } else {
                     synchronized (lock) {
                         finishedOneShot = true;
+                        fadeGain = 0f;
                     }
                     break;
                 }

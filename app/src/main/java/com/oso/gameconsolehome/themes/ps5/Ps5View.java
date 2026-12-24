@@ -8,6 +8,7 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 
+import com.oso.gameconsolehome.core.IntroTime;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
 
@@ -23,8 +24,6 @@ import java.util.concurrent.Executors;
  */
 final class Ps5View extends View {
     static final float W = 1920, H = 1080;
-    /** Debug only: freezes the boot at a moment, in seconds (set by DebugSnapshot). */
-    private static final String INTRO_AT = "gch.introAt";
     private static final long DRIFT_FRAME_MS = 33;
 
     interface Listener {
@@ -201,9 +200,7 @@ final class Ps5View extends View {
     /** The boot's clock in seconds while it or the home's entrance plays, else -1. */
     private float introTime(long now) {
         if (introAt < 0) return -1;
-        float t = (now - introAt) / 1000f;
-        String at = System.getProperty(INTRO_AT);
-        if (at != null) t = Float.parseFloat(at);
+        float t = IntroTime.at((now - introAt) / 1000f);
         if (t >= Home.INTRO_END) {
             introAt = -1;
             return -1;

@@ -6,17 +6,23 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Picture;
 import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 
+import com.oso.gameconsolehome.core.Colours;
+
+import java.util.Objects;
+
 /**
  * Renders the iconic Grape Purple Game Boy Color handheld framing around the 160 x 144 GBC LCD,
  * modeled directly after brundolf's "Pure CSS Game Boy" (codepen.io/brundolf/pen/beagbQ).
  *
- * <p>Live input feedback highlights whichever D-pad direction or A / B / Start button is pressed.
+ * <p>Live input feedback highlights whichever D-pad direction or A / B button is pressed.
+ * The console runs off the foot of the screen below them, so START, SELECT and the speaker are never seen.
  */
 final class GbcShell {
     static final int LCD_W = 160;
@@ -34,7 +40,6 @@ final class GbcShell {
     private static final int BEZEL_BG     = 0xFF23252D;
     private static final int LABEL_MUTED  = 0xFF67879A;
     private static final int LED_RED      = 0xFFCA1A21;
-    private static final int LED_GLOW     = 0xFFFF552E;
     private static final int NIN_DARK     = 0xFF3436BF;
     private static final int NIN_LIGHT    = 0xFF6B67ED;
     private static final int DPAD_FACE    = 0xFF565E6A;
@@ -42,11 +47,6 @@ final class GbcShell {
     private static final int DPAD_CARET   = 0xFF333A4A;
     private static final int AB_FACE      = 0xFF2C313E;
     private static final int AB_PRESSED   = 0xFF1A1E28;
-    private static final int PILL_TOP     = 0xFF0B0A1C;
-    private static final int PILL_BOT     = 0xFF62636C;
-    private static final int SPK_OPEN     = 0xFF0A0717;
-    private static final int SPK_TOP      = 0xFF6664E5;
-    private static final int SPK_BOT      = 0xFF2D3590;
 
     private static final int[] COLOR_LETTERS = {
             0xFFAA2058, // C
@@ -61,7 +61,10 @@ final class GbcShell {
     private final RectF rf = new RectF();
     private final Rect srcR = new Rect(0, 0, LCD_W, LCD_H);
     private final RectF dstR = new RectF();
-    private final Path tri = new Path();
+    private final Path tri = new Path(), aperture = new Path();
+    private final Picture console = new Picture();
+    private boolean recorded;
+    private int recordedState;
 
     private final Typeface sansBold = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD);
     private final Typeface sansBoldItalic = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC);
@@ -71,7 +74,6 @@ final class GbcShell {
     int pressedDir = -1; // 0=D, 1=U, 2=L, 3=R
     boolean pressedA;
     boolean pressedB;
-    boolean pressedStart;
 
     GbcShell() {
         lcdPaint.setFilterBitmap(false);
@@ -87,12 +89,28 @@ final class GbcShell {
      */
     void draw(Canvas c, int viewW, int viewH, Bitmap lcdBitmap, float nightBlend) {
         if (viewW <= 0 || viewH <= 0) return;
+        // the console only changes with a button or the light, so it's recorded and played back
+        int state = Objects.hash(viewW, viewH, nightBlend, pressedDir, pressedA, pressedB);
+        if (!recorded || state != recordedState) {
+            drawConsole(console.beginRecording(viewW, viewH), viewW, viewH, nightBlend);
+            console.endRecording();
+            recorded = true;
+            recordedState = state;
+        }
+        c.drawPicture(console);
+        c.save();
+        c.clipPath(aperture);
+        c.drawBitmap(lcdBitmap, srcR, dstR, lcdPaint);
+        c.restore();
+    }
+
+    private void drawConsole(Canvas c, int viewW, int viewH, float nightBlend) {
 
         // 1. Subtle studio backdrop gradient (bright soft gray by day, deep slate at night)
         int topDay = Color.rgb(240, 240, 245), botDay = Color.rgb(172, 174, 184);
         int topNight = Color.rgb(24, 27, 42), botNight = Color.rgb(10, 12, 20);
-        int bgTop = lerpColor(topDay, topNight, nightBlend);
-        int bgBot = lerpColor(botDay, botNight, nightBlend);
+        int bgTop = Colours.blend(topDay, topNight, nightBlend);
+        int bgBot = Colours.blend(botDay, botNight, nightBlend);
         p.reset();
         p.setAntiAlias(true);
         p.setShader(new LinearGradient(0, 0, 0, viewH, bgTop, bgBot, Shader.TileMode.CLAMP));
@@ -188,18 +206,10 @@ final class GbcShell {
         rf.set(dispX - 1.5f, dispY - 1.5f, dispX + dispW + 1.5f, dispY + dispH + 1.5f);
         c.drawRoundRect(rf, 3.5f, 3.5f, p);
 
-        dstR.set(dispX, dispY, dispX + dispW, dispY + dispH);
-        if (lcdBitmap != null) {
-            c.save();
-            Path clip = new Path();
-            clip.addRoundRect(dstR, 2.5f, 2.5f, Path.Direction.CW);
-            c.clipPath(clip);
-            c.drawBitmap(lcdBitmap, srcR, dstR, lcdPaint);
-            c.restore();
-        } else {
-            p.setColor(0xFF929D97);
-            c.drawRoundRect(dstR, 2.5f, 2.5f, p);
-        }
+        // the picture itself is drawn over the recording each frame, in the view's own pixels
+        dstR.set(ox + dispX * scale, oy + dispY * scale, ox + (dispX + dispW) * scale, oy + (dispY + dispH) * scale);
+        aperture.reset();
+        aperture.addRoundRect(dstR, 2.5f * scale, 2.5f * scale, Path.Direction.CW);
 
         // 7. GAME BOY COLOR Logo centered below display
         float logoY = dispY + dispH + 28f;
@@ -268,14 +278,6 @@ final class GbcShell {
         float ctrlY = ninY + ninH + 18f;
         drawDpad(c, 32f, ctrlY, 88f);
         drawAB(c, DEV_W - 146f, ctrlY);
-
-        // 10. SELECT / START rubber pills
-        float ssY = ctrlY + 126f;
-        drawStartSelect(c, DEV_W * 0.5f - 34f, ssY, "SELECT", false);
-        drawStartSelect(c, DEV_W * 0.5f + 34f, ssY, "START", pressedStart);
-
-        // 11. Skewed 8x8 Speaker Grille (bottom right)
-        drawSpeaker(c, DEV_W - 92f, DEV_H - 76f);
 
         c.restore();
     }
@@ -373,65 +375,5 @@ final class GbcShell {
         c.drawText(label, cx, cy + (pressed ? 7.5f : 6.2f), p);
         p.setColor(pressed ? 0xFF141820 : 0xFF232834);
         c.drawText(label, cx, cy + (pressed ? 8.3f : 7.0f), p);
-    }
-
-    private void drawStartSelect(Canvas c, float cx, float y, String label, boolean pressed) {
-        float pw = 30f, ph = 10f;
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(0xFF8482E9);
-        rf.set(cx - pw * 0.5f, y - 1.8f, cx + pw * 0.5f, y + ph - 1.8f);
-        c.drawRoundRect(rf, 5f, 5f, p);
-
-        p.setColor(PILL_TOP);
-        rf.set(cx - pw * 0.5f - 1.5f, y - 1.5f, cx + pw * 0.5f + 1.5f, y + ph + 1.5f);
-        c.drawRoundRect(rf, 6f, 6f, p);
-
-        p.setShader(new LinearGradient(cx, y, cx, y + ph,
-                pressed ? 0xFF070612 : PILL_TOP, pressed ? 0xFF42434C : PILL_BOT, Shader.TileMode.CLAMP));
-        rf.set(cx - pw * 0.5f, y + (pressed ? 0.8f : 0f), cx + pw * 0.5f, y + ph);
-        c.drawRoundRect(rf, 5f, 5f, p);
-        p.setShader(null);
-
-        p.setTypeface(sansBold);
-        p.setTextSize(11.5f);
-        p.setTextAlign(Paint.Align.CENTER);
-        p.setColor(NIN_DARK);
-        c.drawText(label, cx, y + ph + 15.2f, p);
-        p.setColor(NIN_LIGHT);
-        c.drawText(label, cx, y + ph + 16.2f, p);
-    }
-
-    private void drawSpeaker(Canvas c, float x, float y) {
-        c.save();
-        c.translate(x, y);
-        c.skew(0f, -0.176f); // skewY(-10deg)
-        float step = 9.1f;
-        float r = 3.2f;
-        for (int row = 0; row < 8; row++) {
-            for (int col = 0; col < 8; col++) {
-                if ((row == 0 || row == 7) && (col == 0 || col == 7)) continue;
-                float cx = col * step + r;
-                float cy = row * step + r;
-                boolean open = ((row + col) % 2 == 1);
-                if (open) {
-                    p.setShader(null);
-                    p.setColor(SPK_OPEN);
-                } else {
-                    p.setShader(new LinearGradient(cx, cy - r, cx, cy + r,
-                            SPK_TOP, SPK_BOT, Shader.TileMode.CLAMP));
-                }
-                c.drawCircle(cx, cy, r, p);
-            }
-        }
-        p.setShader(null);
-        c.restore();
-    }
-
-    private static int lerpColor(int a, int b, float t) {
-        t = Math.max(0f, Math.min(1f, t));
-        int r = Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * t);
-        int g = Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * t);
-        int bl = Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t);
-        return Color.rgb(r, g, bl);
     }
 }

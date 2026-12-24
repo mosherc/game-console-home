@@ -23,6 +23,9 @@ import android.os.Build;
 import java.util.Arrays;
 import java.util.Random;
 
+import androidx.annotation.ChecksSdkIntAtLeast;
+import androidx.annotation.RequiresApi;
+
 /**
  * The startup's field of towers, drawn in the console's own 640 x 480 space (the caller stretches it to the
  * TV, as a PS2 fills a widescreen set). Measured frame by frame from a capture of a late-model console:
@@ -93,9 +96,11 @@ final class Towers {
     private static final float SHUTTER = 0.05f, TYPICAL = 1.8f;
     /** Kept in a separate class so API 29/31 RenderNode and RenderEffect aren't touched on Android 9. */
     private final Nodes nodes;
+    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)
     private boolean hw;
     private float sx = 1, sy = 1;
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     private static final class Nodes {
         final RenderNode fieldNode = new RenderNode("ps2 field");
         final RenderNode frameNode = new RenderNode("ps2 startup");
@@ -149,6 +154,7 @@ final class Towers {
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.S)
     private static final class BlurHelper {
         static void apply(RenderNode node, float rx, float ry) {
             node.setRenderEffect(RenderEffect.createBlurEffect(rx, ry, Shader.TileMode.CLAMP));

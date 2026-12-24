@@ -3,7 +3,6 @@ package com.oso.gameconsolehome;
 import android.app.Activity;
 import android.graphics.Color;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.Log;
@@ -41,7 +40,7 @@ public class WebGameActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !suffixSet) {
+        if (!suffixSet) {
             try {
                 WebView.setDataDirectorySuffix("webgame");
             } catch (IllegalStateException ignored) {

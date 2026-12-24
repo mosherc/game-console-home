@@ -5,10 +5,15 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Picture;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+
+import com.oso.gameconsolehome.core.Colours;
+
+import java.util.Objects;
 
 /**
  * Indigo Game Boy Advance hardware shell framing the native 240 x 160 (3:2) GBA LCD screen,
@@ -41,6 +46,10 @@ final class GbaShell {
     private final RectF dstR = new RectF();
     private final RectF tmpR = new RectF();
 
+    private final Picture console = new Picture();
+    private boolean recorded;
+    private int recordedState;
+
     private final Typeface boldItalic = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC);
     private final Typeface boldSans = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD);
 
@@ -57,9 +66,24 @@ final class GbaShell {
     }
 
     void draw(Canvas canvas, int viewW, int viewH, Bitmap lcdBitmap, float nightBlend) {
+        // the console only changes with a button or the light, so it's recorded and played back
+        int state = Objects.hash(viewW, viewH, nightBlend, pressedDir, pressedA, pressedB, pressedStart);
+        if (!recorded || state != recordedState) {
+            drawConsole(console.beginRecording(viewW, viewH), viewW, viewH, nightBlend);
+            console.endRecording();
+            recorded = true;
+            recordedState = state;
+        }
+        canvas.drawPicture(console);
+        srcR.set(0, 0, lcdBitmap.getWidth(), lcdBitmap.getHeight());
+        getLcdRect(viewW, viewH, dstR);
+        canvas.drawBitmap(lcdBitmap, srcR, dstR, bmpPaint);
+    }
+
+    private void drawConsole(Canvas canvas, int viewW, int viewH, float nightBlend) {
         // Subtle ambient backdrop matching time of day
-        int bgTop = lerpColor(Color.rgb(122, 128, 146), Color.rgb(18, 20, 32), nightBlend);
-        int bgBot = lerpColor(Color.rgb(92, 98, 118), Color.rgb(10, 12, 22), nightBlend);
+        int bgTop = Colours.blend(Color.rgb(122, 128, 146), Color.rgb(18, 20, 32), nightBlend);
+        int bgBot = Colours.blend(Color.rgb(92, 98, 118), Color.rgb(10, 12, 22), nightBlend);
         p.reset();
         p.setShader(new LinearGradient(0, 0, 0, viewH, bgTop, bgBot, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, viewW, viewH, p);
@@ -76,7 +100,7 @@ final class GbaShell {
         drawShoulders(canvas);
         drawBody(canvas);
         drawBezel(canvas);
-        drawLcd(canvas, lcdBitmap);
+        drawAperture(canvas);
         drawDpad(canvas);
         drawStartSelect(canvas);
         drawABButtons(canvas);
@@ -177,17 +201,11 @@ final class GbaShell {
         c.drawText("GAME BOY ADVANCE", (BEZEL_L + BEZEL_R) * 0.5f, BEZEL_B - 18f, p);
     }
 
-    private void drawLcd(Canvas c, Bitmap lcdBitmap) {
-        // Recessed LCD shadow border
+    /** The recessed border round the screen. */
+    private void drawAperture(Canvas c) {
         p.reset();
         p.setColor(0xFF0A0C10);
         c.drawRect(LCD_L - 3f, LCD_T - 3f, LCD_R + 3f, LCD_B + 3f, p);
-
-        if (lcdBitmap != null) {
-            srcR.set(0, 0, lcdBitmap.getWidth(), lcdBitmap.getHeight());
-            dstR.set(LCD_L, LCD_T, LCD_R, LCD_B);
-            c.drawBitmap(lcdBitmap, srcR, dstR, bmpPaint);
-        }
     }
 
     private void drawDpad(Canvas c) {
@@ -279,13 +297,5 @@ final class GbaShell {
             tmpR.set(sx, sy, sx + 4.5f, sy + 28f);
             c.drawRoundRect(tmpR, 2f, 2f, p);
         }
-    }
-
-    private static int lerpColor(int a, int b, float t) {
-        float k = Math.max(0f, Math.min(1f, t));
-        int r = Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * k);
-        int g = Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * k);
-        int bl = Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * k);
-        return Color.rgb(r, g, bl);
     }
 }

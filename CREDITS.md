@@ -1,27 +1,22 @@
 # Credits and licences
 
-## Icons
+Game Console Home grew out of **XMB Home** by **amachador** (MIT, see [LICENSE](LICENSE)), an XMB-style launcher
+for Android TV. The code here is MIT too. The consoles' own artwork, sounds, music, videos and typefaces, and
+the app icons, belong to their owners, are used for private, non-commercial fan recreations only, and aren't
+covered by that licence. Nothing here is affiliated with or endorsed by Sony, Microsoft or Nintendo.
 
-- `xmb_settings`, `xmb_inputs`, `xmb_music`, `xmb_video`, `xmb_apps`, `xmb_display`, `xmb_sound`,
-  `xmb_network`, `xmb_system`, `xmb_folder`: from
-  [SONY® Playstation XMB™ Icons](https://www.figma.com/community/file/1477185182005187271/sony-playstation-xmb-icons)
-  by **sah4pok**, licensed under
-  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: exported from SVG and
-  converted to Android vector drawables (coordinates and colours unchanged); no other edits.
-- `xmb_livetv` (Remote Play style) and `xmb_play` (Now Playing): drawn by **amachador**, MIT like
-  the code.
+## PlayStation 3 theme
 
-## Font
+PlayStation, PS3 and XMB are trademarks of Sony Interactive Entertainment. The icons, menu sounds, startup sound
+and Rodin typeface (`assets/xmb`, `res/raw/xmb_*`, `res/drawable/ps_logo.xml`) are the console's.
 
-[M PLUS 1p](https://fonts.google.com/specimen/M+PLUS+1p) (Copyright 2016 The M+ Project Authors),
-SIL Open Font License 1.1 (`app/src/main/assets/fonts/OFL.txt`). Trimmed to Latin characters.
-
-## Trademarks
-
-PlayStation, PSP and XMB are trademarks of Sony Interactive Entertainment. This project is a fan
-recreation of the look of the XMB for an Android TV home screen. It is not affiliated with,
-endorsed by or sponsored by Sony. The icon designs above are redraws of Sony's originals; their
-CC BY licence covers the redrawing only.
+- **MaXMB** by **MaxiBono** ([github.com/MaxiBono/MaXMB](https://github.com/MaxiBono/MaXMB), MIT): the XMB's
+  positions and sizes, the cold boot's keyframes, the month backgrounds (`assets/xmb/monthbg.bin`) and the
+  wave's settings, all measured from PS3 captures.
+- **PlayStation-3-XMB** by **linkev** ([github.com/linkev/PlayStation-3-XMB](https://github.com/linkev/PlayStation-3-XMB),
+  MIT, (c) 2025 Mart): the wave and sparkles, ported to Java and OpenGL ES (`SplinePipeline`, `WaveRenderer`).
+- **Reference footage**: [zQDGzpmLujk](https://www.youtube.com/watch?v=zQDGzpmLujk), which the layout was checked
+  against.
 
 ## Xbox 360 themes (Blades, NXE and Metro)
 
@@ -29,7 +24,6 @@ Private, non-commercial fan recreations. Xbox, Xbox 360, Xbox LIVE, Kinect and B
 Microsoft; this project isn't affiliated with or endorsed by Microsoft. Microsoft's own artwork, sounds and
 videos are used for private use only and aren't covered by this project's licence.
 
-- **XMB Home** by **amachador** (MIT): the launcher this project grew out of.
 - **DashX360** by **zivvoz** ([youtube.com/@zivvoz](https://youtube.com/@zivvoz)): Blades artwork and
   layers, blade colours, notification timing, the Metro tile icons, sounds, boot videos and the console
   reference screenshots the Metro theme is measured against.
@@ -63,8 +57,8 @@ only and isn't covered by this project's licence.
   reference capture and startup audio that the layout, colours, trajectories and shine sweep are measured
   against.
 - **Game Boy 1989** by **NotSoArtisty** (`app/src/main/assets/gba/fonts/game_boy_1989.ttf`,
-  [font.download/font/game-boy-1989](https://font.download/font/game-boy-1989)): bundled for future
-  custom Game Boy style logos.
+  [font.download/font/game-boy-1989](https://font.download/font/game-boy-1989)): the "GAME BOY" of
+  both Game Boy startups.
 - **The Spriters Resource** ([Pokemon Emerald](https://www.spriters-resource.com/game_boy_advance/pokemonemerald/)
   and [Pokemon Ruby / Sapphire](https://www.spriters-resource.com/game_boy_advance/pokemonrubysapphire/),
   private non-commercial fan use; Pokemon is a trademark of Nintendo, Creatures Inc., and GAME FREAK inc.):
@@ -149,7 +143,7 @@ licence.
 - **Gran Turismo (PS1) (gamerip) (1997)** ([khinsider](https://downloads.khinsider.com/game-soundtracks/album/gran-turismo-1997-ps1-gamerip)):
   the location music (`res/raw/gt_arcade`, `gt_city`, `gt_home`, `gt_carwash`, `gt_race`, `gt_dealer_*`).
 - **Gran Turismo [NTSC/PAL] (PS1) (gamerip) (1998)** ([khinsider](https://downloads.khinsider.com/game-soundtracks/album/gran-turismo-western-editions)):
-  the menu sounds (`res/raw/gt_cursor`, `gt_map_cursor*`, `gt_confirm`, `gt_back`, `gt_buy`, `gt_sell`,
+  the menu sounds (`res/raw/gt_cursor`, `gt_map_cursor`, `gt_confirm`, `gt_back`, `gt_buy`,
   `gt_start*`).
 - **TeX Gyre Adventor** by the GUST e-foundry (GUST Font License), after URW Gothic L: Gran Turismo's lettering.
 - **Source Sans Pro** by Adobe (SIL Open Font License 1.1): Quick Arcade's lettering.

@@ -17,6 +17,7 @@ import android.os.StatFs;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 
+import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.xbox.Gamer;
 
 import java.util.ArrayList;
@@ -127,7 +128,7 @@ final class Explore {
             if (it.opens > 0 && (favourite == null || it.opens > favourite.opens)) favourite = it;
             if (it.kind != Ps5Model.Kind.APP || it.pkg == null) continue;
             try {
-                long at = pm.getPackageInfo(it.pkg, 0).firstInstallTime;
+                long at = pm.getPackageInfo(Catalog.realPackage(it.pkg), 0).firstInstallTime;
                 if (at > newestAt) {
                     newestAt = at;
                     newest = it;
@@ -141,7 +142,6 @@ final class Explore {
         previous = opened.size() > 1 ? opened.get(1) : null;
     }
 
-    boolean focused() { return focus >= 0; }
 
     boolean animating() { return scroll.moving(); }
 

@@ -3,7 +3,6 @@ package com.oso.gameconsolehome.themes.gbc;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -13,7 +12,6 @@ import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
 import android.graphics.Rect;
-import android.graphics.RectF;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.KeyEvent;
@@ -21,6 +19,7 @@ import android.view.View;
 
 import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.Catalog;
+import com.oso.gameconsolehome.core.PokeKeys;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
@@ -49,7 +48,6 @@ import java.util.Locale;
 final class CrystalView extends View {
     interface Callbacks {
         void replayBootIntro();
-        void refreshCatalog();
         void onMusicStateChanged(MapId map, boolean onBike, boolean ridingTrain);
     }
 
@@ -196,7 +194,9 @@ final class CrystalView extends View {
     private int savedSel, savedScroll;
     private boolean catalogFromStart;
     private int savedStartSel;
-    private boolean longPressHandled;
+    private boolean appPressed;
+
+    private static final long ANIM_PULSE_MS = 180;
 
     // Pokégear WATCH radio screen state
     private final List<String> gearFilterPkgs = new ArrayList<>();
@@ -209,15 +209,8 @@ final class CrystalView extends View {
 
     final Tween curtain = new Tween();
     private final List<Object> drawSorted = new ArrayList<>();
-    private final Runnable animPulse = new Runnable() {
-        @Override
-        public void run() {
-            if (getVisibility() == VISIBLE && isAttachedToWindow()) {
-                invalidate();
-                postDelayed(this, 180L);
-            }
-        }
-    };
+    /** The water, the people and the sky move on this between frames that something else asks for. */
+    private final Runnable animPulse = this::invalidate;
 
     CrystalView(Context ctx, Theme.Host host, GbcSfx sfx, GbcTimeOfDay timeOfDay, Callbacks callbacks) {
         super(ctx);
@@ -298,6 +291,12 @@ final class CrystalView extends View {
             menuSel = Math.max(0, Math.min(prevSel, Math.max(0, menuItems.size() - 1)));
             clampScroll();
             invalidate();
+        } else if (uiMode == UiMode.POKEGEAR) {
+            int sel = gearSel, scroll = gearScroll;
+            refreshPokeGearItems();
+            gearSel = Math.max(0, Math.min(sel, gearItems.size() - 1));
+            gearScroll = Math.min(scroll, gearSel);
+            invalidate();
         }
     }
 
@@ -337,19 +336,6 @@ final class CrystalView extends View {
         prefs.edit().putBoolean(KEY_ETHAN, useEthan).apply();
         sfx.confirm();
         invalidate();
-    }
-
-    @Override
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        removeCallbacks(animPulse);
-        postDelayed(animPulse, 180L);
-    }
-
-    @Override
-    protected void onDetachedFromWindow() {
-        super.onDetachedFromWindow();
-        removeCallbacks(animPulse);
     }
 
     @Override
@@ -439,6 +425,9 @@ final class CrystalView extends View {
 
         if (uiMode == UiMode.DIALOGUE || needsFastAnim || curtainMoving || now - bannerStartMs < 3200L) {
             postInvalidateOnAnimation();
+        } else {
+            removeCallbacks(animPulse);
+            postDelayed(animPulse, ANIM_PULSE_MS);
         }
     }
 
@@ -793,11 +782,14 @@ final class CrystalView extends View {
         updateShellButtons(k, action == KeyEvent.ACTION_DOWN);
 
         if (action == KeyEvent.ACTION_UP) {
-            int dir = dirFromKey(k);
+            int dir = PokeKeys.direction(k);
             if (dir != -1 && dir == heldDir) heldDir = -1;
-            if (isOkKey(k)) longPressHandled = false;
+            if (PokeKeys.isOk(k) && appPressed) {
+                appPressed = false;
+                if (uiMode == UiMode.MENU && !menuItems.isEmpty()) activateMenuItem(menuItems.get(menuSel));
+            }
             invalidate();
-            return dir != -1 || isOkKey(k) || isBackKey(k) || isMenuKey(k) || k == KeyEvent.KEYCODE_BUTTON_L1;
+            return dir != -1 || PokeKeys.isOk(k) || PokeKeys.isBack(k) || PokeKeys.isMenu(k) || k == KeyEvent.KEYCODE_BUTTON_L1;
         }
         if (action != KeyEvent.ACTION_DOWN) return false;
 
@@ -820,8 +812,8 @@ final class CrystalView extends View {
         }
 
         if (uiMode == UiMode.DIALOGUE) {
-            if (e.getRepeatCount() == 0 && (isOkKey(k) || isBackKey(k))) {
-                advanceDialogue(isBackKey(k));
+            if (e.getRepeatCount() == 0 && (PokeKeys.isOk(k) || PokeKeys.isBack(k))) {
+                advanceDialogue(PokeKeys.isBack(k));
             }
             return true;
         }
@@ -835,7 +827,7 @@ final class CrystalView extends View {
         }
 
         // WORLD mode
-        int dir = dirFromKey(k);
+        int dir = PokeKeys.direction(k);
         if (dir != -1) {
             heldDir = dir;
             if (!moving && e.getRepeatCount() == 0) {
@@ -848,12 +840,12 @@ final class CrystalView extends View {
 
         if (e.getRepeatCount() > 0) return true;
 
-        if (isOkKey(k)) {
+        if (PokeKeys.isOk(k)) {
             interactFacing();
             return true;
         }
 
-        if (isMenuKey(k) || isBackKey(k)) {
+        if (PokeKeys.isMenu(k) || PokeKeys.isBack(k)) {
             openStartMenu();
             return true;
         }
@@ -862,16 +854,14 @@ final class CrystalView extends View {
     }
 
     private void updateShellButtons(int k, boolean down) {
-        int d = dirFromKey(k);
+        int d = PokeKeys.direction(k);
         if (d != -1) {
             if (down) shell.pressedDir = d;
             else if (shell.pressedDir == d) shell.pressedDir = -1;
-        } else if (isOkKey(k)) {
+        } else if (PokeKeys.isOk(k)) {
             shell.pressedA = down;
-        } else if (isBackKey(k)) {
+        } else if (PokeKeys.isBack(k)) {
             shell.pressedB = down;
-        } else if (isMenuKey(k)) {
-            shell.pressedStart = down;
         }
     }
 
@@ -951,6 +941,7 @@ final class CrystalView extends View {
         playerDir = w.dstDir;
         if (curMap != MapId.EXT && onBike) {
             onBike = false;
+            prefs.edit().putBoolean(KEY_BIKE, false).apply();
         }
         resetBanner();
         if (callbacks != null) callbacks.onMusicStateChanged(curMap, onBike, uiMode == UiMode.TRAIN_RIDE);
@@ -1095,7 +1086,7 @@ final class CrystalView extends View {
                 npc.fromY = npc.y;
             }
             if (!npc.talksOverCounter) {
-                npc.dir = oppositeDir(playerDir);
+                npc.dir = PokeKeys.opposite(playerDir);
             }
             sfx.confirm();
             startDialogue(npc.name + ": " + npc.dialogue, npc.role);
@@ -1296,7 +1287,7 @@ final class CrystalView extends View {
                 addSettingItem(items, cat, "Apps Manager", Settings.ACTION_APPLICATION_SETTINGS, ".AppsActivity");
                 addSettingItem(items, cat, "System Info", Settings.ACTION_DEVICE_INFO_SETTINGS, ".AboutActivity");
                 addSettingItem(items, cat, "All Settings", Settings.ACTION_SETTINGS, ".MainSettings");
-                items.add(new MenuItem("Refresh Apps", "", null, new SpecialPayload("refresh")));
+                items.add(new MenuItem("Hidden Apps", String.valueOf(host.hiddenApps().count()), null, new SpecialPayload("unhide_all")));
                 menuFooter = "OK: Open Setting";
                 break;
             default:
@@ -1374,15 +1365,16 @@ final class CrystalView extends View {
             Object payload = menuItems.get(menuSel).payload;
             boolean optionsKey = (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_INFO
                     || k == KeyEvent.KEYCODE_BUTTON_X || k == KeyEvent.KEYCODE_BUTTON_Y);
-            if (payload instanceof Catalog.App && ((isOkKey(k) && e.getRepeatCount() > 0 && !longPressHandled)
+            if (payload instanceof Catalog.App && ((PokeKeys.isOk(k) && e.getRepeatCount() > 0 && appPressed)
                     || (optionsKey && e.getRepeatCount() == 0))) {
-                longPressHandled = true;
+                appPressed = false;
                 openAppOptions((Catalog.App) payload);
                 return true;
             }
         }
 
-        int dir = dirFromKey(k);
+        int dir = PokeKeys.direction(k);
+        if (dir != -1) appPressed = false;
         if (dir == GoldenrodMap.DIR_UP && !menuItems.isEmpty()) {
             menuSel = (menuSel - 1 + menuItems.size()) % menuItems.size();
             clampScroll();
@@ -1414,14 +1406,14 @@ final class CrystalView extends View {
 
         if (e.getRepeatCount() > 0) return true;
 
-        if (isBackKey(k) || isMenuKey(k)) {
+        if (PokeKeys.isBack(k) || PokeKeys.isMenu(k)) {
             sfx.blip();
-            if (isBackKey(k) && menuKind == MenuKind.ACTION_SUBMENU && savedRole != null) {
+            if (PokeKeys.isBack(k) && menuKind == MenuKind.ACTION_SUBMENU && savedRole != null) {
                 openRoleMenu(savedRole);
                 menuSel = Math.min(savedSel, Math.max(0, menuItems.size() - 1));
                 menuScroll = savedScroll;
                 clampScroll();
-            } else if (isBackKey(k) && menuKind == MenuKind.CATALOG && catalogFromStart) {
+            } else if (PokeKeys.isBack(k) && menuKind == MenuKind.CATALOG && catalogFromStart) {
                 int restore = savedStartSel;
                 openStartMenu();
                 menuSel = Math.min(restore, Math.max(0, menuItems.size() - 1));
@@ -1433,8 +1425,11 @@ final class CrystalView extends View {
             return true;
         }
 
-        if (isOkKey(k) && !menuItems.isEmpty()) {
-            activateMenuItem(menuItems.get(menuSel));
+        if (PokeKeys.isOk(k) && !menuItems.isEmpty()) {
+            MenuItem item = menuItems.get(menuSel);
+            // an app opens on release, so holding OK can bring up its options instead
+            if (item.payload instanceof Catalog.App) appPressed = true;
+            else activateMenuItem(item);
             return true;
         }
 
@@ -1461,14 +1456,8 @@ final class CrystalView extends View {
             Catalog.App app = (Catalog.App) p;
             sfx.shop();
             if (!host.launch(app.intent, app.pkg)) {
-                String realPkg = Catalog.realPackage(app.pkg);
-                PackageManager pm = getContext().getPackageManager();
-                Intent fallback = pm.getLeanbackLaunchIntentForPackage(realPkg);
-                if (fallback == null) fallback = pm.getLaunchIntentForPackage(realPkg);
-                if (fallback == null || !host.launch(fallback, app.pkg)) {
-                    startDialogue("Couldn't open " + app.label + ".", null);
-                    return;
-                }
+                startDialogue("Couldn't open " + app.label + ".", null);
+                return;
             }
             uiMode = UiMode.WORLD;
             invalidate();
@@ -1512,7 +1501,7 @@ final class CrystalView extends View {
 
     private void openPokeGear(String filterPkg, boolean fromStart) {
         WatchNext wn = host.watchNext();
-        if (wn == null || wn.isEmpty()) {
+        if (wn == null || (filterPkg == null ? wn.isEmpty() : wn.forPackage(filterPkg).isEmpty())) {
             startDialogue("No shows are in Watch Next yet.", null);
             return;
         }
@@ -1561,7 +1550,7 @@ final class CrystalView extends View {
 
     private boolean handlePokeGearKey(KeyEvent e) {
         int k = e.getKeyCode();
-        int dir = dirFromKey(k);
+        int dir = PokeKeys.direction(k);
         if (dir == GoldenrodMap.DIR_UP && !gearItems.isEmpty()) {
             gearSel = (gearSel - 1 + gearItems.size()) % gearItems.size();
             clampPokeGearScroll();
@@ -1585,7 +1574,7 @@ final class CrystalView extends View {
             return true;
         }
         if (e.getRepeatCount() > 0) return true;
-        if (isOkKey(k) && !gearItems.isEmpty()) {
+        if (PokeKeys.isOk(k) && !gearItems.isEmpty()) {
             WatchNext.Item target = gearItems.get(gearSel);
             sfx.confirm();
             Intent intent = target.launchIntent(host.catalog());
@@ -1597,7 +1586,7 @@ final class CrystalView extends View {
             }
             return true;
         }
-        if (isBackKey(k) || isMenuKey(k)) {
+        if (PokeKeys.isBack(k) || PokeKeys.isMenu(k)) {
             sfx.blip();
             if (gearFromStart) openStartMenu();
             else {
@@ -1679,11 +1668,6 @@ final class CrystalView extends View {
                 startDialogue(count == 0 ? "No apps are hidden." : "Restored " + count + " hidden apps!", null);
                 break;
             }
-            case "refresh":
-                sfx.confirm();
-                callbacks.refreshCatalog();
-                startDialogue("App catalog refreshed!", null);
-                break;
             case "replay_intro":
                 sfx.confirm();
                 uiMode = UiMode.WORLD;
@@ -1718,53 +1702,5 @@ final class CrystalView extends View {
                 invalidate();
                 break;
         }
-    }
-
-    private static int dirFromKey(int k) {
-        switch (k) {
-            case KeyEvent.KEYCODE_DPAD_DOWN:
-            case KeyEvent.KEYCODE_S:
-                return GoldenrodMap.DIR_DOWN;
-            case KeyEvent.KEYCODE_DPAD_UP:
-            case KeyEvent.KEYCODE_W:
-                return GoldenrodMap.DIR_UP;
-            case KeyEvent.KEYCODE_DPAD_LEFT:
-            case KeyEvent.KEYCODE_A:
-                return GoldenrodMap.DIR_LEFT;
-            case KeyEvent.KEYCODE_DPAD_RIGHT:
-            case KeyEvent.KEYCODE_D:
-                return GoldenrodMap.DIR_RIGHT;
-            default:
-                return -1;
-        }
-    }
-
-    private static int oppositeDir(int d) {
-        switch (d) {
-            case GoldenrodMap.DIR_DOWN: return GoldenrodMap.DIR_UP;
-            case GoldenrodMap.DIR_UP: return GoldenrodMap.DIR_DOWN;
-            case GoldenrodMap.DIR_LEFT: return GoldenrodMap.DIR_RIGHT;
-            default: return GoldenrodMap.DIR_LEFT;
-        }
-    }
-
-    private static boolean isOkKey(int k) {
-        return k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
-                || k == KeyEvent.KEYCODE_NUMPAD_ENTER || k == KeyEvent.KEYCODE_BUTTON_A
-                || k == KeyEvent.KEYCODE_SPACE;
-    }
-
-    private static boolean isBackKey(int k) {
-        return k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE
-                || k == KeyEvent.KEYCODE_BUTTON_B;
-    }
-
-    private static boolean isMenuKey(int k) {
-        return k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_GUIDE
-                || k == KeyEvent.KEYCODE_BOOKMARK || k == KeyEvent.KEYCODE_BUTTON_Y
-                || k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_BUTTON_MODE
-                || k == KeyEvent.KEYCODE_BUTTON_X || k == KeyEvent.KEYCODE_I
-                || k == KeyEvent.KEYCODE_INFO || k == KeyEvent.KEYCODE_SETTINGS
-                || k == KeyEvent.KEYCODE_MEDIA_TOP_MENU || k == KeyEvent.KEYCODE_TV_CONTENTS_MENU;
     }
 }

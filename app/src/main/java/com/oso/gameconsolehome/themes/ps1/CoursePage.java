@@ -11,6 +11,7 @@ import com.oso.gameconsolehome.R;
 import com.oso.gameconsolehome.core.Catalog;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Course Selection: the TV's consoles (its HDMI inputs) as the game's courses. The course number and name are
@@ -65,6 +66,7 @@ final class CoursePage implements Page {
             gt.nothing(c, 340, 300, 940, 480);
             return;
         }
+        at = Math.min(at, inputs.size() - 1);
         Catalog.Input in = inputs.get(at);
         String console = in.console != null && !in.console.isEmpty() ? in.console : in.title;
         String port = in.portLabel != null && !in.portLabel.isEmpty() ? in.portLabel : in.title;
@@ -75,7 +77,7 @@ final class CoursePage implements Page {
         PixelText px = gt.pixel;
         px.begin();
         px.text(String.valueOf(at + 1), 410, 203, 16, 1.2f, WHITE, EDGE, Paint.Align.CENTER);
-        px.text(in.title.toUpperCase(), 442, 203, 16, 1.25f, WHITE, EDGE, Paint.Align.LEFT);
+        px.text(in.title.toUpperCase(Locale.ROOT), 442, 203, 16, 1.25f, WHITE, EDGE, Paint.Align.LEFT);
         px.text(console, 645, 246, 16, 1.25f, WHITE, EDGE, Paint.Align.CENTER);
         px.text("PORT", 135, 553, 11, 1.25f, LABEL, 0, Paint.Align.LEFT);
         px.text(port, 507, 553, 11, 1.25f, VALUE, 0, Paint.Align.LEFT);
@@ -107,6 +109,7 @@ final class CoursePage implements Page {
     public boolean key(int code, long now) {
         List<Catalog.Input> inputs = inputs();
         if (inputs.isEmpty()) return false;
+        at = Math.min(at, inputs.size() - 1);
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
             case KeyEvent.KEYCODE_DPAD_UP:

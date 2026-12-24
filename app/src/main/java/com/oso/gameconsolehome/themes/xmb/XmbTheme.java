@@ -16,11 +16,13 @@ import android.widget.FrameLayout;
 import com.oso.gameconsolehome.BrowserActivity;
 import com.oso.gameconsolehome.R;
 import com.oso.gameconsolehome.core.AppActions;
+import com.oso.gameconsolehome.core.AppHistory;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.HoverMusic;
 import com.oso.gameconsolehome.core.Idle;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
+import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
 
 import java.util.ArrayList;
@@ -290,11 +292,11 @@ public final class XmbTheme implements Theme {
         addSetting(system.children, "All Settings", "icons/icon_setting_item.png", cat.setting(Settings.ACTION_SETTINGS, ".MainSettings"), false);
         Xmb.Item sort = new Xmb.Item("App Sort", "icons/icon_setting_item.png");
         sort.value = () -> host.appSort().label;
-        sort.options = com.oso.gameconsolehome.core.AppHistory.SortMode::labels;
+        sort.options = AppHistory.SortMode::labels;
         sort.pick = i -> {
-            com.oso.gameconsolehome.core.AppHistory.SortMode[] modes = com.oso.gameconsolehome.core.AppHistory.SortMode.values();
+            AppHistory.SortMode[] modes = AppHistory.SortMode.values();
             if (i >= 0 && i < modes.length) {
-                com.oso.gameconsolehome.core.AppHistory.SortMode picked = modes[i];
+                AppHistory.SortMode picked = modes[i];
                 view.post(() -> {
                     host.setAppSort(picked);
                     view.notify("App sort: " + picked.label);
@@ -329,7 +331,6 @@ public final class XmbTheme implements Theme {
     private void addSetting(List<Xmb.Item> list, String title, String icon, Intent i, boolean panel) {
         if (i == null) return;
         Xmb.Item it = new Xmb.Item(title, icon);
-        it.panel = panel;
         it.action = () -> launchPanel(i, panel);
         list.add(it);
     }
@@ -390,7 +391,7 @@ public final class XmbTheme implements Theme {
         if (launching) return;
         launching = true;
         music.stop(false);
-        view.curtain.to(1, 380, new android.view.animation.PathInterpolator(.22f, .61f, .36f, 1f));
+        view.curtain.to(1, 380, Tween.EASE);
         view.postDelayed(() -> {
             launching = false;
             if (!host.launch(i, fallbackPkg)) {
@@ -411,7 +412,7 @@ public final class XmbTheme implements Theme {
         startFrames();
         if (fromApp || view.curtain.to > 0) {
             view.curtain.set(1);
-            view.curtain.to(0, 450, new android.view.animation.PathInterpolator(.22f, .61f, .36f, 1f));
+            view.curtain.to(0, 450, Tween.EASE);
         }
         if (!fromApp) view.reset();
     }

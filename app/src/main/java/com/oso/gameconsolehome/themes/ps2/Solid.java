@@ -221,13 +221,6 @@ final class Solid {
                 Math.min(255, Math.round(Color.blue(c) * k)));
     }
 
-    /** The solid's centre depth, for drawing far things first. */
-    float depth() {
-        float z = 0;
-        for (int i = 2; i < cam.length; i += 3) z += cam[i];
-        return z / (cam.length / 3f);
-    }
-
     // ---------------------------------------------------------------- rotations
 
     static float[] rotX(float a) {

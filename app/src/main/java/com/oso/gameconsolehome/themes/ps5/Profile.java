@@ -15,6 +15,7 @@ import com.oso.gameconsolehome.xbox.Gamer;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The profile, as the console lays out its own: the cover across the top, the big round picture overlapping
@@ -179,7 +180,7 @@ final class Profile {
             if (focused) {
                 ui.ring(c, l, GAME_T, l + GAME, GAME_T + GAME, GAME * Tiles.RADIUS, a);
                 Ps5Type.text(c, Ps5Type.fit(g.label, label, GAME_PITCH * 2.4f), l, base, label, a);
-                Ps5Type.text(c, "Last played " + ago.toLowerCase(), l, base + 32, labelDim, a);
+                Ps5Type.text(c, "Last played " + ago.toLowerCase(Locale.ROOT), l, base + 32, labelDim, a);
             } else if (row != GAMES || i != game + 1 && i != game + 2) {
                 // the focused game's name runs on under its neighbours, so theirs give way
                 Ps5Type.text(c, ago, l, base, labelDim, a);

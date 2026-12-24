@@ -12,6 +12,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
@@ -77,6 +79,9 @@ public class MainActivity extends Activity implements Theme.Host {
         for (Entry e : REGISTRY) THEMES.add(new String[] {e.id, e.title});
     }
 
+    private static final long APPS_SETTLE_MS = 400;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
     private FrameLayout frame;
     private KeyboardHelp keyboardHelp;
     private AppHistory appHistory;
@@ -87,7 +92,7 @@ public class MainActivity extends Activity implements Theme.Host {
     private Theme theme;
     private boolean started, launchedApp, catalogReordered, watchNextObserverRegistered;
 
-    private final ContentObserver watchNextObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
+    private final ContentObserver watchNextObserver = new ContentObserver(main) {
         @Override
         public void onChange(boolean selfChange) {
             refreshWatchNext();
@@ -115,21 +120,20 @@ public class MainActivity extends Activity implements Theme.Host {
         }
     };
 
-    private final BroadcastReceiver packageReceiver = new BroadcastReceiver() {
+    /**
+     * Apps installed, updated or removed, and apps on adopted USB storage once the drive mounts. One update
+     * sends several of these, and each reload draws every app's banner again, so a burst reloads once.
+     */
+    private final BroadcastReceiver appsReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
-            loadCatalog();
-            if (theme != null) theme.onCatalogChanged();
+            main.removeCallbacks(reloadCatalog);
+            main.postDelayed(reloadCatalog, APPS_SETTLE_MS);
         }
     };
-
-    /** Apps moved to adopted USB storage appear via this broadcast once the drive finishes mounting at boot. */
-    private final BroadcastReceiver externalAppsReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context c, Intent i) {
-            loadCatalog();
-            if (theme != null) theme.onCatalogChanged();
-        }
+    private final Runnable reloadCatalog = () -> {
+        loadCatalog();
+        if (theme != null) theme.onCatalogChanged();
     };
 
     @Override
@@ -158,10 +162,10 @@ public class MainActivity extends Activity implements Theme.Host {
         pk.addAction(Intent.ACTION_PACKAGE_REMOVED);
         pk.addAction(Intent.ACTION_PACKAGE_CHANGED);
         pk.addDataScheme("package");
-        ContextCompat.registerReceiver(this, packageReceiver, pk, ContextCompat.RECEIVER_NOT_EXPORTED);
+        ContextCompat.registerReceiver(this, appsReceiver, pk, ContextCompat.RECEIVER_NOT_EXPORTED);
         IntentFilter ext = new IntentFilter(Intent.ACTION_EXTERNAL_APPLICATIONS_AVAILABLE);
         ext.addAction(Intent.ACTION_EXTERNAL_APPLICATIONS_UNAVAILABLE);
-        ContextCompat.registerReceiver(this, externalAppsReceiver, ext, ContextCompat.RECEIVER_NOT_EXPORTED);
+        ContextCompat.registerReceiver(this, appsReceiver, ext, ContextCompat.RECEIVER_NOT_EXPORTED);
         ensureTheme();
         refreshXboxProfile();
         refreshWatchNext();
@@ -179,10 +183,10 @@ public class MainActivity extends Activity implements Theme.Host {
         if (frame != null) invalidateTree(frame);
     }
 
-    private static void invalidateTree(android.view.View v) {
+    private static void invalidateTree(View v) {
         v.invalidate();
-        if (v instanceof android.view.ViewGroup) {
-            android.view.ViewGroup vg = (android.view.ViewGroup) v;
+        if (v instanceof ViewGroup) {
+            ViewGroup vg = (ViewGroup) v;
             for (int i = 0; i < vg.getChildCount(); i++) {
                 invalidateTree(vg.getChildAt(i));
             }
@@ -260,7 +264,7 @@ public class MainActivity extends Activity implements Theme.Host {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (!debuggable() || theme == null) return;
+        if (!BuildConfig.DEBUG || theme == null) return;
         String id = intent.getStringExtra("theme");
         if (intent.hasExtra("watch_next_demo")) {
             watchNext.setDemoMode(intent.getBooleanExtra("watch_next_demo", false), catalog, () -> {
@@ -270,10 +274,6 @@ public class MainActivity extends Activity implements Theme.Host {
         }
         if (id != null) switchTheme(id);
         else if (intent.getBooleanExtra("intro", false)) theme.playIntro();
-    }
-
-    private boolean debuggable() {
-        return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
     }
 
     @Override
@@ -286,12 +286,13 @@ public class MainActivity extends Activity implements Theme.Host {
     @Override
     protected void onDestroy() {
         unregisterReceiver(screenReceiver);
-        unregisterReceiver(packageReceiver);
-        unregisterReceiver(externalAppsReceiver);
+        unregisterReceiver(appsReceiver);
+        main.removeCallbacksAndMessages(null);
         if (watchNextObserverRegistered) {
             getContentResolver().unregisterContentObserver(watchNextObserver);
             watchNextObserverRegistered = false;
         }
+        watchNext.release();
         if (theme != null) theme.onDestroy();
         super.onDestroy();
     }
@@ -365,6 +366,7 @@ public class MainActivity extends Activity implements Theme.Host {
     public boolean launch(Intent intent, String fallbackPkg) {
         String launchedPkg;
         try {
+            if (intent == null) throw new ActivityNotFoundException();
             startActivity(new Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             launchedPkg = packageOf(intent, fallbackPkg);
         } catch (ActivityNotFoundException | SecurityException e) {

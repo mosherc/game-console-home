@@ -11,6 +11,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Shader;
 
+import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.WatchNext;
 
 import java.text.DateFormat;
@@ -18,10 +19,11 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * The three cards under the selected tile's buttons, as the console's game hub has them: their tops peek over
+ * The cards under the selected tile's buttons, as the console's game hub has them: their tops peek over
  * the foot of the screen and Down from the buttons lifts them into view. Here they're made of what the TV
  * knows: the app's picture to jump back in, how it's been used, and its details.
  */
@@ -150,7 +152,7 @@ final class Cards {
         float titleY = progress > 0f ? (TOP + H - 72) : (TOP + H - 62);
         float subY = progress > 0f ? (TOP + H - 38) : (TOP + H - 26);
         Ps5Type.text(c, Ps5Type.fit(item.title, name, W - PAD * 2), l + PAD, titleY, name, a);
-        String sub = showApp ? item.subtitle() : item.subtitle();
+        String sub = item.subtitle();
         if (sub.isEmpty()) sub = item.appLabel;
         Ps5Type.text(c, Ps5Type.fit(sub, dim, W - PAD * 2), l + PAD, subY, dim, a);
         if (progress > 0f) {
@@ -171,7 +173,7 @@ final class Cards {
         ui.play(c, l + ICON_X, TOP + ICON_Y, 24, Color.WHITE, a);
         Ps5Type.text(c, it.game ? "Jump Back In" : "Open", l + TEXT_X, TOP + HEADER_BASELINE, title, a);
         Ps5Type.text(c, Ps5Type.fit(it.label, name, W - PAD * 2), l + PAD, TOP + H - 62, name, a);
-        String when = it.lastOpened > 0 ? "Last opened " + Home.ago(System.currentTimeMillis() - it.lastOpened).toLowerCase()
+        String when = it.lastOpened > 0 ? "Last opened " + Home.ago(System.currentTimeMillis() - it.lastOpened).toLowerCase(Locale.ROOT)
                 : "Not opened yet";
         Ps5Type.text(c, when, l + PAD, TOP + H - 26, dim, a);
     }
@@ -221,7 +223,7 @@ final class Cards {
         d = new String[2];
         if (it.pkg != null) {
             try {
-                PackageInfo p = context.getPackageManager().getPackageInfo(it.pkg, 0);
+                PackageInfo p = context.getPackageManager().getPackageInfo(Catalog.realPackage(it.pkg), 0);
                 d[0] = date(p.firstInstallTime);
                 d[1] = p.versionName;
             } catch (PackageManager.NameNotFoundException ignored) {

@@ -127,13 +127,9 @@ abstract class GtPage implements Page {
             focus = next;
             pointer.moveTo(xs[next], ys[next], now);
             nav.sound(CURSOR);
-            moved(focused());
         }
         return true;
     }
-
-    /** The pointer reached one of the screen's own targets (or the column, -1). */
-    protected void moved(int target) { }
 
     /**
      * The pointer can't go further this way (dx, dy): a screen may use it (a Line Up turning its page).

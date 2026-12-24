@@ -49,7 +49,7 @@ final class Blade {
         }
     }
 
-    final String id, label, title;
+    final String id, title;
     final int color;
     final List<Row> rows = new ArrayList<>();
     /** The gamer card above the rows, selectable (selected == -1) when present; null when absent. */
@@ -67,8 +67,6 @@ final class Blade {
     int[] bandTones;
     /** The body's base colour, where a capture shows it differs from the blade's colour; else 0. */
     int bodyColor;
-    /** What the blade says when it has no rows. */
-    String empty;
     /** The selected row; -1 means the gamer card, rows.size() the Open Tray bar. */
     int selected, scroll;
 
@@ -87,9 +85,8 @@ final class Blade {
 
     enum Logo { NONE, LIVE, XBOX360, MARKETPLACE }
 
-    Blade(String id, String label, String title, int color) {
+    Blade(String id, String title, int color) {
         this.id = id;
-        this.label = label;
         this.title = title;
         this.color = color;
     }

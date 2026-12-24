@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><shape><solid android:color="#FF0A3FC0" /></shape></item>
-    <item android:drawable="@drawable/xmb_video" android:gravity="center"
-        android:width="80dp" android:height="80dp" />
-</layer-list>
+<!-- One slash per theme, in rotation order -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp" android:height="90dp" android:viewportWidth="160" android:viewportHeight="90">
+    <path android:fillColor="#FF0E1016" android:pathData="M0,0h160v90h-160z" />
+    <path android:fillColor="#FFE8EEF8" android:pathData="M37,22h7l-16,46h-7z" />
+    <path android:fillColor="#FF8E9BB0" android:pathData="M49,22h7l-16,46h-7z" />
+    <path android:fillColor="#FF3B5BDB" android:pathData="M61,22h7l-16,46h-7z" />
+    <path android:fillColor="#FFDF0024" android:pathData="M73,22h7l-16,46h-7z" />
+    <path android:fillColor="#FFF6A42C" android:pathData="M85,22h7l-16,46h-7z" />
+    <path android:fillColor="#FF9BC53D" android:pathData="M97,22h7l-16,46h-7z" />
+    <path android:fillColor="#FF107C10" android:pathData="M109,22h7l-16,46h-7z" />
+    <path android:fillColor="#FF5A52AE" android:pathData="M121,22h7l-16,46h-7z" />
+    <path android:fillColor="#FF9B5DE5" android:pathData="M133,22h7l-16,46h-7z" />
+</vector>

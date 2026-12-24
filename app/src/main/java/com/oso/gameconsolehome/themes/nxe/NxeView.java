@@ -17,6 +17,7 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 
+import com.oso.gameconsolehome.core.Colours;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.xbox.Banners;
@@ -104,7 +105,6 @@ final class NxeView extends View {
     /** Black over everything: launching an app, the screen saver, the boot. */
     final Tween curtain = new Tween();
     private boolean longFired, pressed;
-    private boolean signedIn = true;
     static final class DetailAction {
         final String label;
         final Runnable run;
@@ -229,8 +229,6 @@ final class NxeView extends View {
         invalidate();
     }
 
-    String currentId() { return channels.isEmpty() ? null : channels.get(current).id; }
-
     void showChannel(String id) {
         for (int i = 0; i < channels.size(); i++) {
             if (channels.get(i).id.equals(id)) {
@@ -247,11 +245,6 @@ final class NxeView extends View {
 
     void notify(String line1, String line2, boolean signIn) {
         notices.post(line1, line2, signIn, SystemClock.uptimeMillis());
-        invalidate();
-    }
-
-    void setSignedIn(boolean in) {
-        signedIn = in;
         invalidate();
     }
 
@@ -507,8 +500,8 @@ final class NxeView extends View {
                     a *= Math.min(1, u * 3);
                 }
             }
-            if (c.boxes) drawCase(canvas, c.panes.get(i), rel, a, k);
-            else drawPane(canvas, c.panes.get(i), rel, 0, a, k);
+            if (c.boxes) drawCase(canvas, c.panes.get(i), rel, a);
+            else drawPane(canvas, c.panes.get(i), rel, a, k);
         }
     }
 
@@ -521,7 +514,7 @@ final class NxeView extends View {
     private static final float[] BOX_R = {336, 532, 686, 794, 890, 962, 1024, 1080, 1136, 1200, 1248};
     private static final float BOX_CY = 390, CASE_EDGE = 4, CASE_DEPTH = 10;
 
-    private void drawCase(Canvas canvas, Pane p, float rel, float alpha, float k) {
+    private void drawCase(Canvas canvas, Pane p, float rel, float alpha) {
         float scale, right, a = alpha;
         if (rel >= 0) {
             if (rel > BOX_S.length - 1) return;
@@ -543,7 +536,7 @@ final class NxeView extends View {
         canvas.translate(left, top);
         canvas.scale(scale, scale);
         // the case's edge, turned a little away, then its white rim (the cover carries the Xbox 360 band)
-        fill.setColor(withAlpha(Color.rgb(170, 174, 176), ai));
+        fill.setColor(Colours.scaleAlpha(Color.rgb(170, 174, 176), ai));
         caseEdge.rewind();
         caseEdge.moveTo(BOX_W, 0);
         caseEdge.lineTo(BOX_W + CASE_DEPTH, CASE_DEPTH * 0.6f);
@@ -551,7 +544,7 @@ final class NxeView extends View {
         caseEdge.lineTo(BOX_W, BOX_H);
         caseEdge.close();
         canvas.drawPath(caseEdge, fill);
-        fill.setColor(withAlpha(Color.rgb(238, 240, 240), ai));
+        fill.setColor(Colours.scaleAlpha(Color.rgb(238, 240, 240), ai));
         canvas.drawRect(0, 0, BOX_W, BOX_H, fill);
         rect.set(CASE_EDGE, CASE_EDGE, BOX_W - CASE_EDGE, BOX_H - CASE_EDGE);
         Bitmap b = p.art != null ? p.art : p.game != null ? p.game.art() : null;
@@ -566,7 +559,7 @@ final class NxeView extends View {
                     p.fill = Banners.edgeColour(b);
                     p.fillKnown = true;
                 }
-                fill.setColor(withAlpha(p.fill, ai));
+                fill.setColor(Colours.scaleAlpha(p.fill, ai));
                 canvas.drawRect(rect, fill);
             }
             float bw = b.getWidth() * s, bh = b.getHeight() * s;
@@ -597,7 +590,7 @@ final class NxeView extends View {
     private final RectF caseRect = new RectF();
 
     /** One pane at a depth rel (0 the front, 1 the next back, below 0 leaving off the left). */
-    private void drawPane(Canvas canvas, Pane p, float rel, float dy, float alpha, float k) {
+    private void drawPane(Canvas canvas, Pane p, float rel, float alpha, float k) {
         float scale, right, cy, a = alpha;
         if (rel >= 0) {
             if (rel > DEPTH_S.length - 1) return;
@@ -616,7 +609,7 @@ final class NxeView extends View {
         }
         if (a <= 0.01f) return;
         float w = PANE_W * scale, h = PANE_H * scale;
-        float left = right - w, top = cy - h / 2 + dy;
+        float left = right - w, top = cy - h / 2;
         if (left > W) return;
         int ai = Math.round(255 * a);
         canvas.save();
@@ -712,9 +705,9 @@ final class NxeView extends View {
 
     private void drawPaneProgress(Canvas canvas, float pct, int alpha) {
         float h = 6f, y = PANE_H - h;
-        fill.setColor(withAlpha(0x88000000, alpha));
+        fill.setColor(Colours.scaleAlpha(0x88000000, alpha));
         canvas.drawRect(0, y, PANE_W, PANE_H, fill);
-        fill.setColor(withAlpha(0xFF7BC832, alpha));
+        fill.setColor(Colours.scaleAlpha(0xFF7BC832, alpha));
         canvas.drawRect(0, y, PANE_W * Math.max(0f, Math.min(1f, pct)), PANE_H, fill);
     }
 
@@ -723,7 +716,7 @@ final class NxeView extends View {
         drawGreenBase(canvas, alpha);
         text.setTypeface(face);
         text.setTextAlign(Paint.Align.LEFT);
-        text.setColor(withAlpha(Color.WHITE, alpha));
+        text.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
         text.setTextSize(cardSize);
         XboxNotice.sharp(canvas, text, Gamer.tag(), 16, 38, k);
         text.setTextSize(cardSize * 0.85f);
@@ -736,7 +729,7 @@ final class NxeView extends View {
             canvas.drawBitmap(g, null, rect, img);
         }
         text.setTextSize(subSize * 0.85f);
-        text.setColor(withAlpha(0xD8FFFFFF, alpha));
+        text.setColor(Colours.scaleAlpha(0xD8FFFFFF, alpha));
         XboxNotice.sharp(canvas, text, "Latest Games", 16, 108, k);
         // the last three games played, their box art side by side
         float x = 16;
@@ -763,7 +756,7 @@ final class NxeView extends View {
         drawGreenBase(canvas, alpha);
         Gamer.Friend f = p.friend;
         float s = 150, l = (PANE_W - s) / 2, t = 44;
-        fill.setColor(withAlpha(0x60FFFFFF, alpha));
+        fill.setColor(Colours.scaleAlpha(0x60FFFFFF, alpha));
         canvas.drawRect(l - 4, t - 4, l + s + 4, t + s + 4, fill);
         rect.set(l, t, l + s, t + s);
         img.setAlpha(alpha);
@@ -771,9 +764,9 @@ final class NxeView extends View {
         img.setAlpha(255);
         if (f.online) {
             // the online dot, at the picture's corner
-            fill.setColor(withAlpha(Color.rgb(140, 230, 40), alpha));
+            fill.setColor(Colours.scaleAlpha(Color.rgb(140, 230, 40), alpha));
             canvas.drawCircle(l + s - 2, t + s - 2, 11, fill);
-            fill.setColor(withAlpha(Color.WHITE, alpha));
+            fill.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
             canvas.drawCircle(l + s - 2, t + s - 2, 5, fill);
         }
         drawLabel(canvas, p.title, p.subtitle, alpha, k);
@@ -783,13 +776,13 @@ final class NxeView extends View {
         if (title == null) return;
         text.setTypeface(face);
         text.setTextAlign(Paint.Align.LEFT);
-        text.setColor(withAlpha(Color.WHITE, alpha));
+        text.setColor(Colours.scaleAlpha(Color.WHITE, alpha));
         text.setTextSize(titleSize);
         float base = sub != null ? PANE_H - 52 : PANE_H - 45;
         XboxNotice.sharp(canvas, text, XboxNotice.ellipsize(text, title, PANE_W - 36), 18, base, k);
         if (sub != null) {
             text.setTextSize(subSize);
-            text.setColor(withAlpha(0xE0FFFFFF, alpha));
+            text.setColor(Colours.scaleAlpha(0xE0FFFFFF, alpha));
             XboxNotice.sharp(canvas, text, XboxNotice.ellipsize(text, sub, PANE_W - 36), 18, base + 26, k);
         }
     }
@@ -804,11 +797,11 @@ final class NxeView extends View {
             float a = interp(d, LIST_D, LIST_A), y = interp(d, LIST_D, LIST_Y);
             if (a <= 0.01f) continue;
             text.setTextSize(interp(d, LIST_D, listSize));
-            text.setColor(withAlpha(Color.WHITE, Math.round(255 * a)));
+            text.setColor(Colours.scaleAlpha(Color.WHITE, Math.round(255 * a)));
             XboxNotice.sharp(canvas, text, channels.get(i).title, 96, y, k);
             float near = 1 - Math.abs(d);
             if (near > 0) {
-                fill.setColor(withAlpha(Color.WHITE, Math.round(255 * near)));
+                fill.setColor(Colours.scaleAlpha(Color.WHITE, Math.round(255 * near)));
                 canvas.drawRect(83, y - 20, 92, y - 11, fill);
             }
         }
@@ -823,7 +816,7 @@ final class NxeView extends View {
         text.setTextSize(counterSize);
         // dark grey on the bright floor, as the console
         float a = 1 - Math.min(1, Math.abs(current - list.value) * 2);
-        text.setColor(withAlpha(Color.rgb(84, 90, 84), Math.round(255 * a)));
+        text.setColor(Colours.scaleAlpha(Color.rgb(84, 90, 84), Math.round(255 * a)));
         String count = (c.focus + 1) + " of " + c.panes.size();
         if (c.boxes) {
             // under the front case: "8 of 20 | Castle Crashers | Arcade Game"
@@ -851,7 +844,6 @@ final class NxeView extends View {
             }
             return;
         }
-        if (!signedIn) return;
         rect.set(1120, 64, 1184, 128);
         canvas.drawBitmap(Gamer.picture(), null, rect, img);
         text.setTypeface(face);
@@ -1127,10 +1119,5 @@ final class NxeView extends View {
             if (x <= xs[i + 1]) return ys[i] + (ys[i + 1] - ys[i]) * (x - xs[i]) / (xs[i + 1] - xs[i]);
         }
         return ys[ys.length - 1];
-    }
-
-    private static int withAlpha(int c, int a) {
-        int base = Color.alpha(c);
-        return (c & 0x00FFFFFF) | (Math.max(0, Math.min(255, base * a / 255)) << 24);
     }
 }

@@ -1,5 +1,7 @@
 package com.oso.gameconsolehome.themes.gbc;
 
+import com.oso.gameconsolehome.core.PokeKeys;
+
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -11,10 +13,10 @@ import java.util.Map;
  * and Goldenrod NPCs.
  */
 final class GoldenrodMap {
-    static final int DIR_DOWN = 0;
-    static final int DIR_UP = 1;
-    static final int DIR_LEFT = 2;
-    static final int DIR_RIGHT = 3;
+    static final int DIR_DOWN = PokeKeys.DOWN;
+    static final int DIR_UP = PokeKeys.UP;
+    static final int DIR_LEFT = PokeKeys.LEFT;
+    static final int DIR_RIGHT = PokeKeys.RIGHT;
 
     static final int[] DX = {0, 0, -1, 1};
     static final int[] DY = {1, -1, 0, 0};

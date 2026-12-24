@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.net.Uri;
 import android.provider.Settings;
 
+import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.themes.ps1.Ps1Model.App;
 
@@ -44,7 +45,7 @@ final class InfoPage extends GtPage {
         }
         target(810, 545, () -> nav.go(new SpecPage(nav, app, music)));
         target(935, 545, () -> nav.launch(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", app.pkg, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), null));
+                Uri.fromParts("package", Catalog.realPackage(app.pkg), null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), null));
     }
 
     private void openAppQueue(Nav nav, int music) {

@@ -23,8 +23,6 @@ final class Xmb {
         boolean wide;
         /** What OK does; null when the item opens its children. */
         Runnable action;
-        /** Opens as a panel over the menu (Display, Sound): no fade to black. */
-        boolean panel;
         /** The app behind this row, if it's an app. */
         String pkg;
         /** An app that can be uninstalled (not part of the TV's firmware). */
@@ -52,6 +50,20 @@ final class Xmb {
         int selected;
         /** Wide (16:9) art rows use the taller game pitch. */
         boolean wideRows;
+
+        /** Rest where a rebuilt column's old self did: on the same item, or as far down if it's gone. */
+        void keepSelection(Column old) {
+            selected = old.selected;
+            if (old.selected < 0 || old.selected >= old.items.size()) return;
+            Item was = old.items.get(old.selected);
+            for (int i = 0; i < items.size(); i++) {
+                Item it = items.get(i);
+                if (was.pkg != null ? was.pkg.equals(it.pkg) : was.title.equals(it.title)) {
+                    selected = i;
+                    return;
+                }
+            }
+        }
 
         Column(String id, String title, String icon) { this.id = id; this.title = title; this.icon = icon; }
     }

@@ -1,6 +1,7 @@
 package com.oso.gameconsolehome.themes.ps1;
 
 import android.graphics.Canvas;
+import android.view.KeyEvent;
 
 import com.oso.gameconsolehome.themes.ps1.Ps1Model.App;
 
@@ -39,44 +40,21 @@ final class ListPage extends GtPage {
         super(nav, where, what, music);
         this.heading = heading;
         this.rows = rows;
-        layout();
-    }
-
-    private void layout() {
-        clearTargets();
-        for (int i = top; i < Math.min(rows.size(), top + VISIBLE); i++) {
-            Row r = rows.get(i);
-            target(RIGHT - 120, TOP + (i - top) * ROW_H + 30, r.run);
+        for (int i = 0; i < Math.min(rows.size(), VISIBLE); i++) {
+            int slot = i;
+            target(RIGHT - 120, TOP + i * ROW_H + 30, () -> rows.get(top + slot).run.run());
         }
     }
 
+    /** The list scrolls under the pointer while it rests on the first or last row showing. */
     @Override
-    protected void moved(int target) {
-        // the pointer at the last row moves the list on, as the game's lists scroll
-        if (target == VISIBLE - 1 && top + VISIBLE < rows.size()) {
-            top++;
-            layout();
-        } else if (target == 0 && top > 0) {
-            top--;
-            layout();
-        }
-    }
-
-    @Override
-    protected boolean edge(int dx, int dy, long now) {
-        if (dx != 0) return false;
+    public boolean key(int code, long now) {
         int slot = focused();
-        if (dy > 0 && slot == VISIBLE - 1 && top + VISIBLE < rows.size()) {
-            top++;
-            layout();
-            return true;
-        }
-        if (dy < 0 && slot == 0 && top > 0) {
-            top--;
-            layout();
-            return true;
-        }
-        return false;
+        if (code == KeyEvent.KEYCODE_DPAD_DOWN && slot == VISIBLE - 1 && top + VISIBLE < rows.size()) top++;
+        else if (code == KeyEvent.KEYCODE_DPAD_UP && slot == 0 && top > 0) top--;
+        else return super.key(code, now);
+        nav.sound(CURSOR);
+        return true;
     }
 
     @Override

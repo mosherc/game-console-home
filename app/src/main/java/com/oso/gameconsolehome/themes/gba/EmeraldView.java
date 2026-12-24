@@ -3,7 +3,6 @@ package com.oso.gameconsolehome.themes.gba;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -19,6 +18,8 @@ import android.view.View;
 
 import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.Catalog;
+import com.oso.gameconsolehome.core.Idle;
+import com.oso.gameconsolehome.core.PokeKeys;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
@@ -91,7 +92,6 @@ final class EmeraldView extends View {
 
     interface Callbacks {
         void replayBootIntro();
-        void refreshCatalog();
     }
 
     private enum UiMode { WORLD, DIALOGUE, MENU, POKENAV }
@@ -206,7 +206,7 @@ final class EmeraldView extends View {
     private int savedSel, savedScroll;
     private boolean catalogFromStart;
     private int savedStartSel;
-    private boolean longPressHandled;
+    private boolean appPressed;
 
     // PokéNav Watch Next state
     private final List<String> navFilterPkgs = new ArrayList<>();
@@ -366,6 +366,12 @@ final class EmeraldView extends View {
             menuSel = Math.max(0, Math.min(prevSel, menuItems.size() - 1));
             clampScroll();
             invalidate();
+        } else if (uiMode == UiMode.POKENAV) {
+            int sel = navSel, scroll = navScroll;
+            refreshPokeNavItems();
+            navSel = Math.max(0, Math.min(sel, navItems.size() - 1));
+            navScroll = Math.min(scroll, navSel);
+            invalidate();
         }
     }
 
@@ -444,7 +450,7 @@ final class EmeraldView extends View {
         }
 
         if (uiMode == UiMode.DIALOGUE || needsAnim || curtainMoving || now - bannerStartMs < BANNER_SHOW_MS) {
-            postInvalidateOnAnimation();
+            Idle.nextFrame(this, curtain);
         } else if (uiMode == UiMode.WORLD && pendingWarp == null) {
             removeCallbacks(patrolPulse);
             postDelayed(patrolPulse, PATROL_TICK_MS);
@@ -786,11 +792,14 @@ final class EmeraldView extends View {
         updateShellButtons(k, action == KeyEvent.ACTION_DOWN);
 
         if (action == KeyEvent.ACTION_UP) {
-            int dir = dirFromKey(k);
+            int dir = PokeKeys.direction(k);
             if (dir != -1 && dir == heldDir) heldDir = -1;
-            if (isOkKey(k)) longPressHandled = false;
+            if (PokeKeys.isOk(k) && appPressed) {
+                appPressed = false;
+                if (uiMode == UiMode.MENU && !menuItems.isEmpty()) activateMenuItem(menuItems.get(menuSel));
+            }
             invalidate();
-            return dir != -1 || isOkKey(k) || isBackKey(k) || isMenuKey(k) || k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_Q;
+            return dir != -1 || PokeKeys.isOk(k) || PokeKeys.isBack(k) || PokeKeys.isMenu(k) || k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_Q;
         }
         if (action != KeyEvent.ACTION_DOWN) return false;
 
@@ -803,8 +812,8 @@ final class EmeraldView extends View {
         }
 
         if (uiMode == UiMode.DIALOGUE) {
-            if (e.getRepeatCount() == 0 && (isOkKey(k) || isBackKey(k))) {
-                advanceDialogue(isBackKey(k));
+            if (e.getRepeatCount() == 0 && (PokeKeys.isOk(k) || PokeKeys.isBack(k))) {
+                advanceDialogue(PokeKeys.isBack(k));
             }
             return true;
         }
@@ -818,7 +827,7 @@ final class EmeraldView extends View {
         }
 
         // WORLD mode
-        int dir = dirFromKey(k);
+        int dir = PokeKeys.direction(k);
         if (dir != -1) {
             heldDir = dir;
             if (!moving && e.getRepeatCount() == 0) {
@@ -831,12 +840,12 @@ final class EmeraldView extends View {
 
         if (e.getRepeatCount() > 0) return true;
 
-        if (isOkKey(k)) {
+        if (PokeKeys.isOk(k)) {
             interactFacing();
             return true;
         }
 
-        if (isMenuKey(k) || isBackKey(k)) {
+        if (PokeKeys.isMenu(k) || PokeKeys.isBack(k)) {
             openStartMenu();
             return true;
         }
@@ -845,15 +854,15 @@ final class EmeraldView extends View {
     }
 
     private void updateShellButtons(int k, boolean down) {
-        int d = dirFromKey(k);
+        int d = PokeKeys.direction(k);
         if (d != -1) {
             if (down) gbaShell.pressedDir = d;
             else if (gbaShell.pressedDir == d) gbaShell.pressedDir = -1;
-        } else if (isOkKey(k)) {
+        } else if (PokeKeys.isOk(k)) {
             gbaShell.pressedA = down;
-        } else if (isBackKey(k)) {
+        } else if (PokeKeys.isBack(k)) {
             gbaShell.pressedB = down;
-        } else if (isMenuKey(k)) {
+        } else if (PokeKeys.isMenu(k)) {
             gbaShell.pressedStart = down;
         }
     }
@@ -925,6 +934,7 @@ final class EmeraldView extends View {
         playerDir = w.dstDir;
         if (curMap != MapId.EXT && onBike) {
             onBike = false;
+            prefs.edit().putBoolean(KEY_BIKE, false).apply();
         }
         footprints.clear();
         syncZoneMusic(false);
@@ -939,7 +949,7 @@ final class EmeraldView extends View {
                 npc.moveFromX = npc.x;
                 npc.moveFromY = npc.y;
             }
-            npc.dir = oppositeDir(playerDir);
+            npc.dir = PokeKeys.opposite(playerDir);
             sfx.confirm();
             startDialogue(npc.greeting, npc.role);
             return;
@@ -1137,7 +1147,7 @@ final class EmeraldView extends View {
                 addSettingItem(items, cat, "Apps Manager", Settings.ACTION_APPLICATION_SETTINGS, ".AppsActivity");
                 addSettingItem(items, cat, "System Info", Settings.ACTION_DEVICE_INFO_SETTINGS, ".AboutActivity");
                 addSettingItem(items, cat, "All Settings", Settings.ACTION_SETTINGS, ".MainSettings");
-                items.add(new MenuItem("Refresh App Catalog", "RELOAD", null, new SpecialPayload("refresh")));
+                items.add(new MenuItem("Hidden Apps", String.valueOf(host.hiddenApps().count()), null, new SpecialPayload("unhide")));
                 menuFooter = "OK: Open Setting";
                 break;
             case CENTER_NURSE:
@@ -1146,7 +1156,6 @@ final class EmeraldView extends View {
                 items.add(new MenuItem("SWITCH THEME", "", null, Role.THEMES));
                 items.add(new MenuItem("UNHIDE (" + host.hiddenApps().count() + ")", "", null, new SpecialPayload("unhide")));
                 items.add(new MenuItem("REPLAY INTRO", "", null, new SpecialPayload("replay_intro")));
-                items.add(new MenuItem("REFRESH APPS", "", null, new SpecialPayload("refresh")));
                 items.add(new MenuItem("CANCEL", "", null, new SpecialPayload("close")));
                 break;
             case MART_CLERK:
@@ -1244,14 +1253,16 @@ final class EmeraldView extends View {
             Object payload = menuItems.get(menuSel).payload;
             boolean optionsKey = (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_INFO
                     || k == KeyEvent.KEYCODE_BUTTON_X || k == KeyEvent.KEYCODE_BUTTON_Y);
-            if (payload instanceof Catalog.App && ((isOkKey(k) && e.getRepeatCount() > 0 && !longPressHandled) || (optionsKey && e.getRepeatCount() == 0))) {
-                longPressHandled = true;
+            if (payload instanceof Catalog.App && ((PokeKeys.isOk(k) && e.getRepeatCount() > 0 && appPressed)
+                    || (optionsKey && e.getRepeatCount() == 0))) {
+                appPressed = false;
                 openAppOptions((Catalog.App) payload);
                 return true;
             }
         }
 
-        int dir = dirFromKey(k);
+        int dir = PokeKeys.direction(k);
+        if (dir != -1) appPressed = false;
         if (dir == SlateportMap.DIR_UP && !menuItems.isEmpty()) {
             menuSel = (menuSel - 1 + menuItems.size()) % menuItems.size();
             clampScroll();
@@ -1283,14 +1294,14 @@ final class EmeraldView extends View {
 
         if (e.getRepeatCount() > 0) return true;
 
-        if (isBackKey(k) || isMenuKey(k)) {
+        if (PokeKeys.isBack(k) || PokeKeys.isMenu(k)) {
             sfx.blip();
-            if (isBackKey(k) && menuKind == MenuKind.ACTION_SUBMENU && savedRole != null) {
+            if (PokeKeys.isBack(k) && menuKind == MenuKind.ACTION_SUBMENU && savedRole != null) {
                 openRoleMenu(savedRole);
                 menuSel = Math.min(savedSel, Math.max(0, menuItems.size() - 1));
                 menuScroll = savedScroll;
                 clampScroll();
-            } else if (isBackKey(k) && menuKind == MenuKind.CATALOG && catalogFromStart) {
+            } else if (PokeKeys.isBack(k) && menuKind == MenuKind.CATALOG && catalogFromStart) {
                 int restore = savedStartSel;
                 openStartMenu();
                 menuSel = Math.min(restore, Math.max(0, menuItems.size() - 1));
@@ -1302,8 +1313,11 @@ final class EmeraldView extends View {
             return true;
         }
 
-        if (isOkKey(k) && !menuItems.isEmpty()) {
-            activateMenuItem(menuItems.get(menuSel));
+        if (PokeKeys.isOk(k) && !menuItems.isEmpty()) {
+            MenuItem item = menuItems.get(menuSel);
+            // an app opens on release, so holding OK can bring up its options instead
+            if (item.payload instanceof Catalog.App) appPressed = true;
+            else activateMenuItem(item);
             return true;
         }
 
@@ -1330,13 +1344,7 @@ final class EmeraldView extends View {
             Catalog.App app = (Catalog.App) p;
             sfx.shop();
             if (!host.launch(app.intent, app.pkg)) {
-                String realPkg = Catalog.realPackage(app.pkg);
-                PackageManager pm = getContext().getPackageManager();
-                Intent fallback = pm.getLeanbackLaunchIntentForPackage(realPkg);
-                if (fallback == null) fallback = pm.getLaunchIntentForPackage(realPkg);
-                if (fallback == null || !host.launch(fallback, app.pkg)) {
-                    startDialogue("Couldn't open " + app.label + ".", null);
-                }
+                startDialogue("Couldn't open " + app.label + ".", null);
             }
         } else if (p instanceof Catalog.Input) {
             Catalog.Input in = (Catalog.Input) p;
@@ -1373,7 +1381,7 @@ final class EmeraldView extends View {
 
     private void openPokeNav(String filterPkg, boolean fromStart) {
         WatchNext wn = host.watchNext();
-        if (wn == null || wn.isEmpty()) {
+        if (wn == null || (filterPkg == null ? wn.isEmpty() : wn.forPackage(filterPkg).isEmpty())) {
             startDialogue("No shows are in Watch Next yet.", null);
             return;
         }
@@ -1422,7 +1430,7 @@ final class EmeraldView extends View {
 
     private boolean handlePokeNavKey(KeyEvent e) {
         int k = e.getKeyCode();
-        int dir = dirFromKey(k);
+        int dir = PokeKeys.direction(k);
         if (dir == SlateportMap.DIR_UP && !navItems.isEmpty()) {
             navSel = (navSel - 1 + navItems.size()) % navItems.size();
             clampPokeNavScroll();
@@ -1446,7 +1454,7 @@ final class EmeraldView extends View {
             return true;
         }
         if (e.getRepeatCount() > 0) return true;
-        if (isOkKey(k) && !navItems.isEmpty()) {
+        if (PokeKeys.isOk(k) && !navItems.isEmpty()) {
             WatchNext.Item target = navItems.get(navSel);
             sfx.confirm();
             Intent intent = target.launchIntent(host.catalog());
@@ -1458,7 +1466,7 @@ final class EmeraldView extends View {
             }
             return true;
         }
-        if (isBackKey(k) || isMenuKey(k)) {
+        if (PokeKeys.isBack(k) || PokeKeys.isMenu(k)) {
             sfx.blip();
             if (navFromStart) openStartMenu();
             else {
@@ -1562,11 +1570,6 @@ final class EmeraldView extends View {
                 startDialogue(count == 0 ? "No apps are currently hidden."
                         : "Restored " + count + " hidden app" + (count == 1 ? "" : "s") + "!", null);
                 break;
-            case "refresh":
-                sfx.confirm();
-                callbacks.refreshCatalog();
-                startDialogue("Catalog refreshed!", null);
-                break;
             case "replay_intro":
                 sfx.confirm();
                 uiMode = UiMode.WORLD;
@@ -1593,52 +1596,5 @@ final class EmeraldView extends View {
                 invalidate();
                 break;
         }
-    }
-
-    private static int dirFromKey(int k) {
-        switch (k) {
-            case KeyEvent.KEYCODE_DPAD_DOWN:
-            case KeyEvent.KEYCODE_S:
-                return SlateportMap.DIR_DOWN;
-            case KeyEvent.KEYCODE_DPAD_UP:
-            case KeyEvent.KEYCODE_W:
-                return SlateportMap.DIR_UP;
-            case KeyEvent.KEYCODE_DPAD_LEFT:
-            case KeyEvent.KEYCODE_A:
-                return SlateportMap.DIR_LEFT;
-            case KeyEvent.KEYCODE_DPAD_RIGHT:
-            case KeyEvent.KEYCODE_D:
-                return SlateportMap.DIR_RIGHT;
-            default: return -1;
-        }
-    }
-
-    private static int oppositeDir(int d) {
-        switch (d) {
-            case SlateportMap.DIR_DOWN: return SlateportMap.DIR_UP;
-            case SlateportMap.DIR_UP: return SlateportMap.DIR_DOWN;
-            case SlateportMap.DIR_LEFT: return SlateportMap.DIR_RIGHT;
-            default: return SlateportMap.DIR_LEFT;
-        }
-    }
-
-    private static boolean isOkKey(int k) {
-        return k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
-                || k == KeyEvent.KEYCODE_NUMPAD_ENTER || k == KeyEvent.KEYCODE_BUTTON_A
-                || k == KeyEvent.KEYCODE_SPACE;
-    }
-
-    private static boolean isBackKey(int k) {
-        return k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE
-                || k == KeyEvent.KEYCODE_BUTTON_B;
-    }
-
-    private static boolean isMenuKey(int k) {
-        return k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_GUIDE
-                || k == KeyEvent.KEYCODE_BOOKMARK || k == KeyEvent.KEYCODE_BUTTON_Y
-                || k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_BUTTON_MODE
-                || k == KeyEvent.KEYCODE_BUTTON_X || k == KeyEvent.KEYCODE_I
-                || k == KeyEvent.KEYCODE_INFO || k == KeyEvent.KEYCODE_SETTINGS
-                || k == KeyEvent.KEYCODE_MEDIA_TOP_MENU || k == KeyEvent.KEYCODE_TV_CONTENTS_MENU;
     }
 }

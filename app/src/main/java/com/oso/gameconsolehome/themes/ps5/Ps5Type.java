@@ -13,13 +13,12 @@ import java.util.List;
  * Sizes are in the theme's 1920 x 1080 layout, as measured from the console's 1080p picture.
  */
 final class Ps5Type {
-    final Typeface light, roman, medium, bold;
+    final Typeface light, roman, medium;
 
     Ps5Type(AssetManager assets) {
         light = Typeface.createFromAsset(assets, "ps5/fonts/sst_light.ttf");
         roman = Typeface.createFromAsset(assets, "ps5/fonts/sst_roman.ttf");
         medium = Typeface.createFromAsset(assets, "ps5/fonts/sst_medium.ttf");
-        bold = Typeface.createFromAsset(assets, "ps5/fonts/sst_bold.ttf");
     }
 
     /** A text style: face, size and colour (alpha is the paint's, scaled by the alpha a draw passes). */

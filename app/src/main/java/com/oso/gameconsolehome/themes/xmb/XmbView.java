@@ -5,15 +5,19 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.CornerPathEffect;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 
-import com.oso.gameconsolehome.core.Tween;
-import com.oso.gameconsolehome.core.WatchNext;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.text.format.DateFormat;
@@ -22,6 +26,8 @@ import android.view.View;
 import android.view.animation.PathInterpolator;
 
 import com.oso.gameconsolehome.R;
+import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 
 import java.io.InputStream;
 import java.time.LocalDateTime;
@@ -61,7 +67,6 @@ final class XmbView extends View {
     // drilled submenu (Music > album capture): open list at x 625, parent's anchor at 303, back arrow at 425
     private static final float DRILL_X = 625 / 1920f, ANCHOR_X = 303 / 1920f, ARROW_X = 425 / 1920f;
     private static final PathInterpolator MOVE = new PathInterpolator(.34f, 1.08f, .42f, 1f);
-    private static final PathInterpolator EASE = new PathInterpolator(.22f, .61f, .36f, 1f);
 
     private final Listener listener;
     private final WatchNext watchNext;
@@ -100,6 +105,10 @@ final class XmbView extends View {
     private int optSel;
     private final Tween optF = new Tween(), panelF = new Tween(), previewF = new Tween();
     private String previewPkg;
+    /** The preview's hairlines, fading out to the right: one unit wide, stretched to fit. */
+    private final Shader hair = new LinearGradient(0, 0, 1, 0, 0x4CFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
+    private final Matrix hairAt = new Matrix();
+    private final Path tri = new Path();
 
     // fades: the whole menu, and black over everything
     final Tween menuAlpha = new Tween(), curtain = new Tween();
@@ -137,7 +146,9 @@ final class XmbView extends View {
 
     void setColumns(List<Xmb.Column> cols, int selected) {
         String keepId = columns != null && !columns.isEmpty() ? columns.get(sel()).id : null;
+        if (columns != null) for (Xmb.Column c : cols) for (Xmb.Column old : columns) if (old.id.equals(c.id)) c.keepSelection(old);
         columns = cols;
+        scroll.clear();
         int s = selected;
         if (keepId != null) for (int i = 0; i < cols.size(); i++) if (cols.get(i).id.equals(keepId)) s = i;
         catF.set(Math.max(0, Math.min(cols.size() - 1, s)));
@@ -192,9 +203,9 @@ final class XmbView extends View {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(Color.WHITE);
         p.setStyle(Paint.Style.FILL);
-        p.setPathEffect(new android.graphics.CornerPathEffect(7f));
+        p.setPathEffect(new CornerPathEffect(7f));
         // Matched to icon_photo (0.48h) and icon_video (0.46h); shifted slightly right for optical center.
-        android.graphics.Path tri = new android.graphics.Path();
+        Path tri = new Path();
         tri.moveTo(41f, 32f);
         tri.lineTo(95f, 64f);
         tri.lineTo(41f, 96f);
@@ -305,7 +316,7 @@ final class XmbView extends View {
             for (int i = 0; i < opts.length; i++) if (opts[i].equals(v)) optSel = i;
         }
         optF.set(optSel);
-        panelF.to(1, 220, EASE);
+        panelF.to(1, 220, Tween.EASE);
     }
 
     private void activate(Xmb.Item it) {
@@ -313,7 +324,7 @@ final class XmbView extends View {
             leaving = null;
         drill.push(new Level(it));
             anim(it).set(it.selected);
-            drillF.to(drill.size(), 300, EASE);
+            drillF.to(drill.size(), 300, Tween.EASE);
             listener.onSelect(null);
         } else if (it.options != null) {
             openOptions(it);
@@ -325,12 +336,12 @@ final class XmbView extends View {
 
     private void popDrill() {
         leaving = drill.pop();
-        drillF.to(drill.size(), 260, EASE);
+        drillF.to(drill.size(), 260, Tween.EASE);
     }
 
     private void closeOptions(boolean animate) {
         optItem = null;
-        if (animate) panelF.to(0, 180, EASE); else panelF.set(0);
+        if (animate) panelF.to(0, 180, Tween.EASE); else panelF.set(0);
     }
 
     /** The row the selection is on, or null while a panel is open or nothing is showing. */
@@ -383,8 +394,8 @@ final class XmbView extends View {
             float dr = Math.min(1, drillF.value);
             drawCategories(c, W, H, ma * (1 - dr * 0.82f), dr);
             drawColumns(c, W, H, ma, dr);
-            if (!drill.isEmpty() || drillF.value > 0.001f) drawDrill(c, W, H, ma, now);
-            if (panelF.value > 0.001f) drawOptions(c, W, H, ma * panelF.value, now);
+            if (!drill.isEmpty() || drillF.value > 0.001f) drawDrill(c, W, H, ma);
+            if (panelF.value > 0.001f) drawOptions(c, W, H, ma * panelF.value);
             else if (drill.isEmpty() && drillF.value < 0.05f) drawAppPreviewCard(c, W, H, ma * (1 - dr));
             drawInfoBox(c, W, H, ma);
         }
@@ -454,7 +465,7 @@ final class XmbView extends View {
         }
     }
 
-    private void drawDrill(Canvas c, float W, float H, float alpha, long now) {
+    private void drawDrill(Canvas c, float W, float H, float alpha) {
         Level top = drill.peek() != null ? drill.peek() : leaving;
         float dr = clamp01(drillF.value);
         if (top == null) return;
@@ -554,7 +565,7 @@ final class XmbView extends View {
     }
 
     /** The options panel at the right (Theme, Color...): a dark band from x 1325 with a hairline edge. */
-    private void drawOptions(Canvas c, float W, float H, float alpha, long now) {
+    private void drawOptions(Canvas c, float W, float H, float alpha) {
         float left = W * (1325 / 1920f);
         fill.setColor(Color.argb(Math.round(alpha * 150), 0, 0, 0));
         c.drawRect(left, 0, W, H, fill);
@@ -716,10 +727,10 @@ final class XmbView extends View {
         Canvas cc = new Canvas(g);
         cc.drawBitmap(mask, 0, 0, null);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setXfermode(new android.graphics.PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
+        p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
         int top = mixColor(iconTint, 0xFFFFFFFF, 0.6f), mid = iconTint, bottom = mixColor(iconTint, 0xFF000000, 0.12f);
-        p.setShader(new android.graphics.LinearGradient(0, 0, 0, h, new int[] {top, mid, bottom},
-                new float[] {0f, 0.55f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(0, 0, 0, h, new int[] {top, mid, bottom},
+                new float[] {0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
         cc.drawRect(0, 0, w, h, p);
         glassCache.put(path, g);
         return g;
@@ -784,7 +795,7 @@ final class XmbView extends View {
         if (!java.util.Objects.equals(pkgNow, previewPkg)) {
             previewPkg = pkgNow;
             previewF.set(has ? 0f : previewF.value);
-            previewF.to(has ? 1f : 0f, 220, EASE);
+            previewF.to(has ? 1f : 0f, 220, Tween.EASE);
         }
         float pa = alpha * previewF.value;
         if (!has || pa <= 0.01f) return;
@@ -856,10 +867,10 @@ final class XmbView extends View {
         // Subsequent queued items separated by delicate fading 1px horizontal hairlines
         int extraRows = Math.min(2, queue.size() - 1);
         float rowY = ty + 54 * ky;
-        android.graphics.Shader hair = new android.graphics.LinearGradient(
-                x, 0, x + contentW, 0,
-                new int[] {Color.argb(Math.round(pa * 76), 255, 255, 255), Color.argb(0, 255, 255, 255)},
-                null, android.graphics.Shader.TileMode.CLAMP);
+        hairAt.setScale(contentW, 1);
+        hairAt.postTranslate(x, 0);
+        hair.setLocalMatrix(hairAt);
+        line.setColor(Color.argb(Math.round(pa * 255), 255, 255, 255));
         for (int i = 1; i <= extraRows; i++) {
             WatchNext.Item next = queue.get(i);
             line.setShader(hair);
@@ -888,7 +899,7 @@ final class XmbView extends View {
         c.drawText(prompt, x + contentW, py, text);
         float pw = text.measureText(prompt);
         float tr = 8 * ky, tcx = x + contentW - pw - 16 * kx, tcy = py - 6 * ky;
-        android.graphics.Path tri = new android.graphics.Path();
+        tri.reset();
         tri.moveTo(tcx, tcy - tr);
         tri.lineTo(tcx + tr * 0.95f, tcy + tr * 0.72f);
         tri.lineTo(tcx - tr * 0.95f, tcy + tr * 0.72f);

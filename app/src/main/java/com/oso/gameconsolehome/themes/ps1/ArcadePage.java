@@ -40,12 +40,18 @@ final class ArcadePage implements Page {
     ArcadePage(Nav nav) {
         this.nav = nav;
         bg = nav.gt().image("ps1/qa_menu_bg.webp");
-        at = hasContinue() ? -1 : 0;
+        at = firstRow();
     }
 
     private boolean hasContinue() {
         return nav.data().watchNext != null && !nav.data().watchNext.isEmpty();
     }
+
+    /** Continue (-1) while there's something to continue, else the first of ROWS. */
+    private int firstRow() { return hasContinue() ? -1 : 0; }
+
+    /** Watch Next can empty while this page is up, taking Continue with it. */
+    private void keepRow() { at = Math.max(at, firstRow()); }
 
     @Override public int music() { return R.raw.gt_arcade; }
 
@@ -53,6 +59,7 @@ final class ArcadePage implements Page {
 
     @Override
     public void draw(Canvas c, long now) {
+        keepRow();
         c.drawBitmap(bg, 0, 0, image);
         int gone = 0;
         if (chosenAt >= 0) {
@@ -99,10 +106,10 @@ final class ArcadePage implements Page {
     @Override
     public boolean key(int code, long now) {
         if (chosenAt >= 0) return true;
-        int minAt = hasContinue() ? -1 : 0;
+        keepRow();
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_UP:
-                if (at > minAt) {
+                if (at > firstRow()) {
                     at--;
                     nav.sound(CURSOR);
                 }
@@ -117,7 +124,7 @@ final class ArcadePage implements Page {
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_BUTTON_A:
                 nav.sound(CONFIRM);
-                if (at == -1 && hasContinue()) {
+                if (at == -1) {
                     WatchNext.Item top = nav.data().watchNext.all().get(0);
                     nav.launch(top.launchIntent(nav.data().catalog), top.packageName);
                 } else {

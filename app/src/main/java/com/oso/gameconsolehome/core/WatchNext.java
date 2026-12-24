@@ -56,6 +56,7 @@ public final class WatchNext {
 
     private static final int ART_MAX_PX = 480;
     private static final int TIMEOUT_MS = 8_000;
+    private static final long MIN_REFRESH_GAP_MS = 1500;
     private static final int MAX_ITEMS = 24;
     private static final int MAX_PER_APP = 12;
 
@@ -220,9 +221,10 @@ public final class WatchNext {
 
     private volatile List<Item> queue = Collections.emptyList();
     private volatile Map<String, List<Item>> byPackage = Collections.emptyMap();
-    private volatile boolean demoMode;
+    private volatile boolean demoMode, released;
     private volatile Runnable onArtLoaded;
-    private volatile long lastRefreshAt;
+    private long lastRefreshAt;
+    private Runnable pendingRefresh = () -> { };
 
     public WatchNext(Context c) {
         this.appContext = c.getApplicationContext();
@@ -254,12 +256,17 @@ public final class WatchNext {
         return !forPackage(pkg).isEmpty();
     }
 
-    public boolean isDemoMode() {
-        return demoMode;
-    }
-
     public void setArtListener(Runnable onArt) {
         onArtLoaded = onArt;
+    }
+
+    /** The launcher is going away: stop the loaders and let go of it. */
+    public void release() {
+        released = true;
+        onArtLoaded = null;
+        main.removeCallbacksAndMessages(null);
+        queryExec.shutdownNow();
+        artExec.shutdownNow();
     }
 
     public void setDemoMode(boolean on, Catalog catalog, Runnable onChanged) {
@@ -274,19 +281,31 @@ public final class WatchNext {
     }
 
     public void refresh(Catalog catalog, Runnable onChanged) {
+        if (released) return;
         if (demoMode) {
             applyLoaded(buildDemoItems(catalog), Collections.emptyList(), onChanged, false);
             return;
         }
         long now = android.os.SystemClock.uptimeMillis();
-        if (now - lastRefreshAt < 1500) return;
+        main.removeCallbacks(pendingRefresh);
+        long wait = lastRefreshAt + MIN_REFRESH_GAP_MS - now;
+        if (lastRefreshAt > 0 && wait > 0) {
+            // an app writes its rows one by one: the last change of a burst still has to be read
+            pendingRefresh = () -> refresh(catalog, onChanged);
+            main.postDelayed(pendingRefresh, wait);
+            return;
+        }
         lastRefreshAt = now;
+        artFailed.clear();   // a poster that failed while the TV was offline gets another try
+        Map<String, String> labels = appLabels(catalog);
         queryExec.execute(() -> {
-            List<Item> watchNext = queryTable(URI_WATCH_NEXT, false, catalog);
-            List<Item> preview = queryTable(URI_PREVIEW, true, catalog);
+            List<Item> watchNext = queryTable(URI_WATCH_NEXT, false, labels);
+            List<Item> preview = queryTable(URI_PREVIEW, true, labels);
             Log.i(TAG, "loaded watch_next=" + watchNext.size() + " preview=" + preview.size()
                     + " perm=" + hasPermission(appContext));
-            main.post(() -> applyLoaded(watchNext, preview, onChanged, false));
+            main.post(() -> {
+                if (!released) applyLoaded(watchNext, preview, onChanged, false);
+            });
         });
     }
 
@@ -359,7 +378,16 @@ public final class WatchNext {
         return item.title.toLowerCase(Locale.US) + "|" + item.episodeLabel().toLowerCase(Locale.US);
     }
 
-    private List<Item> queryTable(Uri uri, boolean fromPreview, Catalog catalog) {
+    /** Copied on the main thread, which also re-sorts the catalog's list, for the query thread to read. */
+    private static Map<String, String> appLabels(Catalog catalog) {
+        Map<String, String> labels = new HashMap<>();
+        if (catalog != null) {
+            for (Catalog.App a : catalog.apps) if (!TextUtils.isEmpty(a.label)) labels.put(a.pkg, a.label);
+        }
+        return labels;
+    }
+
+    private List<Item> queryTable(Uri uri, boolean fromPreview, Map<String, String> labels) {
         List<Item> out = new ArrayList<>();
         ContentResolver cr = appContext.getContentResolver();
         try (Cursor cur = cr.query(uri, null, null, null, null)) {
@@ -381,7 +409,7 @@ public final class WatchNext {
             int cBrowsable = cur.getColumnIndex("browsable");
 
             PackageManager pm = appContext.getPackageManager();
-            Map<String, String> labelCache = new HashMap<>();
+            Map<String, String> labelCache = new HashMap<>(labels);
             Map<String, Boolean> enabledCache = new HashMap<>();
 
             while (cur.moveToNext()) {
@@ -390,7 +418,7 @@ public final class WatchNext {
                 if (title.isEmpty()) continue;
                 String pkg = str(cur, cPkg);
                 if (!pkg.isEmpty() && !isEnabledApp(pm, pkg, enabledCache)) continue;
-                String appLabel = resolveAppLabel(pkg, catalog, pm, labelCache);
+                String appLabel = resolveAppLabel(pkg, pm, labelCache);
                 String poster = str(cur, cPoster);
                 if (poster.isEmpty()) poster = str(cur, cThumb);
                 int type = fromPreview ? TYPE_PREVIEW : (cType >= 0 && !cur.isNull(cType) ? cur.getInt(cType) : TYPE_NEXT);
@@ -432,21 +460,15 @@ public final class WatchNext {
         return ok;
     }
 
-    private static String resolveAppLabel(String pkg, Catalog catalog, PackageManager pm, Map<String, String> cache) {
+    private static String resolveAppLabel(String pkg, PackageManager pm, Map<String, String> cache) {
         if (pkg.isEmpty()) return "";
         String hit = cache.get(pkg);
         if (hit != null) return hit;
         String label = "";
-        if (catalog != null) {
-            Catalog.App app = catalog.app(pkg);
-            if (app != null && !TextUtils.isEmpty(app.label)) label = app.label;
-        }
-        if (label.isEmpty()) {
-            try {
-                CharSequence cs = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0));
-                if (cs != null) label = cs.toString();
-            } catch (Exception ignored) {
-            }
+        try {
+            CharSequence cs = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0));
+            if (cs != null) label = cs.toString();
+        } catch (Exception ignored) {
         }
         if (label.isEmpty()) {
             int dot = pkg.lastIndexOf('.');
@@ -468,7 +490,7 @@ public final class WatchNext {
 
     /** Returns cached poster art if loaded, or triggers async load and returns null for now. */
     public Bitmap art(Item item) {
-        if (item == null || item.posterUri.isEmpty()) return null;
+        if (released || item == null || item.posterUri.isEmpty()) return null;
         String uri = item.posterUri;
         Bitmap cached = artCache.get(uri);
         if (cached != null) return cached;

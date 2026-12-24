@@ -1,7 +1,9 @@
 # Handoff: PlayStation (PS1) theme with Gran Turismo menus
 
-Where the work stands on 2026-11-19, what's left, the decisions made along the way, and everything needed to carry
-on from another machine.
+Where the work stood on 2026-11-19, what was left, the decisions made along the way, and everything needed to carry
+on from another machine. It's kept for its measurements and decisions: the theme has moved on since, so its status
+table and what's left aren't current. For what the theme does now, see
+[its README](../../../app/src/main/java/com/oso/gameconsolehome/themes/ps1/README.md).
 
 - Design: `docs/superpowers/specs/2026-11-18-ps1-gran-turismo-design.md`
 - Plan (12 tasks): `docs/superpowers/plans/2026-11-18-ps1-gran-turismo.md`

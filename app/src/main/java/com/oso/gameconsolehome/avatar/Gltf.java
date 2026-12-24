@@ -12,6 +12,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * A small glTF 2.0 / GLB reader, scoped to what 360sona's avatar export contains: one binary buffer,
@@ -282,7 +283,8 @@ public final class Gltf {
     }
 
     Animation animationNamed(String nameContains) {
-        for (Animation a : animations) if (a.name.toLowerCase().contains(nameContains.toLowerCase())) return a;
+        String wanted = nameContains.toLowerCase(Locale.ROOT);
+        for (Animation a : animations) if (a.name.toLowerCase(Locale.ROOT).contains(wanted)) return a;
         return null;
     }
 

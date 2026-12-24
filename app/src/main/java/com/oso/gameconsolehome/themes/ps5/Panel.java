@@ -38,7 +38,6 @@ final class Panel {
             this.apart = apart;
         }
 
-        Row(String label) { this(label, null, null, false); }
     }
 
     interface Listener {

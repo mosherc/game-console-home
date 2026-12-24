@@ -17,9 +17,11 @@ import android.widget.FrameLayout;
 import com.oso.gameconsolehome.R;
 import com.oso.gameconsolehome.avatar.AvatarView;
 import com.oso.gameconsolehome.core.AppActions;
+import com.oso.gameconsolehome.core.AppHistory;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.Idle;
 import com.oso.gameconsolehome.core.IntroVideo;
+import com.oso.gameconsolehome.core.RecentApps;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
@@ -27,10 +29,7 @@ import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.xbox.Gamer;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Xbox 360, the New Xbox Experience (November 2008): Inside Xbox, Friends, Video Marketplace, Game
@@ -48,6 +47,7 @@ public final class NxeTheme implements Theme {
     private Host host;
     private Context ctx;
     private SharedPreferences prefs;
+    private RecentApps recent;
     private FrameLayout root;
     private NxeView view;
     private Sfx sfx;
@@ -71,6 +71,7 @@ public final class NxeTheme implements Theme {
         host = h;
         ctx = h.context();
         prefs = ctx.getSharedPreferences("nxe", Context.MODE_PRIVATE);
+        recent = new RecentApps(prefs, RECENT_MAX);
         root = new FrameLayout(ctx);
         root.setBackgroundColor(Color.BLACK);
         sfx = new Sfx(ctx, R.raw.nxe_btn_focus_g, R.raw.nxe_btn_select_g, R.raw.nxe_btn_back, 0);
@@ -99,7 +100,7 @@ public final class NxeTheme implements Theme {
 
             @Override public void onNotify() { sfx.play(notifySound); }
 
-            @Override public void onAvatar(float a, float x, float y, float w, float h) { placeAvatar(a, x, y, w, h); }
+            @Override public void onAvatar(float a, float x, float y, float w, float h) { if (avatar != null) avatar.place(a, x, y, w, h); }
         }, host.watchNext());
         root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         avatar = new AvatarView(ctx, "xbox/avatar/avatar.glb", "standing", "Warhorse");
@@ -154,7 +155,7 @@ public final class NxeTheme implements Theme {
         WatchNext wn = host.watchNext();
         List<WatchNext.Item> queue = wn != null ? wn.all() : java.util.Collections.emptyList();
         if (!queue.isEmpty()) {
-            // Dedicated 'Up Next' channel replaces Video Marketplace to avoid duplication
+            // takes Video Marketplace's place: both would lead to the same apps
             l.add(upNextChannel(queue));
         } else {
             l.add(marketplace("video", "Video Marketplace", s.video));
@@ -222,7 +223,7 @@ public final class NxeTheme implements Theme {
     private Channel myXbox(Shelves s) {
         Catalog cat = host.catalog();
         Channel c = new Channel(HOME, "My Xbox");
-        Catalog.App last = lastPlayed(cat);
+        Catalog.App last = recent.last(host);
         c.add(green("Open Tray", "tray", last != null ? () -> launch(last.intent, null, last.pkg)
                 : () -> notice("There's no disc in the tray.", "Play something to put it here."))
                 .sub(last != null ? last.label : null));
@@ -320,8 +321,8 @@ public final class NxeTheme implements Theme {
 
     private List<Pane> sortPanes() {
         List<Pane> l = new ArrayList<>();
-        com.oso.gameconsolehome.core.AppHistory.SortMode cur = host.appSort();
-        for (com.oso.gameconsolehome.core.AppHistory.SortMode m : com.oso.gameconsolehome.core.AppHistory.SortMode.values()) {
+        AppHistory.SortMode cur = host.appSort();
+        for (AppHistory.SortMode m : AppHistory.SortMode.values()) {
             l.add(green(m.label, "preferences", () -> {
                 host.setAppSort(m);
                 notice("App sort set to", m.label + ".");
@@ -362,27 +363,6 @@ public final class NxeTheme implements Theme {
     }
 
     // ---------------------------------------------------------------- recent
-
-    private List<String> recentPkgs() {
-        String s = prefs.getString("recent", "");
-        return s.isEmpty() ? new ArrayList<>() : new ArrayList<>(Arrays.asList(s.split(",")));
-    }
-
-    private void remember(String pkg) {
-        Set<String> l = new LinkedHashSet<>();
-        l.add(pkg);
-        l.addAll(recentPkgs());
-        List<String> out = new ArrayList<>(l).subList(0, Math.min(RECENT_MAX, l.size()));
-        prefs.edit().putString("recent", String.join(",", out)).apply();
-    }
-
-    private Catalog.App lastPlayed(Catalog cat) {
-        for (String p : recentPkgs()) {
-            Catalog.App a = cat.app(p);
-            if (a != null && !host.hiddenApps().contains(p)) return a;
-        }
-        return null;
-    }
 
     // ---------------------------------------------------------------- actions
 
@@ -428,7 +408,7 @@ public final class NxeTheme implements Theme {
     private void launch(Intent i, String fallbackPkg, String pkg) {
         if (launching || i == null) return;
         launching = true;
-        if (pkg != null) remember(pkg);
+        if (pkg != null) recent.remember(pkg);
         view.curtain.to(1, 320, Tween.EASE);
         view.invalidate();
         main.postDelayed(() -> {
@@ -511,42 +491,12 @@ public final class NxeTheme implements Theme {
     @Override
     public void onCatalogChanged() { rebuild(); }
 
-    // ---------------------------------------------------------------- the live avatar
-
-    private int avW, avH;
-
-    private void placeAvatar(float alpha, float x, float y, float w, float h) {
-        if (avatar == null) return;
-        boolean show = alpha > 0.02f && w > 1 && h > 1;
-        avatar.setRendering(show);
-        if (!show) {
-            if (avatar.getVisibility() != View.INVISIBLE) avatar.setVisibility(View.INVISIBLE);
-            return;
-        }
-        final int iw = Math.round(w), ih = Math.round(h);
-        if (iw != avW || ih != avH) {
-            avW = iw;
-            avH = ih;
-            // layout can't change during a draw pass, so apply it next frame
-            avatar.post(() -> {
-                ViewGroup.LayoutParams lp = avatar.getLayoutParams();
-                lp.width = iw;
-                lp.height = ih;
-                avatar.setLayoutParams(lp);
-            });
-        }
-        avatar.setX(x);
-        avatar.setY(y);
-        avatar.setAlpha(Math.min(1, alpha));
-        if (avatar.getVisibility() != View.VISIBLE) avatar.setVisibility(View.VISIBLE);
-    }
-
     // ---------------------------------------------------------------- the guide
 
     private void openGuide() {
         idle.reset();
         view.curtain.to(0, 200, new LinearInterpolator());
-        Catalog.App last = lastPlayed(host.catalog());
+        Catalog.App last = recent.last(host);
         guide.setTray(last != null ? last.label : null, last != null ? last.icon : null);
         sfx.play(guideOpen);
         guide.open();
@@ -566,6 +516,11 @@ public final class NxeTheme implements Theme {
         };
     }
 
+    private boolean hasChannel(String id) {
+        for (Channel c : channels) if (c.id.equals(id)) return true;
+        return false;
+    }
+
     /** Back on the dashboard's own channels, on one of them. */
     private void toChannel(String id) {
         if (view.inLibrary()) view.closeLibrary(channels);
@@ -576,7 +531,7 @@ public final class NxeTheme implements Theme {
     private void guideRow(String row) {
         Catalog cat = host.catalog();
         if (row.startsWith("Play ")) {
-            Catalog.App last = lastPlayed(cat);
+            Catalog.App last = recent.last(host);
             sfx.select();
             guide.close();
             if (last != null) launch(last.intent, null, last.pkg);
@@ -586,7 +541,11 @@ public final class NxeTheme implements Theme {
             case NxeGuide.DASHBOARD: sfx.select(); guide.close(); toChannel(HOME); return;
             case "Quick Launch": guideLibrary(row, recentPanes(cat)); return;
             case "Game Marketplace": sfx.select(); guide.close(); toChannel("games"); return;
-            case "Video Marketplace": sfx.select(); guide.close(); toChannel("video"); return;
+            case "Video Marketplace":
+                // Up Next takes this channel's place while there is something to watch
+                if (hasChannel("video")) { sfx.select(); guide.close(); toChannel("video"); }
+                else guideLibrary(row, shelves.video);
+                return;
             case "My Games": guide.close(); toChannel(HOME); openGameLibrary(); return;
             case "Video Library": guideLibrary(row, shelves.video); return;
             case "Music Library": guideLibrary(row, shelves.music); return;
@@ -642,7 +601,7 @@ public final class NxeTheme implements Theme {
     /** What was played last, most recent first. */
     private List<Pane> recentPanes(Catalog cat) {
         List<Pane> l = new ArrayList<>();
-        for (String p : recentPkgs()) {
+        for (String p : recent.packages()) {
             Catalog.App a = cat.app(p);
             if (a != null && !host.hiddenApps().contains(p)) l.add(appPane(a));
         }

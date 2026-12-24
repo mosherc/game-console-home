@@ -3,6 +3,8 @@ package com.oso.gameconsolehome.themes.blades;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Handler;
@@ -18,6 +20,7 @@ import android.widget.FrameLayout;
 import com.oso.gameconsolehome.BrowserActivity;
 import com.oso.gameconsolehome.R;
 import com.oso.gameconsolehome.core.AppActions;
+import com.oso.gameconsolehome.core.AppHistory;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.HoverMusic;
 import com.oso.gameconsolehome.core.Idle;
@@ -28,7 +31,10 @@ import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.xbox.Gamer;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +82,7 @@ public final class BladesTheme implements Theme {
 
     private Host host;
     private Context ctx;
+    private final Map<String, Bitmap> consoleArt = new HashMap<>();
     private SharedPreferences prefs;
     private FrameLayout root;
     private BladesView view;
@@ -149,7 +156,7 @@ public final class BladesTheme implements Theme {
         Catalog cat = host.catalog();
         List<Blade> blades = new ArrayList<>();
 
-        Blade market = new Blade("marketplace", "marketplace", "Marketplace", MARKETPLACE);
+        Blade market = new Blade("marketplace", "Marketplace", MARKETPLACE);
         market.bandTones = MARKETPLACE_BANDS;
         market.bodyColor = Color.rgb(226, 140, 74);
         market.logo = Blade.Logo.MARKETPLACE;
@@ -164,7 +171,7 @@ public final class BladesTheme implements Theme {
                 () -> launch(new Intent(ctx, BrowserActivity.class).setData(Uri.parse("https://www.google.com/")), null)));
         blades.add(market);
 
-        Blade live = new Blade("live", "xbox live", "Xbox LIVE", LIVE);
+        Blade live = new Blade("live", "Xbox LIVE", LIVE);
         live.bandTones = LIVE_BANDS;
         live.bodyColor = Color.rgb(224, 174, 68);
         live.card = gamerCard();
@@ -176,7 +183,7 @@ public final class BladesTheme implements Theme {
         live.rows.add(row("Chat and IM", "live_chat.png", LIVE_PITCH, this::noLive));
         blades.add(live);
 
-        Blade games = new Blade("games", "games", "Games", GAMES);
+        Blade games = new Blade("games", "Games", GAMES);
         games.bandTones = GAMES_BANDS;
         games.bodyColor = Color.rgb(77, 176, 68);
         games.card = gamerCard();
@@ -184,7 +191,7 @@ public final class BladesTheme implements Theme {
         games.logo = Blade.Logo.XBOX360;
         // what can be started here (consoles on the TV's inputs, Android games): in Games Library's My Games
         List<Blade.Row> playable = new ArrayList<>();
-        Blade media = new Blade("media", "media", "Media", MEDIA);
+        Blade media = new Blade("media", "Media", MEDIA);
         media.bandTones = MEDIA_BANDS;
         media.bodyColor = Color.rgb(84, 140, 210);
         Blade.Row watchNextRow = watchNextMediaRow(cat);
@@ -274,7 +281,7 @@ public final class BladesTheme implements Theme {
     }
 
     private Blade systemBlade(Catalog cat) {
-        Blade s = new Blade("system", "system", "System", SYSTEM);
+        Blade s = new Blade("system", "System", SYSTEM);
         s.bandTones = SYSTEM_BANDS;
         s.bodyColor = Color.rgb(165, 127, 236);
         Blade.Row console = new Blade.Row("Console Settings", "sys_console.png",
@@ -314,10 +321,10 @@ public final class BladesTheme implements Theme {
                 "Choose how apps and games are ordered across every console theme.");
         sort.value = () -> host.appSort().label;
         sort.children = new ArrayList<>();
-        for (com.oso.gameconsolehome.core.AppHistory.SortMode m : com.oso.gameconsolehome.core.AppHistory.SortMode.values()) {
-            String desc = m == com.oso.gameconsolehome.core.AppHistory.SortMode.LAST_OPENED
+        for (AppHistory.SortMode m : AppHistory.SortMode.values()) {
+            String desc = m == AppHistory.SortMode.LAST_OPENED
                     ? "Show apps you opened most recently first."
-                    : m == com.oso.gameconsolehome.core.AppHistory.SortMode.MOST_OPENED
+                    : m == AppHistory.SortMode.MOST_OPENED
                     ? "Show apps you open most often first."
                     : "Sort apps alphabetically from A to Z.";
             Blade.Row r = new Blade.Row(m.label, null, desc);
@@ -465,13 +472,15 @@ public final class BladesTheme implements Theme {
     }
 
     /** The PlayStation theme's console silhouettes, for the art slot. */
-    private android.graphics.Bitmap consoleArt(String console) {
+    private Bitmap consoleArt(String console) {
         if (!"ps4".equals(console) && !"ps5".equals(console)) return null;
-        try (java.io.InputStream in = ctx.getAssets().open("xmb/icons/icon_" + console + ".png")) {
-            return android.graphics.BitmapFactory.decodeStream(in);
-        } catch (java.io.IOException e) {
-            return null;
-        }
+        return consoleArt.computeIfAbsent(console, name -> {
+            try (InputStream in = ctx.getAssets().open("xmb/icons/icon_" + name + ".png")) {
+                return BitmapFactory.decodeStream(in);
+            } catch (IOException e) {
+                return null;
+            }
+        });
     }
 
     private void noLive() { notice("Xbox LIVE isn't", "available on this TV."); }

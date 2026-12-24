@@ -60,7 +60,7 @@ public final class Sfx {
         p.start();
     }
 
-    /** Fade the startup sound out over a moment (a skipped intro), or cut it when ms is 0. */
+    /** Cut the startup sound (a skipped intro). */
     public void stopBoot() {
         MediaPlayer p = bootPlayer;
         bootPlayer = null;

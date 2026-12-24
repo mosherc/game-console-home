@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- MissingLeanbackLauncher: it is the Home app, so it has no tile to open it from -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="MissingLeanbackLauncher">
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <!-- Network > Internet Browser -->
+    <!-- The Internet Browser, web games, and the Xbox profile when a key is built in -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- PS2 System Configuration shows whether the TV is online -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -13,7 +16,7 @@
     <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
     <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
 
-    <!-- Android 11+ package visibility: without this the columns come up empty -->
+    <!-- Android 11+ package visibility: without this the themes come up empty -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />

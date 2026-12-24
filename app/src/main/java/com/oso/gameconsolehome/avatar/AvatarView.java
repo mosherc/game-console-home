@@ -10,10 +10,11 @@ import android.opengl.EGLSurface;
 import android.util.Log;
 import android.view.Surface;
 import android.view.TextureView;
+import android.view.ViewGroup;
 
 /**
  * A transparent TextureView that renders the skinned Xbox avatar on its own GL thread: the idle plays on
- * a loop, and {@link #playFlourish} runs a one-off clip (the prop animation) before returning to idle.
+ * a loop, and now and then a one-off clip (the prop animation) plays before returning to idle.
  * The host positions and shows/hides the view; nothing is drawn while it is hidden.
  */
 public final class AvatarView extends TextureView implements TextureView.SurfaceTextureListener {
@@ -22,6 +23,7 @@ public final class AvatarView extends TextureView implements TextureView.Surface
     private final AvatarRenderer renderer;
     private final String idleName, flourishName;
     private RenderThread thread;
+    private int placedW, placedH;
 
     public AvatarView(Context ctx, String asset, String idleName, String flourishName) {
         super(ctx);
@@ -32,16 +34,31 @@ public final class AvatarView extends TextureView implements TextureView.Surface
         setSurfaceTextureListener(this);
     }
 
-    /** Play the prop/flourish clip once, then fall back to the idle. Ignored until the model is ready. */
-    public void playFlourish() {
+    /** Sits over the dashboard's figure each frame, at the same place and alpha; it renders only while shown. */
+    public void place(float alpha, float x, float y, float w, float h) {
+        boolean show = alpha > 0.02f && w > 1 && h > 1;
         RenderThread t = thread;
-        if (t != null) t.flourish = true;
-    }
-
-    /** Render only while active (the social pivot is showing); paused it does no GL work. */
-    public void setRendering(boolean active) {
-        RenderThread t = thread;
-        if (t != null) t.active = active;
+        if (t != null) t.active = show;
+        if (!show) {
+            if (getVisibility() != INVISIBLE) setVisibility(INVISIBLE);
+            return;
+        }
+        int iw = Math.round(w), ih = Math.round(h);
+        if (iw != placedW || ih != placedH) {
+            placedW = iw;
+            placedH = ih;
+            // layout can't change during a draw pass, so apply it next frame
+            post(() -> {
+                ViewGroup.LayoutParams lp = getLayoutParams();
+                lp.width = iw;
+                lp.height = ih;
+                setLayoutParams(lp);
+            });
+        }
+        setX(x);
+        setY(y);
+        setAlpha(Math.min(1, alpha));
+        if (getVisibility() != VISIBLE) setVisibility(VISIBLE);
     }
 
     @Override
@@ -60,8 +77,10 @@ public final class AvatarView extends TextureView implements TextureView.Surface
     public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
         RenderThread t = thread;
         thread = null;
-        if (t != null) t.finish();
-        return true;
+        if (t == null) return true;
+        // the thread may be mid-frame on this texture, so it lets go of it once it has stopped
+        t.finish();
+        return !t.isAlive();
     }
 
     @Override
@@ -72,7 +91,6 @@ public final class AvatarView extends TextureView implements TextureView.Surface
         private volatile boolean running = true;
         volatile boolean active = true;
         private volatile int w, h, pendingW, pendingH;
-        volatile boolean flourish;
 
         RenderThread(SurfaceTexture st, int w, int h) {
             super("AvatarGL");
@@ -150,8 +168,7 @@ public final class AvatarView extends TextureView implements TextureView.Surface
                         renderer.resize(w, h);
                     }
                     // the prop clip is an occasional treat; the idle plays most of the time
-                    if (!playingFlo && flo != null && (flourish || now >= nextFlo)) {
-                        flourish = false;
+                    if (!playingFlo && flo != null && now >= nextFlo) {
                         playingFlo = true;
                         floStart = now;
                     }
@@ -185,6 +202,7 @@ public final class AvatarView extends TextureView implements TextureView.Surface
                     EGL14.eglTerminate(display);
                 }
                 if (win != null) win.release();
+                if (!running) surfaceTexture.release();
             }
         }
     }

@@ -20,7 +20,8 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
 /**
- * The XMB's Internet Browser: a WebView driven by an on-screen pointer, as the PS3's browser is.
+ * The Internet Browser the PlayStation 3, Blades and Metro themes open: a WebView driven by an on-screen
+ * pointer, as the PS3's browser is.
  * The arrows move the pointer (faster the longer they're held) and scroll at the edges, OK clicks,
  * Back goes back a page and then closes the browser.
  */

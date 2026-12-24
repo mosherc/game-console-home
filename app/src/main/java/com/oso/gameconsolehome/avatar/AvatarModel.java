@@ -19,7 +19,7 @@ final class AvatarModel {
     private final Gltf g;
     // GL handles, per primitive
     private int[] vao, ebo, texOfPrim, countOfPrim, typeOfPrim;
-    private int[] skinOfPrim, nodeOfPrim;
+    private int[] skinOfPrim;
     private int[] imageTex;
     private int[] skinUbo;          // one UBO per skin
     private final int[] parent;
@@ -28,7 +28,7 @@ final class AvatarModel {
     private final float[][] global; // node -> column-major 4x4
     private final float[] local = new float[16], tmp = new float[16];
     private final float[][] skinData; // skin -> float[joints*16]
-    private final float[] invMeshNode = new float[16];
+    private final FloatBuffer[] skinUpload; // the same, as GL takes it
 
     AvatarModel(Gltf g) {
         this.g = g;
@@ -45,7 +45,12 @@ final class AvatarModel {
             curS[n] = g.nodes[n].s.clone();
         }
         skinData = new float[g.skins.length][];
-        for (int s = 0; s < g.skins.length; s++) skinData[s] = new float[g.skins[s].joints.length * 16];
+        skinUpload = new FloatBuffer[g.skins.length];
+        for (int s = 0; s < g.skins.length; s++) {
+            int floats = g.skins[s].joints.length * 16;
+            skinData[s] = new float[floats];
+            skinUpload[s] = ByteBuffer.allocateDirect(floats * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        }
     }
 
     Gltf.Animation animation(String nameContains) { return g.animationNamed(nameContains); }
@@ -78,7 +83,6 @@ final class AvatarModel {
         countOfPrim = new int[nPrim];
         typeOfPrim = new int[nPrim];
         skinOfPrim = new int[nPrim];
-        nodeOfPrim = new int[nPrim];
         GLES30.glGenVertexArrays(nPrim, vao, 0);
         GLES30.glGenBuffers(nPrim, ebo, 0);
         int pi = 0;
@@ -100,7 +104,6 @@ final class AvatarModel {
                 texOfPrim[pi] = prim.material >= 0 && g.materials[prim.material].baseColorImage >= 0
                         ? imageTex[g.materials[prim.material].baseColorImage] : 0;
                 skinOfPrim[pi] = node.skin;
-                nodeOfPrim[pi] = n;
                 pi++;
             }
         }
@@ -153,7 +156,8 @@ final class AvatarModel {
                 Matrix.multiplyMM(tmp, 0, global[sk.joints[k]], 0, sk.inverseBind[k], 0);
                 System.arraycopy(tmp, 0, out, k * 16, 16);
             }
-            FloatBuffer fb = ByteBuffer.allocateDirect(out.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            FloatBuffer fb = skinUpload[s];
+            fb.clear();
             fb.put(out).position(0);
             GLES30.glBindBuffer(GLES30.GL_UNIFORM_BUFFER, skinUbo[s]);
             GLES30.glBufferSubData(GLES30.GL_UNIFORM_BUFFER, 0, out.length * 4, fb);

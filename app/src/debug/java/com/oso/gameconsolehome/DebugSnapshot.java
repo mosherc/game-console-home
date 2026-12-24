@@ -12,6 +12,7 @@ import android.graphics.RenderNode;
 import android.hardware.HardwareBuffer;
 import android.media.Image;
 import android.media.ImageReader;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -20,8 +21,10 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 
+import com.oso.gameconsolehome.core.AppHistory;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.HiddenApps;
+import com.oso.gameconsolehome.core.IntroTime;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.WatchNext;
 
@@ -29,6 +32,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.util.Collections;
 import java.util.List;
+
+import androidx.annotation.RequiresApi;
 
 /**
  * Debug builds only: draws a theme offscreen, after a few remote keys, into a PNG, so a theme can be
@@ -39,8 +44,6 @@ import java.util.List;
  */
 public final class DebugSnapshot extends BroadcastReceiver {
     private static final String TAG = "DebugSnapshot";
-    /** Debug only: the moment of the startup to draw, in seconds (read by the PS2 theme). */
-    static final String INTRO_AT = "gch.introAt";
     private static final long KEY_GAP_MS = 1000, SETTLE_MS = 1500, FRAME_MS = 33;
 
     @Override
@@ -55,8 +58,8 @@ public final class DebugSnapshot extends BroadcastReceiver {
             @Override public Catalog catalog() { return catalog; }
             @Override public WatchNext watchNext() { return watchNext; }
             @Override public HiddenApps hiddenApps() { return hidden; }
-            @Override public com.oso.gameconsolehome.core.AppHistory.SortMode appSort() { return com.oso.gameconsolehome.core.AppHistory.SortMode.LAST_OPENED; }
-            @Override public void setAppSort(com.oso.gameconsolehome.core.AppHistory.SortMode mode) { }
+            @Override public AppHistory.SortMode appSort() { return AppHistory.SortMode.LAST_OPENED; }
+            @Override public void setAppSort(AppHistory.SortMode mode) { }
             @Override public List<String[]> themes() { return MainActivity.themeList(); }
             @Override public void switchTheme(String id) { Log.i(TAG, "would switch to " + id); }
             @Override public boolean launch(Intent intent, String fallbackPkg) { Log.i(TAG, "would open " + intent); return true; }
@@ -72,8 +75,8 @@ public final class DebugSnapshot extends BroadcastReceiver {
         // "intro": capture the startup instead of the menu ("settle" picks the moment, or "at" fixes it in
         // seconds, for a theme that reads it, however slowly the frames come)
         String at = i.getStringExtra("at");
-        if (at != null) System.setProperty(INTRO_AT, at);
-        else System.clearProperty(INTRO_AT);
+        if (at != null) System.setProperty(IntroTime.HELD_AT, at);
+        else System.clearProperty(IntroTime.HELD_AT);
         if (i.getBooleanExtra("intro", false)) theme.playIntro();
         int w = i.getIntExtra("width", 1920), h = i.getIntExtra("height", 1080);
         v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
@@ -122,14 +125,16 @@ public final class DebugSnapshot extends BroadcastReceiver {
                         frame.eraseColor(0);
                         subject.draw(canvas);
                     }
-                    Bitmap shot = i.getBooleanExtra("gpu", false) ? gpuFrame(subject, w, h) : frame;
+                    Bitmap shot = i.getBooleanExtra("gpu", false) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                            ? gpuFrame(subject, w, h) : frame;
                     shot.compress(Bitmap.CompressFormat.PNG, 100, f);
                     Log.i(TAG, "saved " + out);
                 } catch (Exception e) {
                     Log.w(TAG, "can't save", e);
                 }
-                System.clearProperty(INTRO_AT);
+                System.clearProperty(IntroTime.HELD_AT);
                 theme.onDestroy();
+                watchNext.release();
                 done.finish();
             }
         });
@@ -139,6 +144,7 @@ public final class DebugSnapshot extends BroadcastReceiver {
      * The view's last frame drawn on the GPU, as the screen draws it, for what only the GPU does (a theme's
      * blurs and recorded layers); the frames before it are drawn in software.
      */
+    @RequiresApi(Build.VERSION_CODES.Q)
     private static Bitmap gpuFrame(View v, int w, int h) {
         RenderNode root = new RenderNode("snapshot");
         root.setPosition(0, 0, w, h);

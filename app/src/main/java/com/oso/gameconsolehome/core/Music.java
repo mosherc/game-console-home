@@ -7,6 +7,9 @@ import android.media.MediaPlayer;
 import android.os.Handler;
 import android.os.Looper;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * A theme's background music: one looping track at a time (Gran Turismo's places, the PS5's home). Changing
  * track fades the old one out quickly and starts the new one, fading it in if the theme asks.
@@ -19,9 +22,13 @@ public final class Music {
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
     private MediaPlayer player;
+    /** Tracks on their way out: still playing, so release() has to stop them too. */
+    private final Set<MediaPlayer> fading = new HashSet<>();
     private int playing;
     private final float volume;
     private final long fadeInMs;
+    /** How loud the current track is now: below volume while it fades in. */
+    private float level;
     private boolean enabled = true, paused;
 
     public Music(Context c) { this(c, 0.6f, 0); }
@@ -43,7 +50,8 @@ public final class Music {
         MediaPlayer p = MediaPlayer.create(context, res, ATTRS, AudioManager.AUDIO_SESSION_ID_GENERATE);
         if (p == null) return;
         p.setLooping(true);
-        p.setVolume(fadeInMs > 0 ? 0 : volume, fadeInMs > 0 ? 0 : volume);
+        level = fadeInMs > 0 ? 0 : volume;
+        p.setVolume(level, level);
         p.start();
         player = p;
         if (fadeInMs > 0) fadeIn(p);
@@ -51,14 +59,12 @@ public final class Music {
 
     private void fadeIn(MediaPlayer p) {
         Runnable step = new Runnable() {
-            float v;
-
             @Override
             public void run() {
                 if (p != player) return;
-                v = Math.min(volume, v + volume * STEP_MS / fadeInMs);
-                p.setVolume(v, v);
-                if (v < volume) main.postDelayed(this, STEP_MS);
+                level = Math.min(volume, level + volume * STEP_MS / fadeInMs);
+                p.setVolume(level, level);
+                if (level < volume) main.postDelayed(this, STEP_MS);
             }
         };
         main.post(step);
@@ -66,13 +72,16 @@ public final class Music {
 
     private void fadeOut(MediaPlayer p) {
         if (p == null) return;
+        fading.add(p);
+        float from = level;
         Runnable step = new Runnable() {
-            float v = volume;
+            float v = from;
 
             @Override
             public void run() {
                 v -= volume * STEP_MS / FADE_MS;
                 if (v <= 0) {
+                    fading.remove(p);
                     p.release();
                     return;
                 }
@@ -108,6 +117,7 @@ public final class Music {
     }
 
     public void resume() {
+        if (!paused) return;
         paused = false;
         int res = playing;
         playing = -1;
@@ -116,6 +126,8 @@ public final class Music {
 
     public void release() {
         main.removeCallbacksAndMessages(null);
+        for (MediaPlayer p : fading) p.release();
+        fading.clear();
         if (player != null) player.release();
         player = null;
     }

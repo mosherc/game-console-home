@@ -38,7 +38,7 @@ public final class GbaTheme implements Theme {
     private GbaBgm bgm;
     private final Idle idle = new Idle(10 * 60_000);
     private final Handler main = new Handler(Looper.getMainLooper());
-    private boolean shown, playedOnce;
+    private boolean shown;
     private Stage stage = Stage.WORLD;
 
     @Override public String id() { return ID; }
@@ -58,9 +58,6 @@ public final class GbaTheme implements Theme {
 
         worldView = new EmeraldView(ctx, host, sfx, bgm, new EmeraldView.Callbacks() {
             @Override public void replayBootIntro() { playIntro(); }
-            @Override public void refreshCatalog() {
-                if (worldView != null) worldView.onCatalogChanged();
-            }
         });
         titleView = new EmeraldTitleView(ctx, sfx);
         titleView.setOnEnterWorld(this::enterWorldFromTitle);
@@ -78,8 +75,7 @@ public final class GbaTheme implements Theme {
             }
         });
 
-        bootView = new GbaView(ctx, host::switchTheme);
-        bootView.setThemes(host.themes(), ID);
+        bootView = new GbaView(ctx);
         bootView.setOnIntroDone(skipped -> {
             if (skipped) {
                 enterTitle(true);
@@ -95,7 +91,6 @@ public final class GbaTheme implements Theme {
         root.addView(introView, lp);
         root.addView(bootView, lp);
 
-        playedOnce = false;
         stage = Stage.WORLD;
         bootView.setVisibility(View.GONE);
         introView.setVisibility(View.GONE);
@@ -108,9 +103,7 @@ public final class GbaTheme implements Theme {
         shown = true;
         idle.reset();
         bgm.setDucked(false);
-        if (!fromApp && !playedOnce) {
-            playIntro();
-        } else if (stage == Stage.BOOT) {
+        if (stage == Stage.BOOT) {
             bootView.setVisibility(View.VISIBLE);
             introView.setVisibility(View.GONE);
             titleView.setVisibility(View.GONE);
@@ -122,7 +115,7 @@ public final class GbaTheme implements Theme {
             titleView.setVisibility(View.GONE);
             worldView.setVisibility(View.GONE);
             bgm.setActive(true);
-            introView.invalidate();
+            introView.resumeMovie();
         } else if (stage == Stage.TITLE) {
             bootView.setVisibility(View.GONE);
             introView.setVisibility(View.GONE);
@@ -172,7 +165,6 @@ public final class GbaTheme implements Theme {
 
     @Override
     public void playIntro() {
-        playedOnce = true;
         stage = Stage.BOOT;
         idle.reset();
         if (bgm != null) bgm.setActive(false);
@@ -237,45 +229,42 @@ public final class GbaTheme implements Theme {
         worldView.invalidate();
     }
 
+    /** The screen showing and its curtain, for fading whichever stage is up. */
+    private View current() {
+        switch (stage) {
+            case BOOT: return bootView;
+            case INTRO: return introView;
+            case TITLE: return titleView;
+            default: return worldView;
+        }
+    }
+
+    private Tween curtain() {
+        switch (stage) {
+            case BOOT: return bootView.curtain;
+            case INTRO: return introView.curtain;
+            case TITLE: return titleView.curtain;
+            default: return worldView.curtain;
+        }
+    }
+
+    private void curtainTo(float to, long ms) {
+        curtain().to(to, ms, new LinearInterpolator());
+        current().invalidate();
+    }
+
     @Override
     public void onScreenOn() {
         if (!shown) return;
-        if (stage == Stage.BOOT) {
-            bootView.curtain.set(1);
-            bootView.curtain.to(0, 700, new LinearInterpolator());
-            bootView.invalidate();
-        } else if (stage == Stage.INTRO) {
-            introView.curtain.set(1);
-            introView.curtain.to(0, 700, new LinearInterpolator());
-            introView.invalidate();
-        } else if (stage == Stage.TITLE) {
-            titleView.curtain.set(1);
-            titleView.curtain.to(0, 700, new LinearInterpolator());
-            titleView.invalidate();
-        } else {
-            worldView.curtain.set(1);
-            worldView.curtain.to(0, 700, new LinearInterpolator());
-            worldView.invalidate();
-        }
+        curtain().set(1);
+        curtainTo(0, 700);
     }
 
     @Override
     public boolean dispatchKey(KeyEvent e) {
         if (idle.consume(e.getAction() == KeyEvent.ACTION_DOWN, () -> {
             if (bgm != null) bgm.setDucked(false);
-            if (stage == Stage.BOOT) {
-                bootView.curtain.to(0, 400, new LinearInterpolator());
-                bootView.invalidate();
-            } else if (stage == Stage.INTRO) {
-                introView.curtain.to(0, 400, new LinearInterpolator());
-                introView.invalidate();
-            } else if (stage == Stage.TITLE) {
-                titleView.curtain.to(0, 400, new LinearInterpolator());
-                titleView.invalidate();
-            } else {
-                worldView.curtain.to(0, 400, new LinearInterpolator());
-                worldView.invalidate();
-            }
+            curtainTo(0, 400);
         })) return true;
 
         if (stage == Stage.BOOT) return bootView.key(e);
@@ -295,19 +284,7 @@ public final class GbaTheme implements Theme {
             if (!shown) return;
             if (idle.tick()) {
                 if (bgm != null) bgm.setDucked(true);
-                if (stage == Stage.BOOT) {
-                    bootView.curtain.to(0.7f, 2000, new LinearInterpolator());
-                    bootView.invalidate();
-                } else if (stage == Stage.INTRO) {
-                    introView.curtain.to(0.7f, 2000, new LinearInterpolator());
-                    introView.invalidate();
-                } else if (stage == Stage.TITLE) {
-                    titleView.curtain.to(0.7f, 2000, new LinearInterpolator());
-                    titleView.invalidate();
-                } else {
-                    worldView.curtain.to(0.7f, 2000, new LinearInterpolator());
-                    worldView.invalidate();
-                }
+                curtainTo(0.7f, 2000);
             }
             main.postDelayed(this, 250);
         }
