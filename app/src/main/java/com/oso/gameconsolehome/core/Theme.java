@@ -13,6 +13,8 @@ public interface Theme {
     interface Host {
         android.content.Context context();
         Catalog catalog();
+        /** Android TV Watch Next queue (cross-app and per-app). */
+        WatchNext watchNext();
         /** Apps hidden from Home, shared by every theme. */
         HiddenApps hiddenApps();
         /** Current app sort order, persisted and shared across every theme. */
@@ -52,4 +54,7 @@ public interface Theme {
 
     /** Installed apps or inputs changed. */
     void onCatalogChanged();
+
+    /** Watch Next queue or poster artwork changed. */
+    default void onWatchNextChanged() { onCatalogChanged(); }
 }

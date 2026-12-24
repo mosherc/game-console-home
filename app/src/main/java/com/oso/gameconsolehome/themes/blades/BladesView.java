@@ -804,8 +804,12 @@ final class BladesView extends View {
             drawLogo(canvas, b.logo, descX, 100, 380, 140, a);
             descTop = 279;
         }
-        if (sel != null) drawDesc(canvas, sel, descX, descTop, faceR - descX - 40, ink, a, b.logo != Blade.Logo.NONE || selArt != null);
-        drawHints(canvas, faceL, faceR, sel != null && sel.pkg != null, false, a);
+        if (sel != null) {
+            float descMaxY = b.tray != null ? TRAY_Y - 38 : LIST_BOTTOM - 8;
+            drawDesc(canvas, sel, descX, descTop, faceR - descX - 40, descMaxY, ink, a, b.logo != Blade.Logo.NONE || selArt != null);
+        }
+        String xHint = (sel != null && sel.pkg != null) ? (sel.hasUpNext ? "Up Next / Options" : "Options") : null;
+        drawHints(canvas, faceL, faceR, xHint, false, a);
     }
 
     private void drawPage(Canvas canvas, Page pg, float alpha, float faceR) {
@@ -831,8 +835,17 @@ final class BladesView extends View {
             text.setColor(withAlpha(ink, a));
             drawSharp(canvas, "No games are available at this time.", listX + 14, top + 34);
         }
-        if (sel != null && sel.kind != null) drawGamePanel(canvas, sel, 685, top, 1115, top + 345, ink, a);
-        else if (sel != null) drawDesc(canvas, sel, 685, 128, 430, ink, a, false);
+        if (sel != null && sel.kind != null) {
+            drawGamePanel(canvas, sel, 685, top, 1115, LIST_BOTTOM - 6, ink, a);
+        } else if (sel != null) {
+            float descTop = pg.tabs != null ? top + 24 : 128;
+            Bitmap selArt = sel.art();
+            if (selArt != null) {
+                drawArt(canvas, selArt, 685, top, 380, 140, a);
+                descTop = top + 168;
+            }
+            drawDesc(canvas, sel, 685, descTop, 430, LIST_BOTTOM - 8, ink, a, selArt != null);
+        }
         if (pg.tabs != null && pg.rows.size() > 1) {
             // "3 of 4", under the list's right end
             text.setTextAlign(Paint.Align.RIGHT);
@@ -840,7 +853,7 @@ final class BladesView extends View {
             text.setColor(withAlpha(ink, a * 210 / 255));
             drawSharp(canvas, (pg.selected + 1) + " of " + pg.rows.size(), listX + listW - 12, LIST_BOTTOM + 24);
         }
-        drawHints(canvas, 120, W - 120, false, true, a);
+        drawHints(canvas, 120, W - 120, null, true, a);
     }
 
     /** My Games' tabs: the current one bright, the one before it showing at the left, the rest after. */
@@ -903,7 +916,7 @@ final class BladesView extends View {
             }
         } else if (r.desc != null) {
             text.setTextSize(22);
-            drawWrapped(canvas, r.desc, l + 16, y + (art != null ? 150 : 20), rt - l - 32, 30, 6);
+            drawWrapped(canvas, r.desc, l + 16, y + (art != null ? 148 : 20), rt - l - 32, 29, b - 14);
         }
     }
 
@@ -1093,42 +1106,50 @@ final class BladesView extends View {
                     0x64FFFFFF, 0x40FFFFFF, 0x1EFFFFFF, 0x00FFFFFF},
             new float[] {0, 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 0.97f, 1}, Shader.TileMode.CLAMP);
 
-    private void drawDesc(Canvas canvas, Blade.Row r, float x, float y, float w, int ink, int a, boolean heading) {
+    private void drawDesc(Canvas canvas, Blade.Row r, float x, float y, float w, float maxY, int ink, int a, boolean heading) {
         text.setTextAlign(Paint.Align.LEFT);
         text.setTextSize(ROW_SIZE);
         text.setColor(withAlpha(ink, a));
         text.setShadowLayer(1, 0, 1.5f, Color.argb(a * 90 / 255, 235, 235, 235));
-        if (heading) {
+        if (heading && y <= maxY) {
             drawSharp(canvas, ellipsize(r.title, w), x, y);
-            y += 37;
+            y += 35;
         }
-        if (r.desc != null) drawWrapped(canvas, r.desc, x, y, w, 33, 10);
+        if (r.desc != null && y <= maxY) drawWrapped(canvas, r.desc, x, y, w, 30, maxY);
         text.clearShadowLayer();
     }
 
-    /** Word-wrapped text; "\n" starts a new line. */
-    private void drawWrapped(Canvas canvas, String s, float x, float y, float w, float lh, int maxLines) {
-        int lines = 0;
+    /** Word-wrapped text clamped cleanly to {@code maxY}; "\n" starts a new line. */
+    private void drawWrapped(Canvas canvas, String s, float x, float y, float w, float lh, float maxY) {
+        if (w <= 20 || y > maxY) return;
+        List<String> out = new ArrayList<>();
         for (String para : s.split("\n", -1)) {
-            if (para.isEmpty()) { y += lh; continue; }
+            if (para.isEmpty()) {
+                out.add("");
+                continue;
+            }
             String[] words = para.split(" ");
             StringBuilder cur = new StringBuilder();
             for (String word : words) {
                 String tryLine = cur.length() == 0 ? word : cur + " " + word;
                 if (text.measureText(tryLine) > w && cur.length() > 0) {
-                    drawSharp(canvas, cur.toString(), x, y);
-                    y += lh;
-                    if (++lines >= maxLines) return;
+                    out.add(cur.toString());
                     cur = new StringBuilder(word);
                 } else {
                     cur = new StringBuilder(tryLine);
                 }
             }
-            if (cur.length() > 0) {
-                drawSharp(canvas, cur.toString(), x, y);
-                y += lh;
-                if (++lines >= maxLines) return;
+            if (cur.length() > 0) out.add(cur.toString());
+        }
+        int maxLines = Math.max(1, (int) Math.floor((maxY - y) / lh) + 1);
+        for (int i = 0; i < out.size() && i < maxLines; i++) {
+            String lineText = out.get(i);
+            if (!lineText.isEmpty()) {
+                boolean truncated = (i == maxLines - 1 && i < out.size() - 1);
+                String drawn = truncated ? ellipsize(lineText + "...", w) : ellipsize(lineText, w);
+                drawSharp(canvas, drawn, x, y);
             }
+            y += lh;
         }
     }
 
@@ -1446,18 +1467,18 @@ final class BladesView extends View {
         canvas.drawBitmap(b, null, rect, img);
     }
 
-    /** The controller hints along the bottom band: X Options (apps), and B Back / A Select. */
-    private void drawHints(Canvas canvas, float faceL, float faceR, boolean appOptions, boolean back, int a) {
+    /** The controller hints along the bottom band: X Options / Up Next (apps), and B Back / A Select. */
+    private void drawHints(Canvas canvas, float faceL, float faceR, String xHint, boolean back, int a) {
         text.setTextSize(HINT_SIZE);
         text.setColor(withAlpha(Color.WHITE, a));
         text.setShadowLayer(2, 0, 1, Color.argb(a / 3, 0, 0, 0));
         // placed as on the console: Y up and to the right of X at the title's left, B up and to the left
         // of A at the right
         drawButton(canvas, "Y", faceL + 60, 618, 13, false, a);
-        if (appOptions) {
+        if (xHint != null) {
             drawButton(canvas, "X", faceL + 40, 649, 14, true, a);
             text.setTextAlign(Paint.Align.LEFT);
-            drawSharp(canvas, "Options", faceL + 60, 659);
+            drawSharp(canvas, xHint, faceL + 60, 659);
         } else {
             drawButton(canvas, "X", faceL + 40, 649, 13, false, a);
         }

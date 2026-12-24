@@ -18,6 +18,7 @@ import android.view.animation.Interpolator;
 import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -89,6 +90,27 @@ final class Hero {
         left = new LinearGradient(0, 0, 1250, 0, Color.argb(150, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP);
         top = new LinearGradient(0, 0, 0, 330, Color.argb(120, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP);
         bottom = new LinearGradient(0, 640, 0, 1080, Color.TRANSPARENT, Color.argb(130, 0, 0, 0), Shader.TileMode.CLAMP);
+    }
+
+    /** Shows a Watch Next item as the full-screen hero backdrop. */
+    void showWatchNext(WatchNext.Item item, Bitmap poster) {
+        if (item == null) return;
+        String key = "wn:" + item.key() + ":" + (poster != null ? "art" : "none");
+        if (key.equals(wanted)) return;
+        wanted = key;
+        Art art = new Art();
+        if (poster != null) {
+            art.bg = poster;
+            art.blurred = false;
+        }
+        art.name = item.title;
+        String meta = item.appAndMeta();
+        if (!item.description.isEmpty()) {
+            art.desc = meta.isEmpty() ? item.description : (meta + "  |  " + item.description);
+        } else {
+            art.desc = meta.isEmpty() ? item.typeLabel() : meta;
+        }
+        swap(art);
     }
 
     /** Shows this item's art, crossfading from what was shown. */

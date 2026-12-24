@@ -33,6 +33,8 @@ final class Blade {
         List<Row> children;
         String pkg;
         boolean removable;
+        /** True when this app row has per-app Watch Next items available via X / Menu / Hold A. */
+        boolean hasUpNext;
         /** Music (an asset path) that plays while this row stays selected. */
         String music;
         /** What the Open Tray bar remembers when this row is launched ("input:..." or "app:..."). */

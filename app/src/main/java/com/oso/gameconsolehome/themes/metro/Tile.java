@@ -2,6 +2,8 @@ package com.oso.gameconsolehome.themes.metro;
 
 import android.graphics.Bitmap;
 
+import com.oso.gameconsolehome.core.WatchNext;
+
 /** One tile on a Metro tab or page, placed in that tab's own space (left of its content = 0, tile row top = 0). */
 final class Tile {
     enum Kind {
@@ -29,6 +31,10 @@ final class Tile {
     /** A real game played or a friend, whose picture is read when first drawn; null for anything else. */
     com.oso.gameconsolehome.xbox.Gamer.Game game;
     com.oso.gameconsolehome.xbox.Gamer.Friend friend;
+    /** Non-null when this tile represents a Watch Next item. */
+    WatchNext.Item watchNext;
+    /** Optional small top badge / subtitle (e.g. "UP NEXT · Max"). */
+    String badge;
     /** Greyed out (Account and Privacy, signed out): still focusable, as on the console. */
     boolean dim;
     Runnable action;

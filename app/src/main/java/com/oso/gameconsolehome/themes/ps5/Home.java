@@ -10,6 +10,7 @@ import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 
 import java.util.List;
 import java.util.concurrent.Executor;
@@ -23,7 +24,9 @@ final class Home {
     enum Sound { MOVE, SELECT, BACK, TAB, TOAST, MENU_OPEN, MENU_CLOSE, CC_OPEN, CC_CLOSE }
 
     /** Everything the home and the pages it opens ask of the theme. */
-    interface Listener extends Options.Actor, Explore.Listener, Search.Listener, Profile.Listener { }
+    interface Listener extends Options.Actor, Explore.Listener, Search.Listener, Profile.Listener {
+        void openWatchNext(WatchNext.Item item);
+    }
 
     private enum Focus { ROW, BUTTONS, BAR, WIDGETS, CARDS }
 
@@ -65,6 +68,7 @@ final class Home {
     private final Tiles tiles;
     private final TopBar bar;
     private final Listener listener;
+    private final WatchNext watchNext;
     private final Paint label, badge, buttonText, buttonFocused, chip;
     /** Fades the row in when the tab changes. */
     private final Tween rowFade = new Tween();
@@ -78,15 +82,16 @@ final class Home {
     private long toastAt;
     /** When the selected tile's name starts fading back in after a move. */
     private long labelAt;
-    private boolean welcomed;
+    private boolean welcomed, mediaMoved;
 
     Tiles tiles() { return tiles; }
 
-    Home(Context c, Ps5Type type, Ps5Ui ui, Executor worker, Runnable redraw, Listener listener) {
+    Home(Context c, Ps5Type type, Ps5Ui ui, Executor worker, Runnable redraw, Listener listener, WatchNext watchNext) {
         this.ui = ui;
         this.listener = listener;
+        this.watchNext = watchNext;
         hero = new Hero(c.getAssets(), type, ui, worker, redraw);
-        tiles = new Tiles(ui, c.getAssets(), worker, redraw);
+        tiles = new Tiles(ui, c.getAssets(), worker, redraw, watchNext);
         row = new TileRow(ui, tiles, redraw);
         bar = new TopBar(c, type, ui);
         label = Ps5Type.style(type.light, 30, Color.WHITE);
@@ -98,7 +103,7 @@ final class Home {
         chip = Ps5Type.style(type.medium, 20, Color.WHITE);
         menu = new Panel(type, ui);
         explore = new Explore(c, type, ui, tiles, listener);
-        cards = new Cards(c, type, ui, tiles);
+        cards = new Cards(c, type, ui, tiles, watchNext);
         rowFade.set(1);
     }
 
@@ -109,8 +114,13 @@ final class Home {
         cards.forget();
         for (int t = 0; t < 2; t++) {
             List<Ps5Model.Item> items = items(t);
-            int i = indexOf(items, selectedKey[t]);
-            selection[t] = i >= 0 ? i : Math.min(selection[t], items.size() - 1);
+            if (t == TopBar.MEDIA && !mediaMoved && !items.isEmpty()
+                    && items.get(0).kind == Ps5Model.Kind.WATCH_NEXT) {
+                selection[t] = 0;
+            } else {
+                int i = indexOf(items, selectedKey[t]);
+                selection[t] = i >= 0 ? i : Math.min(selection[t], items.size() - 1);
+            }
             selectedKey[t] = items.get(selection[t]).key;
         }
         showTab();
@@ -152,7 +162,25 @@ final class Home {
 
     private void showTab() {
         row.set(items(tab), selection[tab]);
-        hero.show(selected());
+        updateHero();
+    }
+
+    private void updateHero() {
+        Ps5Model.Item it = selected();
+        if (it == null) return;
+        if (focus == Focus.CARDS) {
+            WatchNext.Item wn = cards.watchNextAt(it, card);
+            if (wn != null) {
+                hero.showWatchNext(wn, watchNext != null ? watchNext.art(wn) : null);
+                return;
+            }
+        }
+        if (it.kind == Ps5Model.Kind.WATCH_NEXT && watchNext != null && !watchNext.isEmpty()) {
+            WatchNext.Item top = watchNext.all().get(0);
+            hero.showWatchNext(top, watchNext.art(top));
+        } else {
+            hero.show(it);
+        }
     }
 
     /** Something is moving, so the screen needs drawing again next frame. */
@@ -183,7 +211,8 @@ final class Home {
         if (exploring) {
             explore.draw(c, now, heroA * rowFade.value);
         } else {
-            if (it.opens()) cards.draw(c, it, focus == Focus.CARDS ? card : -1, heroA);
+            if (it.kind == Ps5Model.Kind.WATCH_NEXT) updateHero();
+            if (hasCards(it)) cards.draw(c, it, focus == Focus.CARDS ? card : -1, heroA);
             buttons(c, it, heroA);
             chips(c, it, heroA);
         }
@@ -216,7 +245,12 @@ final class Home {
         ui.dots(c, l + h / 2, (BUTTON_T + BUTTON_B) / 2, dots ? Color.BLACK : Color.WHITE, a);
     }
 
+    private boolean hasCards(Ps5Model.Item it) {
+        return it.opens() || (it.kind == Ps5Model.Kind.WATCH_NEXT && cards.count(it) > 0);
+    }
+
     private static String mainLabel(Ps5Model.Item it) {
+        if (it.kind == Ps5Model.Kind.WATCH_NEXT) return "Resume";
         return (it.kind == Ps5Model.Kind.APP || it.kind == Ps5Model.Kind.INPUT) && it.game ? "Play Game" : "Open";
     }
 
@@ -323,6 +357,7 @@ final class Home {
             }
         } else if (ok(k)) {
             if (it.kind == Ps5Model.Kind.EXPLORE) raise(Focus.WIDGETS, Explore.LIFT);
+            else if (it.kind == Ps5Model.Kind.WATCH_NEXT && cards.count(it) > 0) raise(Focus.CARDS, Cards.LIFT);
             else open(it);
         } else if (options(k)) {
             if (Options.has(it)) openMenu(it, false);
@@ -337,9 +372,16 @@ final class Home {
         if (k == KeyEvent.KEYCODE_DPAD_LEFT && button == 1) moveButton(0);
         else if (k == KeyEvent.KEYCODE_DPAD_RIGHT && button == 0 && Options.has(it)) moveButton(1);
         else if (k == KeyEvent.KEYCODE_DPAD_UP || back(k)) focus(Focus.ROW);
-        else if (k == KeyEvent.KEYCODE_DPAD_DOWN && it.opens()) raise(Focus.CARDS, Cards.LIFT);
+        else if (k == KeyEvent.KEYCODE_DPAD_DOWN && hasCards(it)) raise(Focus.CARDS, Cards.LIFT);
         else if (ok(k)) {
-            if (button == 0) open(it);
+            if (button == 0) {
+                if (it.kind == Ps5Model.Kind.WATCH_NEXT && watchNext != null && !watchNext.isEmpty()) {
+                    listener.sound(Sound.SELECT);
+                    listener.openWatchNext(watchNext.all().get(0));
+                } else {
+                    open(it);
+                }
+            }
             else openMenu(it, true);
         } else if (options(k)) {
             if (Options.has(it)) openMenu(it, true);
@@ -351,12 +393,18 @@ final class Home {
 
     private boolean cardKey(int k) {
         Ps5Model.Item it = selected();
+        int n = cards.count(it);
         if (k == KeyEvent.KEYCODE_DPAD_LEFT && card > 0) moveCard(card - 1);
-        else if (k == KeyEvent.KEYCODE_DPAD_RIGHT && card < Cards.COUNT - 1) moveCard(card + 1);
+        else if (k == KeyEvent.KEYCODE_DPAD_RIGHT && card < n - 1) moveCard(card + 1);
         else if (k == KeyEvent.KEYCODE_DPAD_UP || back(k)) lower(Focus.BUTTONS);
         else if (ok(k)) {
-            if (card != Cards.INFO) open(it);
-            else if (cards.installed(it)) {
+            WatchNext.Item wn = cards.watchNextAt(it, card);
+            if (wn != null) {
+                listener.sound(Sound.SELECT);
+                listener.openWatchNext(wn);
+            } else if (!cards.isInfoCard(it, card)) {
+                open(it);
+            } else if (cards.installed(it)) {
                 listener.sound(Sound.SELECT);
                 listener.act(it, AppActions.INFO);
             }
@@ -368,6 +416,7 @@ final class Home {
 
     private void moveCard(int to) {
         card = to;
+        updateHero();
         listener.sound(Sound.MOVE);
     }
 
@@ -388,11 +437,12 @@ final class Home {
     }
 
     private void select(int i) {
+        if (tab == TopBar.MEDIA) mediaMoved = true;
         selection[tab] = i;
         selectedKey[tab] = items(tab).get(i).key;
         row.select(i);
         labelAt = SystemClock.uptimeMillis() + LABEL_WAIT;
-        hero.show(selected());
+        updateHero();
         listener.sound(Sound.MOVE);
     }
 
@@ -403,12 +453,14 @@ final class Home {
         liftBy = distance;
         lift.to(1, 300, Tween.EASE);
         focus(to);
+        updateHero();
     }
 
     /** Lowers the page back under the row, focus going to back. */
     private void lower(Focus back) {
         settle();
         focus(back);
+        updateHero();
     }
 
     private void settle() {

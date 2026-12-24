@@ -13,6 +13,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.text.format.DateFormat;
@@ -63,6 +64,7 @@ final class XmbView extends View {
     private static final PathInterpolator EASE = new PathInterpolator(.22f, .61f, .36f, 1f);
 
     private final Listener listener;
+    private final WatchNext watchNext;
     private final Typeface rodin;
     private final Map<String, Bitmap> icons = new HashMap<>();
     private final Paint iconPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
@@ -92,11 +94,12 @@ final class XmbView extends View {
     private long noticeAt;
     private final PorterDuffColorFilter markFilter = new PorterDuffColorFilter(0xFFEBEBEB, PorterDuff.Mode.SRC_IN);
 
-    // options panel
+    // options panel & right-side Up Next preview fade
     private Xmb.Item optItem;
     private String[] opts;
     private int optSel;
-    private final Tween optF = new Tween(), panelF = new Tween();
+    private final Tween optF = new Tween(), panelF = new Tween(), previewF = new Tween();
+    private String previewPkg;
 
     // fades: the whole menu, and black over everything
     final Tween menuAlpha = new Tween(), curtain = new Tween();
@@ -109,9 +112,10 @@ final class XmbView extends View {
         Level(Xmb.Item parent) { this.parent = parent; }
     }
 
-    XmbView(Context c, Listener l) {
+    XmbView(Context c, Listener l, WatchNext watchNext) {
         super(c);
         listener = l;
+        this.watchNext = watchNext;
         Typeface t;
         try {
             t = Typeface.createFromAsset(c.getAssets(), "xmb/fonts/rodin.ttf");
@@ -166,6 +170,11 @@ final class XmbView extends View {
     Bitmap asset(String path) {
         Bitmap b = icons.get(path);
         if (b != null || icons.containsKey(path)) return b;
+        if ("builtin:watchnext".equals(path)) {
+            b = buildWatchNextIcon();
+            icons.put(path, b);
+            return b;
+        }
         try (InputStream in = getContext().getAssets().open("xmb/" + path)) {
             b = BitmapFactory.decodeStream(in);
         } catch (Exception e) {
@@ -173,6 +182,25 @@ final class XmbView extends View {
         }
         icons.put(path, b);
         return b;
+    }
+
+    /** Native PS3 XMB white-mask Play triangle, matching the 128x128 icon row's ~48% visual height and soft corners. */
+    private static Bitmap buildWatchNextIcon() {
+        int s = 128;
+        Bitmap bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas g = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(Color.WHITE);
+        p.setStyle(Paint.Style.FILL);
+        p.setPathEffect(new android.graphics.CornerPathEffect(7f));
+        // Matched to icon_photo (0.48h) and icon_video (0.46h); shifted slightly right for optical center.
+        android.graphics.Path tri = new android.graphics.Path();
+        tri.moveTo(41f, 32f);
+        tri.lineTo(95f, 64f);
+        tri.lineTo(41f, 96f);
+        tri.close();
+        g.drawPath(tri, p);
+        return bmp;
     }
 
     // ---------------------------------------------------------------- input
@@ -346,7 +374,7 @@ final class XmbView extends View {
     protected void onDraw(Canvas c) {
         long now = SystemClock.uptimeMillis();
         boolean moving = catF.step(now) | drillF.step(now) | optF.step(now) | panelF.step(now)
-                | menuAlpha.step(now) | curtain.step(now);
+                | previewF.step(now) | menuAlpha.step(now) | curtain.step(now);
         for (Tween a : scroll.values()) moving |= a.step(now);
         float W = getWidth(), H = getHeight();
         float ma = menuAlpha.value;
@@ -357,6 +385,7 @@ final class XmbView extends View {
             drawColumns(c, W, H, ma, dr);
             if (!drill.isEmpty() || drillF.value > 0.001f) drawDrill(c, W, H, ma, now);
             if (panelF.value > 0.001f) drawOptions(c, W, H, ma * panelF.value, now);
+            else if (drill.isEmpty() && drillF.value < 0.05f) drawAppPreviewCard(c, W, H, ma * (1 - dr));
             drawInfoBox(c, W, H, ma);
         }
         drawNotice(c, W, H);
@@ -463,13 +492,29 @@ final class XmbView extends View {
         if (y < -H * 0.15f || y > H * 1.15f) return;
         float s = clamp01(1 - Math.abs(e));
         float iconW, iconH;
-        if (it.art != null && it.wide) {
+        Bitmap wnArt = (it.watchNext != null && watchNext != null) ? watchNext.art(it.watchNext) : null;
+        Bitmap art = wnArt != null ? wnArt : it.art;
+        if (art != null && it.wide) {
             iconH = H * lerp(ART_H, ART_H_SEL, s);
             iconW = iconH * 16f / 9f;
-            drawBitmap(c, it.art, x, y, iconW, iconH, alpha);
-        } else if (it.art != null) {
+            drawCoverBitmap(c, art, x, y, iconW, iconH, alpha);
+            if (it.watchNext != null && it.watchNext.progress() > 0f) {
+                drawProgressBar(c, x - iconW / 2, y + iconH / 2 - H * 0.005f, iconW, H * 0.005f, it.watchNext.progress(), alpha);
+            }
+        } else if (art != null) {
             iconH = iconW = H * lerp(ITEM_ICON, ITEM_ICON_SEL, s) * 0.72f;
-            drawBitmap(c, it.art, x, y, iconW, iconH, alpha);
+            drawBitmap(c, art, x, y, iconW, iconH, alpha);
+        } else if (it.watchNext != null) {
+            iconH = H * lerp(ART_H, ART_H_SEL, s);
+            iconW = iconH * 16f / 9f;
+            int ac = it.watchNext.accentColor();
+            fill.setColor(Color.argb(Math.round(alpha * 190), Color.red(ac) / 3 + 20, Color.green(ac) / 3 + 22, Color.blue(ac) / 3 + 30));
+            rf.set(x - iconW / 2, y - iconH / 2, x + iconW / 2, y + iconH / 2);
+            c.drawRoundRect(rf, H * 0.006f, H * 0.006f, fill);
+            drawIcon(c, it.icon, true, x, y, iconH * 0.55f, iconH * 0.55f, alpha * 0.85f);
+            if (it.watchNext.progress() > 0f) {
+                drawProgressBar(c, x - iconW / 2, y + iconH / 2 - H * 0.005f, iconW, H * 0.005f, it.watchNext.progress(), alpha);
+            }
         } else {
             float k = it.tint ? 1f : 0.72f;
             iconH = iconW = H * lerp(ITEM_ICON, ITEM_ICON_SEL, s) * k;
@@ -477,7 +522,7 @@ final class XmbView extends View {
         }
         float la = alpha * labelK;
         if (la <= 0.01f) return;
-        float dx = (it.art != null && it.wide) ? W * lerp(LABEL_DX, LABEL_DX_ART, s) : W * LABEL_DX;
+        float dx = ((art != null || it.watchNext != null) && it.wide) ? W * lerp(LABEL_DX, LABEL_DX_ART, s) : W * LABEL_DX;
         float tx = x + dx;
         boolean selected = Math.abs(e) < 0.5f;
         text.setTextAlign(Paint.Align.LEFT);
@@ -486,13 +531,15 @@ final class XmbView extends View {
         if (selected) glow(H); else shadow(H);
         text.setAlpha(Math.round(la * lerp(0.85f, 1f, s) * 255));
         float base = y + text.getTextSize() * 0.36f;
-        c.drawText(it.title, tx, base, text);
+        float maxRight = (panelF.value > 0.01f || hasPreviewCard()) ? W * (1300 / 1920f) : W * (1840 / 1920f);
+        float maxW = Math.max(120f, maxRight - tx);
+        c.drawText(ellipsize(it.title, text, maxW), tx, base, text);
         if (selected && it.sub != null) {
             text.setFakeBoldText(false);
             shadow(H);
             text.setTextSize(H * SUBTITLE);
             text.setAlpha(Math.round(la * s * 0.9f * 255));
-            c.drawText(it.sub, tx, base + H * 0.034f, text);
+            c.drawText(ellipsize(it.sub, text, maxW), tx, base + H * 0.034f, text);
         }
         if (it.value != null) {
             String v = it.value.get();
@@ -714,6 +761,166 @@ final class XmbView extends View {
         shadow(H);
         text.setAlpha(Math.round(a * 255));
         c.drawText(notice, l + 64 * kx, (top + bottom) / 2 + 7 * ky, text);
+    }
+
+    private boolean hasPreviewCard() {
+        if (watchNext == null || !drill.isEmpty() || panelF.value > 0.01f) return false;
+        Xmb.Item f = focused();
+        return f != null && f.pkg != null && watchNext.hasAnyForPackage(f.pkg);
+    }
+
+    /**
+     * Native PS3 XMB right-column preview: NO floating card box. Sits directly over the open wave,
+     * aligned with the Info Box left edge (1329) and clock right edge (1805), using sharp unrounded
+     * thumbnail art with a 1px white edge, fading horizontal hairlines, pure Rodin typography, and
+     * a crisp PS3 Triangle Options prompt at the bottom.
+     */
+    private void drawAppPreviewCard(Canvas c, float W, float H, float alpha) {
+        if (watchNext == null) return;
+        Xmb.Item f = focused();
+        List<WatchNext.Item> queue = (f != null && f.pkg != null) ? watchNext.forPackage(f.pkg) : null;
+        boolean has = queue != null && !queue.isEmpty();
+        String pkgNow = has ? f.pkg : null;
+        if (!java.util.Objects.equals(pkgNow, previewPkg)) {
+            previewPkg = pkgNow;
+            previewF.set(has ? 0f : previewF.value);
+            previewF.to(has ? 1f : 0f, 220, EASE);
+        }
+        float pa = alpha * previewF.value;
+        if (!has || pa <= 0.01f) return;
+
+        float kx = W / 1920f, ky = H / 1080f;
+        float x = 1329 * kx;
+        float contentW = (1805 - 1329) * kx;
+
+        // Quiet header above the thumbnail, matching PS3 section headers
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setFakeBoldText(false);
+        text.setTextSize(18 * ky);
+        shadow(H);
+        text.setAlpha(Math.round(pa * 200));
+        c.drawText("UP NEXT", x, 412 * ky, text);
+        text.setTextAlign(Paint.Align.RIGHT);
+        text.setAlpha(Math.round(pa * 160));
+        c.drawText(queue.size() + (queue.size() == 1 ? " item" : " items"), x + contentW, 412 * ky, text);
+        text.setTextAlign(Paint.Align.LEFT);
+
+        // Sharp unrounded 16:9 thumbnail sitting directly on the wave (PS3 ICON0 / PIC1 style)
+        WatchNext.Item top = queue.get(0);
+        float imgT = 428 * ky, imgH = contentW * 9f / 16f;
+        // Soft drop shadow beneath art
+        fill.setColor(Color.argb(Math.round(pa * 70), 0, 0, 0));
+        c.drawRect(x + 3 * kx, imgT + 5 * ky, x + contentW + 3 * kx, imgT + imgH + 5 * ky, fill);
+
+        Bitmap art = watchNext.art(top);
+        rf.set(x, imgT, x + contentW, imgT + imgH);
+        if (art != null) {
+            iconPaint.setColorFilter(null);
+            iconPaint.setAlpha(Math.round(pa * 255));
+            WatchNext.drawCover(c, art, rf, iconPaint);
+        } else {
+            int ac = top.accentColor();
+            fill.setColor(Color.argb(Math.round(pa * 170), Color.red(ac) / 3 + 18, Color.green(ac) / 3 + 20, Color.blue(ac) / 3 + 30));
+            c.drawRect(rf, fill);
+        }
+        // Razor-thin 1px white edge
+        line.setStyle(Paint.Style.STROKE);
+        line.setStrokeWidth(Math.max(1f, ky));
+        line.setColor(Color.argb(Math.round(pa * 82), 255, 255, 255));
+        c.drawRect(rf, line);
+
+        // Hairline PS3 playback bar tucked cleanly BELOW the thumbnail (not pasted on top of the art)
+        float barY = imgT + imgH + 10 * ky;
+        if (top.progress() > 0f) {
+            fill.setColor(Color.argb(Math.round(pa * 64), 255, 255, 255));
+            c.drawRect(x, barY, x + contentW, barY + 3 * ky, fill);
+            fill.setColor(Color.argb(Math.round(pa * 235), 255, 255, 255));
+            c.drawRect(x, barY, x + contentW * clamp01(top.progress()), barY + 3 * ky, fill);
+        }
+
+        // Pure Rodin metadata floating directly on the wave
+        float ty = barY + (top.progress() > 0f ? 38 * ky : 28 * ky);
+        text.setFakeBoldText(false);
+        text.setTextSize(26 * ky);
+        glow(H);
+        text.setAlpha(Math.round(pa * 255));
+        c.drawText(ellipsize(top.title, text, contentW), x, ty, text);
+
+        String sub = top.subtitle();
+        if (sub.isEmpty()) sub = top.typeLabel();
+        shadow(H);
+        text.setTextSize(18 * ky);
+        text.setAlpha(Math.round(pa * 188));
+        c.drawText(ellipsize(sub, text, contentW), x, ty + 28 * ky, text);
+
+        // Subsequent queued items separated by delicate fading 1px horizontal hairlines
+        int extraRows = Math.min(2, queue.size() - 1);
+        float rowY = ty + 54 * ky;
+        android.graphics.Shader hair = new android.graphics.LinearGradient(
+                x, 0, x + contentW, 0,
+                new int[] {Color.argb(Math.round(pa * 76), 255, 255, 255), Color.argb(0, 255, 255, 255)},
+                null, android.graphics.Shader.TileMode.CLAMP);
+        for (int i = 1; i <= extraRows; i++) {
+            WatchNext.Item next = queue.get(i);
+            line.setShader(hair);
+            line.setStrokeWidth(Math.max(1f, ky));
+            c.drawLine(x, rowY, x + contentW, rowY, line);
+            line.setShader(null);
+            text.setTextSize(20 * ky);
+            text.setAlpha(Math.round(pa * 225));
+            c.drawText(ellipsize(next.title, text, contentW), x, rowY + 30 * ky, text);
+            String nsub = next.subtitle();
+            if (!nsub.isEmpty()) {
+                text.setTextSize(16 * ky);
+                text.setAlpha(Math.round(pa * 158));
+                c.drawText(ellipsize(nsub, text, contentW), x, rowY + 52 * ky, text);
+            }
+            rowY += 68 * ky;
+        }
+
+        // Authentic PS3 bottom-right prompt: small outlined Triangle + Options (right-aligned to clock edge)
+        float py = 995 * ky;
+        String prompt = "Menu / Hold OK: Resume";
+        text.setTextSize(17 * ky);
+        text.setTextAlign(Paint.Align.RIGHT);
+        text.setAlpha(Math.round(pa * 185));
+        shadow(H);
+        c.drawText(prompt, x + contentW, py, text);
+        float pw = text.measureText(prompt);
+        float tr = 8 * ky, tcx = x + contentW - pw - 16 * kx, tcy = py - 6 * ky;
+        android.graphics.Path tri = new android.graphics.Path();
+        tri.moveTo(tcx, tcy - tr);
+        tri.lineTo(tcx + tr * 0.95f, tcy + tr * 0.72f);
+        tri.lineTo(tcx - tr * 0.95f, tcy + tr * 0.72f);
+        tri.close();
+        line.setStyle(Paint.Style.STROKE);
+        line.setStrokeWidth(Math.max(1.5f, 1.8f * ky));
+        line.setColor(Color.argb(Math.round(pa * 195), 140, 224, 175));
+        c.drawPath(tri, line);
+        text.setTextAlign(Paint.Align.LEFT);
+    }
+
+    private void drawProgressBar(Canvas c, float x, float y, float w, float h, float pct, float alpha) {
+        fill.setColor(Color.argb(Math.round(alpha * 95), 0, 0, 0));
+        c.drawRect(x, y, x + w, y + h, fill);
+        fill.setColor(Color.argb(Math.round(alpha * 235), 255, 255, 255));
+        c.drawRect(x, y, x + w * clamp01(pct), y + h, fill);
+    }
+
+    private void drawCoverBitmap(Canvas c, Bitmap b, float cx, float cy, float w, float h, float alpha) {
+        iconPaint.setColorFilter(null);
+        iconPaint.setAlpha(Math.round(clamp01(alpha) * 255));
+        rf.set(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
+        WatchNext.drawCover(c, b, rf, iconPaint);
+    }
+
+    private static String ellipsize(String s, Paint p, float maxW) {
+        if (s == null || p.measureText(s) <= maxW) return s != null ? s : "";
+        String ell = "...";
+        float ew = p.measureText(ell);
+        int end = s.length();
+        while (end > 1 && p.measureText(s, 0, end) + ew > maxW) end--;
+        return s.substring(0, end) + ell;
     }
 
     private void drawBitmap(Canvas c, Bitmap b, float cx, float cy, float w, float h, float alpha) {

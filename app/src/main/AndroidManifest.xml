@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Options > Delete: asks Android to uninstall an app (Android shows its own confirmation) -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Watch Next ("Continue Watching" / "Up Next") rows from streaming apps -->
+    <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
+    <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
 
     <!-- Android 11+ package visibility: without this the columns come up empty -->
     <queries>
@@ -21,6 +24,8 @@
         <package android:name="com.spotify.tv.android" />
         <package android:name="com.sony.dtv.systemupdate" />
         <package android:name="com.theboisclub.pokemonred" />
+        <package android:name="org.cromite.cromite" />
+        <provider android:authorities="android.media.tv" />
     </queries>
 
     <application

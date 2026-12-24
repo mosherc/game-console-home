@@ -25,10 +25,13 @@ import com.oso.gameconsolehome.core.IntroVideo;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.xbox.Gamer;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Xbox 360, the 2005 "Blades" dashboard. Boot: the original startup video (2560 x 1440, 60 fps), then
@@ -184,6 +187,8 @@ public final class BladesTheme implements Theme {
         Blade media = new Blade("media", "media", "Media", MEDIA);
         media.bandTones = MEDIA_BANDS;
         media.bodyColor = Color.rgb(84, 140, 210);
+        Blade.Row watchNextRow = watchNextMediaRow(cat);
+        if (watchNextRow != null) media.rows.add(watchNextRow);
         if (cat.liveTv != null) {
             Intent tv = cat.liveTv;
             String fb = cat.liveTvFallbackPkg;
@@ -353,11 +358,101 @@ public final class BladesTheme implements Theme {
         list.add(row(title, icon, desc, () -> launch(i, null)));
     }
 
+    private Blade.Row watchNextMediaRow(Catalog cat) {
+        WatchNext wn = host.watchNext();
+        if (wn == null || wn.isEmpty()) return null;
+        List<WatchNext.Item> queue = wn.all();
+        WatchNext.Item top = queue.get(0);
+        StringBuilder desc = new StringBuilder();
+        desc.append("Up Next: ").append(top.title);
+        String meta = top.appAndMeta();
+        if (!meta.isEmpty()) desc.append("\n").append(meta);
+        if (queue.size() > 1) {
+            desc.append("\nAlso queued:");
+            int lim = Math.min(3, queue.size());
+            for (int i = 1; i < lim; i++) {
+                WatchNext.Item it = queue.get(i);
+                desc.append("\n• ").append(it.title);
+                if (!it.appLabel.isEmpty()) desc.append(" (").append(it.appLabel).append(")");
+            }
+        }
+        Blade.Row r = new Blade.Row("Watch Next", "ico_32x_IPTV.png", desc.toString());
+        r.value = () -> queue.size() + " queued";
+        r.artSource = () -> wn.art(top);
+        List<Blade.Row> allRows = new ArrayList<>();
+        Map<String, List<Blade.Row>> perApp = new LinkedHashMap<>();
+        for (WatchNext.Item item : queue) {
+            Blade.Row wr = watchNextItemRow(item, wn, cat);
+            allRows.add(wr);
+            String appName = item.appLabel.isEmpty() ? "Other" : item.appLabel;
+            perApp.computeIfAbsent(appName, k -> new ArrayList<>()).add(wr);
+        }
+        List<String> tabNames = new ArrayList<>();
+        List<List<Blade.Row>> tabRows = new ArrayList<>();
+        tabNames.add("All Apps");
+        tabRows.add(allRows);
+        for (Map.Entry<String, List<Blade.Row>> e : perApp.entrySet()) {
+            if (tabNames.size() >= 6) break;
+            tabNames.add(e.getKey());
+            tabRows.add(e.getValue());
+        }
+        if (tabNames.size() > 1) {
+            r.tabNames = tabNames;
+            r.tabRows = tabRows;
+        } else {
+            r.children = allRows;
+        }
+        return r;
+    }
+
+    private Blade.Row watchNextItemRow(WatchNext.Item item, WatchNext wn, Catalog cat) {
+        StringBuilder desc = new StringBuilder();
+        String meta = item.appAndMeta();
+        if (!meta.isEmpty()) desc.append(meta);
+        if (!item.description.isEmpty()) {
+            if (desc.length() > 0) desc.append("\n\n");
+            desc.append(item.description);
+        }
+        if (desc.length() == 0) desc.append("Press A to resume in ").append(item.appLabel).append(".");
+        Blade.Row wr = new Blade.Row(item.title, "ico_32x_IPTV.png", desc.toString());
+        wr.kind = item.appLabel.isEmpty() ? item.typeLabel() : (item.typeLabel() + " · " + item.appLabel);
+        String right = item.timeLeft();
+        if (right.isEmpty()) right = item.appLabel;
+        String finalRight = right;
+        if (!finalRight.isEmpty()) wr.value = () -> finalRight;
+        wr.artSource = () -> wn.art(item);
+        Intent intent = item.launchIntent(cat);
+        String pkg = item.packageName;
+        wr.action = () -> launch(intent, pkg);
+        return wr;
+    }
+
     private Blade.Row appRow(Catalog.App a) {
-        Blade.Row r = new Blade.Row(a.label, null, "Press A to start " + a.label + ".");
+        WatchNext wn = host.watchNext();
+        List<WatchNext.Item> q = wn != null ? wn.forPackage(a.pkg) : java.util.Collections.emptyList();
+        String desc;
+        if (!q.isEmpty()) {
+            StringBuilder sb = new StringBuilder("Up Next:");
+            int lim = Math.min(3, q.size());
+            for (int i = 0; i < lim; i++) {
+                WatchNext.Item it = q.get(i);
+                sb.append("\n• ").append(it.title);
+                String left = it.timeLeft();
+                if (!left.isEmpty()) sb.append(" (").append(left).append(")");
+            }
+            desc = sb.toString();
+        } else {
+            desc = "Press A to start " + a.label + ".";
+        }
+        Blade.Row r = new Blade.Row(a.label, null, desc);
         r.art = a.banner != null ? a.banner : a.icon;
         r.pkg = a.pkg;
         r.removable = a.removable;
+        r.hasUpNext = !q.isEmpty();
+        if (!q.isEmpty()) {
+            int n = q.size();
+            r.value = () -> n + " up next";
+        }
         Intent i = a.intent;
         r.action = () -> launch(i, null);
         return r;
@@ -384,11 +479,19 @@ public final class BladesTheme implements Theme {
     /** An Xbox 360-style notification at the bottom of the screen. */
     private void notice(String line1, String line2) { view.notify(line1, line2, false); }
 
-    /** X (Menu on a remote, or holding A) on an app: Information, Delete, Hide. */
+    /** X (Menu on a remote, or holding A) on an app: Resume queued shows, Information, Delete, Hide. */
     private Blade.Row optionsFor(Blade.Row r) {
         if (r.pkg == null) return null;
         Blade.Row o = new Blade.Row(r.title, null, null);
         o.children = new ArrayList<>();
+        WatchNext wn = host.watchNext();
+        if (wn != null) {
+            List<WatchNext.Item> q = wn.forPackage(r.pkg);
+            int lim = Math.min(4, q.size());
+            for (int i = 0; i < lim; i++) {
+                o.children.add(watchNextItemRow(q.get(i), wn, host.catalog()));
+            }
+        }
         for (String choice : AppActions.choices(r.removable)) {
             String desc = choice.equals(AppActions.INFO) ? "See this app's storage, permissions and notifications."
                     : choice.equals(AppActions.DELETE) ? "Uninstall " + r.title + " from your TV."

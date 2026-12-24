@@ -50,13 +50,14 @@ final class MapPage implements Page {
             new Spot(394, 539, 420, 608, R.raw.gt_dealer_subaru),
             new Spot(782, 580, 815, 650, R.raw.gt_dealer_chevy),
     };
-    /** The other places, drawn on the map as the game has them: Machine Test, Home, Car Wash, License, Go Race, EXIT. */
-    static final int MACHINE_TEST = 0, HOME = 1, CAR_WASH = 2, LICENSE = 3, GO_RACE = 4, EXIT = 5;
+    /** The other places, drawn on the map as the game has them: Machine Test, Home, Car Wash, License, Go Race, EXIT, plus Video Shop. */
+    static final int MACHINE_TEST = 0, HOME = 1, CAR_WASH = 2, LICENSE = 3, GO_RACE = 4, EXIT = 5, VIDEO_SHOP = 6;
     /** What the left column's icons also ask for: the map itself, and Load/Save (the console's themes). */
-    static final int MAP = 6, LOAD_SAVE = 7;
+    static final int MAP = 7, LOAD_SAVE = 8;
     private static final Spot[] PLACES = {
             new Spot(185, 270, 0, 0, 0), new Spot(565, 290, 0, 0, 0), new Spot(197, 440, 0, 0, 0),
             new Spot(828, 458, 0, 0, 0), new Spot(622, 470, 0, 0, 0), new Spot(1067, 617, 0, 0, 0),
+            new Spot(1058, 378, 1090, 448, R.raw.gt_home),
     };
     /** Where the pointer's tip rests on a place, from its badge's top left; how long a jump takes. */
     private static final float TIP_X = 40, TIP_Y = 34;
@@ -92,7 +93,13 @@ final class MapPage implements Page {
 
     private Spot spot(int i) { return i < 10 ? DEALERS[i] : PLACES[i - 10]; }
 
-    private boolean present(int i) { return i >= 10 || i < dealers(); }
+    private boolean hasVideoShop() { return nav.data().watchNext != null && !nav.data().watchNext.isEmpty(); }
+
+    private boolean present(int i) {
+        if (i < 10) return i < dealers();
+        if (i - 10 == VIDEO_SHOP) return hasVideoShop();
+        return true;
+    }
 
     @Override
     public void draw(Canvas c, long now) {
@@ -107,6 +114,14 @@ final class MapPage implements Page {
             gt.text(c, name, s.labelX + 2, s.labelTop + 22, label.colour(Color.rgb(10, 10, 10)), Paint.Align.CENTER);
             gt.text(c, name, s.labelX, s.labelTop + 20, label, Paint.Align.CENTER);
         }
+        if (hasVideoShop()) {
+            Spot vs = PLACES[VIDEO_SHOP];
+            c.drawBitmap(badge, vs.x - 1, vs.y - 1, image);
+            String name = "VIDEO SHOP";
+            gt.text(c, name, vs.labelX + 2, vs.labelTop + 22, label.colour(Color.rgb(10, 10, 10)), Paint.Align.CENTER);
+            gt.text(c, name, vs.labelX, vs.labelTop + 20, label.colour(Color.rgb(245, 212, 92)), Paint.Align.CENTER);
+        }
+        if (!present(at)) at = 10 + HOME;
         Spot s = spot(at);
         float x = s.x + TIP_X, y = s.y + TIP_Y;
         if (movedAt >= 0) {

@@ -16,6 +16,7 @@ import android.media.tv.TvContract;
 import android.media.tv.TvInputInfo;
 import android.media.tv.TvInputManager;
 import android.net.Uri;
+import android.provider.Browser;
 import android.text.TextUtils;
 
 import java.io.IOException;
@@ -37,6 +38,7 @@ import java.util.regex.Pattern;
 public final class Catalog {
     public static final String TV_SETTINGS = "com.android.tv.settings";
     public static final String GEN1RECOMP_PKG = "com.theboisclub.pokemonred";
+    public static final String CROMITE_PKG = "org.cromite.cromite";
     private static final String MEDIATEK_TV = "com.mediatek.wwtv.tvcenter";
 
     /**
@@ -53,7 +55,7 @@ public final class Catalog {
             {"manager", "Pokemon Mods", "gen1recomp++://launch?game=blue&launcher=1"},
     };
 
-    /** Browser-hosted games launched in the dedicated fullscreen {@code WebGameActivity}. */
+    /** Browser-hosted WebGPU/WASM games launched in Cromite when installed (fallback: {@code WebGameActivity}). */
     private static final String[][] WEB_GAMES = {
             {"nfsu2", "NFS Underground 2", "https://nfsu2.xyz", "games/nfsu2/base"},
             {"nfsu2mod", "NFS Underground 2 Modded", "https://nfsu2mod.xyz", "games/nfsu2/modded"},
@@ -71,8 +73,16 @@ public final class Catalog {
     private static final Set<String> VIDEO = new HashSet<>(Arrays.asList(
             "org.videolan.vlc", "org.xbmc.kodi", "com.plexapp.android", "org.jellyfin.androidtv",
             "tv.emby.embyatv", "com.mxtech.videoplayer.ad", "com.mxtech.videoplayer.pro", "is.xyz.mpv",
-            "com.sony.dtv.mediaplayer", "com.sony.dtv.photoviewer",
-            "io.gh.reisxd.tizentube.cobalt", "com.google.android.youtube.tv"));
+            "com.sony.dtv.mediaplayer", "com.sony.dtv.smartmediaapp",
+            "io.gh.reisxd.tizentube.cobalt", "com.google.android.youtube.tv", "com.google.android.youtube.tvunplugged",
+            "com.wbd.stream", "com.hbo.hbonow", "com.disney.disneyplus",
+            "com.apple.atve.sony.appletv", "com.apple.atve.androidtv.appletv",
+            "com.hulu.livingroomplus", "com.amazon.amazonvideo.livingroom",
+            "com.peacocktv.peacockandroid", "com.cbs.ott", "com.collegehumor.chdropout",
+            "com.espn.score_center", "com.nbaimd.gametime.nba2011", "com.nbcsports.apps.tv",
+            "air.com.vudu.air.DownloaderTablet", "com.moviesanywhere.goo", "com.google.android.videos",
+            "com.netflix.ninja", "com.tubitv", "tv.pluto.android", "com.crunchyroll.crunchyroid",
+            "com.fubo.firetv.screen", "tv.twitch.android.app", "com.sling"));
     private static final Set<String> GAME = new HashSet<>(Arrays.asList(
             "com.retroarch", "com.retroarch.aarch64", "org.ppsspp.ppsspp", "org.ppsspp.ppssppgold",
             "org.dolphinemu.dolphinemu", "xyz.aethersx2.android", "com.github.stenzek.duckstation",
@@ -114,6 +124,8 @@ public final class Catalog {
     public Intent liveTv;
     public String liveTvFallbackPkg;
     private final Context context;
+    private final Set<String> hiddenAtLoad = new HashSet<>();
+    private final Set<String> leanbackPackages = new HashSet<>();
 
     private Catalog(Context c) { context = c; }
 
@@ -131,6 +143,7 @@ public final class Catalog {
     // ---------------------------------------------------------------- apps
 
     private void loadApps(Set<String> hidden, AppHistory history) {
+        hiddenAtLoad.addAll(hidden);
         PackageManager pm = context.getPackageManager();
         Set<String> seen = new HashSet<>();
         Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
@@ -140,6 +153,7 @@ public final class Catalog {
                     || ai.packageName.equals(GEN1RECOMP_PKG)
                     || hidden.contains(ai.packageName)
                     || !seen.add(ai.packageName)) continue;
+            leanbackPackages.add(ai.packageName);
             App a = new App();
             a.pkg = ai.packageName;
             a.label = ri.loadLabel(pm).toString();
@@ -156,17 +170,20 @@ public final class Catalog {
             a.game = app.category == ApplicationInfo.CATEGORY_GAME
                     || (app.flags & ApplicationInfo.FLAG_IS_GAME) != 0;
             a.removable = (app.flags & ApplicationInfo.FLAG_SYSTEM) == 0;
-            a.kind = MUSIC.contains(a.pkg) ? Kind.MUSIC : a.game || GAME.contains(a.pkg) ? Kind.GAME
-                    : VIDEO.contains(a.pkg) ? Kind.VIDEO : Kind.APP;
+            a.kind = (MUSIC.contains(a.pkg) || app.category == ApplicationInfo.CATEGORY_AUDIO) ? Kind.MUSIC
+                    : (a.game || GAME.contains(a.pkg)) ? Kind.GAME
+                    : (VIDEO.contains(a.pkg) || app.category == ApplicationInfo.CATEGORY_VIDEO) ? Kind.VIDEO
+                    : Kind.APP;
             apps.add(a);
         }
         loadGen1RecompGames(pm, hidden, seen);
-        loadWebGames(hidden, seen);
+        loadWebGames(pm, hidden, seen);
         sortApps(history);
     }
 
-    private void loadWebGames(Set<String> hidden, Set<String> seen) {
-        String hostPkg = context.getPackageName();
+    private void loadWebGames(PackageManager pm, Set<String> hidden, Set<String> seen) {
+        boolean cromiteInstalled = isPackageInstalled(pm, CROMITE_PKG);
+        String hostPkg = cromiteInstalled ? CROMITE_PKG : context.getPackageName();
         for (String[] entry : WEB_GAMES) {
             String key = entry[0], label = entry[1], url = entry[2], artPrefix = entry[3];
             String syntheticPkg = hostPkg + ":" + key;
@@ -176,13 +193,29 @@ public final class Catalog {
             a.label = label;
             a.banner = loadAssetBitmap(artPrefix + "_banner.png");
             a.icon = loadAssetBitmap(artPrefix + "_icon.png");
-            a.intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                    .setClassName(hostPkg, hostPkg + ".WebGameActivity")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (cromiteInstalled) {
+                a.intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                        .setPackage(CROMITE_PKG)
+                        .putExtra(Browser.EXTRA_APPLICATION_ID, syntheticPkg)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            } else {
+                a.intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                        .setClassName(context.getPackageName(), context.getPackageName() + ".WebGameActivity")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
             a.game = true;
             a.removable = false;
             a.kind = Kind.GAME;
             apps.add(a);
+        }
+    }
+
+    private static boolean isPackageInstalled(PackageManager pm, String pkg) {
+        try {
+            pm.getApplicationInfo(pkg, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
         }
     }
 
@@ -267,6 +300,21 @@ public final class Catalog {
     public App app(String pkg) {
         for (App a : apps) if (a.pkg.equals(pkg)) return a;
         return null;
+    }
+
+    /** True when the TV's launchable packages changed since this catalog loaded (e.g. USB storage finished mounting). */
+    public boolean hasPackageChanges(Context c) {
+        PackageManager pm = c.getPackageManager();
+        Set<String> current = new HashSet<>();
+        Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+        for (ResolveInfo ri : pm.queryIntentActivities(q, 0)) {
+            String pkg = ri.activityInfo.packageName;
+            if (pkg.equals(c.getPackageName())
+                    || pkg.equals(GEN1RECOMP_PKG)
+                    || hiddenAtLoad.contains(pkg)) continue;
+            current.add(pkg);
+        }
+        return !current.equals(leanbackPackages);
     }
 
     // ---------------------------------------------------------------- inputs

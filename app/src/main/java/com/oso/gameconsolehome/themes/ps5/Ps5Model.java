@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import com.oso.gameconsolehome.core.AppHistory;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.HiddenApps;
+import com.oso.gameconsolehome.core.WatchNext;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -13,8 +14,8 @@ import java.util.List;
 
 /** What the PS5 home shows: the Games row and the Media row, each a list of tiles. */
 final class Ps5Model {
-    /** What a tile is: Explore, an app, an HDMI input, Live TV, or the row's library at its end. */
-    enum Kind { EXPLORE, APP, INPUT, LIVE_TV, LIBRARY }
+    /** What a tile is: Explore, Watch Next, an app, an HDMI input, Live TV, or the row's library at its end. */
+    enum Kind { EXPLORE, WATCH_NEXT, APP, INPUT, LIVE_TV, LIBRARY }
 
     static final class Item {
         final Kind kind;
@@ -42,7 +43,8 @@ final class Ps5Model {
         boolean opens() { return kind == Kind.APP || kind == Kind.INPUT || kind == Kind.LIVE_TV; }
     }
 
-    static final String EXPLORE_KEY = "explore", LIVE_TV_KEY = "live_tv", GAME_LIBRARY = "game_library", MEDIA_LIBRARY = "media_library";
+    static final String EXPLORE_KEY = "explore", WATCH_NEXT_KEY = "watch_next",
+            LIVE_TV_KEY = "live_tv", GAME_LIBRARY = "game_library", MEDIA_LIBRARY = "media_library";
 
     final List<Item> games = new ArrayList<>(), media = new ArrayList<>();
     /** Every app and input, for the libraries. */
@@ -54,7 +56,7 @@ final class Ps5Model {
      * Games: Explore, then the games and the HDMI inputs (usually consoles), then the Game Library. Media:
      * everything else and Live TV, then the Media Library. Each in the shared sort's order.
      */
-    static Ps5Model build(Catalog cat, HiddenApps hidden, AppHistory history, AppHistory.SortMode sort) {
+    static Ps5Model build(Catalog cat, HiddenApps hidden, AppHistory history, AppHistory.SortMode sort, WatchNext watchNext) {
         Ps5Model m = new Ps5Model();
         List<Item> games = new ArrayList<>(), media = new ArrayList<>();
         for (Catalog.App a : cat.apps) {
@@ -100,6 +102,11 @@ final class Ps5Model {
         m.games.add(new Item(Kind.EXPLORE, EXPLORE_KEY, "Explore"));
         m.games.addAll(games);
         m.games.add(new Item(Kind.LIBRARY, GAME_LIBRARY, "Game Library"));
+        if (watchNext != null && !watchNext.isEmpty()) {
+            Item wn = new Item(Kind.WATCH_NEXT, WATCH_NEXT_KEY, "Watch Next");
+            wn.badge = "UP NEXT";
+            m.media.add(wn);
+        }
         m.media.addAll(media);
         m.media.add(new Item(Kind.LIBRARY, MEDIA_LIBRARY, "Media Library"));
         return m;
@@ -109,7 +116,9 @@ final class Ps5Model {
         Comparator<Item> byName = (a, b) -> a.label.compareToIgnoreCase(b.label);
         switch (sort) {
             case MOST_OPENED:
-                return Comparator.<Item>comparingInt(i -> -i.opens).thenComparing(byName);
+                return Comparator.<Item>comparingInt(i -> -i.opens)
+                        .thenComparingLong(i -> -i.lastOpened)
+                        .thenComparing(byName);
             case ALPHABETICAL:
                 return byName;
             default:

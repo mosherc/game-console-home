@@ -9,6 +9,8 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 
+import com.oso.gameconsolehome.core.WatchNext;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -312,6 +314,157 @@ final class CrystalUi {
         drawBox(c, 3, slideY, w, h);
         drawText(c, text, 10, slideY + 5);
         c.restore();
+    }
+
+    /** Authentic GBC Pokemon Crystal Pokégear WATCH radio screen (160x144 or 320x180). */
+    void drawPokeGear(Canvas c, int screenW, int screenH, List<WatchNext.Item> items, int sel,
+                      int scrollTop, String filterLabel, WatchNext watchNext) {
+        boolean compact = screenW <= 160;
+        // Classic Crystal Pokégear blue-slate hardware screen
+        fillPaint.setColor(0xFF284878);
+        c.drawRect(0, 0, screenW, screenH, fillPaint);
+
+        // Top Pokégear tab bar (MAP | TEL | WATCH | CLK)
+        fillPaint.setColor(0xFF182848);
+        c.drawRect(0, 0, screenW, 18, fillPaint);
+        fillPaint.setColor(0xFFF8D048);
+        c.drawRect(0, 17, screenW, 19, fillPaint);
+
+        // Highlighted WATCH tab box
+        fillPaint.setColor(0xFFF8E890);
+        c.drawRect(4, 2, 62, 16, fillPaint);
+        drawText(c, "WATCH", 12, 5);
+
+        // Channel/filter pill
+        String ch = "<" + clipChars(filterLabel.toUpperCase(java.util.Locale.US), compact ? 7 : 12) + ">";
+        fillPaint.setColor(0xFFD8E8F8);
+        int chW = measureText(ch) + 6;
+        c.drawRect(66, 2, Math.min(screenW - 4, 66 + chW), 16, fillPaint);
+        drawText(c, ch, 69, 5);
+
+        if (!compact) {
+            String cnt = items.isEmpty() ? "0/0" : ((sel + 1) + "/" + items.size());
+            fillPaint.setColor(0xFFF8F8F8);
+            int cw = measureText(cnt) + 8;
+            c.drawRect(screenW - cw - 4, 2, screenW - 4, 16, fillPaint);
+            drawText(c, cnt, screenW - cw, 5);
+        }
+
+        if (compact) {
+            // 160x144 native GBC layout: Top tuned show box + bottom queue list
+            drawBox(c, 3, 21, screenW - 6, 54);
+            if (!items.isEmpty() && sel >= 0 && sel < items.size()) {
+                WatchNext.Item cur = items.get(sel);
+                int px = 8, py = 26, pw = 52, ph = 30;
+                fillPaint.setColor(0xFF181828);
+                c.drawRect(px - 1, py - 1, px + pw + 1, py + ph + 1, fillPaint);
+                Bitmap art = watchNext != null ? watchNext.art(cur) : null;
+                dstR.set(px, py, px + pw, py + ph);
+                if (art != null) {
+                    WatchNext.drawCover(c, art, dstR, bmpPaint);
+                } else {
+                    fillPaint.setColor(cur.accentColor());
+                    c.drawRect(dstR, fillPaint);
+                }
+                int tx = px + pw + 5;
+                int maxC = Math.max(1, (screenW - 8 - tx) / GLYPH_SZ);
+                drawText(c, clipChars(cur.title, maxC), tx, 27);
+                String meta = cur.appLabel.isEmpty() ? cur.typeLabel() : cur.appLabel;
+                drawText(c, clipChars(meta, maxC), tx, 38);
+                String sub = cur.subtitle();
+                if (!sub.isEmpty()) drawText(c, clipChars(sub, maxC), tx, 49);
+                float pct = cur.progress();
+                if (pct > 0f) {
+                    int bx = 8, by = 64, bw = screenW - 16;
+                    fillPaint.setColor(0xFF404858);
+                    c.drawRect(bx, by, bx + bw, by + 5, fillPaint);
+                    fillPaint.setColor(0xFF38B858);
+                    c.drawRect(bx + 1, by + 1, bx + 1 + Math.max(1, Math.round((bw - 2) * pct)), by + 4, fillPaint);
+                }
+            } else {
+                drawText(c, "NO SIGNAL", 42, 42);
+            }
+
+            drawBox(c, 3, 77, screenW - 6, 64);
+            int maxRows = 4, rowH = 13;
+            int end = Math.min(items.size(), scrollTop + maxRows);
+            for (int i = scrollTop; i < end; i++) {
+                WatchNext.Item it = items.get(i);
+                int ry = 82 + (i - scrollTop) * rowH;
+                boolean isSel = (i == sel);
+                if (isSel) {
+                    fillPaint.setColor(SEL_BG);
+                    c.drawRect(7, ry - 1, screenW - 7, ry + rowH - 2, fillPaint);
+                    drawGlyph(c, '\u25B6', 8, ry + 1);
+                }
+                int maxC = Math.max(1, (screenW - 26) / GLYPH_SZ);
+                drawText(c, clipChars(it.title, maxC), 18, ry + 1);
+            }
+            if (scrollTop > 0) drawGlyph(c, '^', screenW / 2 - 4, 78);
+            if (end < items.size()) drawGlyph(c, 'v', screenW / 2 - 4, 134);
+        } else {
+            // 320x180 widescreen GBC layout: Left tuned list + right radio preview card
+            int lx = 5, ly = 22, lw = 178, lh = 138;
+            drawBox(c, lx, ly, lw, lh);
+            int maxRows = 8, rowH = 15;
+            if (items.isEmpty()) {
+                drawText(c, "NO SIGNAL", lx + 12, ly + 14);
+            } else {
+                int end = Math.min(items.size(), scrollTop + maxRows);
+                for (int i = scrollTop; i < end; i++) {
+                    WatchNext.Item it = items.get(i);
+                    int ry = ly + 8 + (i - scrollTop) * rowH;
+                    boolean isSel = (i == sel);
+                    if (isSel) {
+                        fillPaint.setColor(SEL_BG);
+                        c.drawRect(lx + 4, ry, lx + lw - 4, ry + rowH - 1, fillPaint);
+                        drawGlyph(c, '\u25B6', lx + 6, ry + 3);
+                    }
+                    int maxC = Math.max(1, (lw - 24) / GLYPH_SZ);
+                    drawText(c, clipChars(it.title, maxC), lx + 16, ry + 3);
+                }
+                if (scrollTop > 0) drawGlyph(c, '^', lx + lw / 2 - 4, ly + 1);
+                if (end < items.size()) drawGlyph(c, 'v', lx + lw / 2 - 4, ly + lh - 9);
+            }
+
+            int rx = 187, ry = 22, rw = screenW - rx - 5, rh = 138;
+            drawBox(c, rx, ry, rw, rh);
+            if (!items.isEmpty() && sel >= 0 && sel < items.size()) {
+                WatchNext.Item cur = items.get(sel);
+                int px = rx + 8, py = ry + 8, pw = rw - 16, ph = 62;
+                fillPaint.setColor(0xFF181828);
+                c.drawRect(px - 1, py - 1, px + pw + 1, py + ph + 1, fillPaint);
+                Bitmap art = watchNext != null ? watchNext.art(cur) : null;
+                dstR.set(px, py, px + pw, py + ph);
+                if (art != null) {
+                    WatchNext.drawCover(c, art, dstR, bmpPaint);
+                } else {
+                    fillPaint.setColor(cur.accentColor());
+                    c.drawRect(dstR, fillPaint);
+                }
+                int maxC = Math.max(1, pw / GLYPH_SZ);
+                drawText(c, clipChars(cur.title, maxC), px, py + ph + 6);
+                if (!cur.appLabel.isEmpty()) {
+                    drawText(c, clipChars(cur.appLabel, maxC), px, py + ph + 18);
+                }
+                String sub = cur.subtitle();
+                if (!sub.isEmpty()) {
+                    drawText(c, clipChars(sub, maxC), px, py + ph + 30);
+                }
+                float pct = cur.progress();
+                if (pct > 0f) {
+                    int bx = px, by = ry + rh - 14, bw = pw;
+                    fillPaint.setColor(0xFF404858);
+                    c.drawRect(bx, by, bx + bw, by + 6, fillPaint);
+                    fillPaint.setColor(0xFF38B858);
+                    c.drawRect(bx + 1, by + 1, bx + 1 + Math.max(1, Math.round((bw - 2) * pct)), by + 5, fillPaint);
+                }
+            }
+
+            // Bottom hint box
+            drawBox(c, 5, screenH - 18, screenW - 10, 16);
+            drawText(c, "OK:PLAY  L/R:APP  B:BACK", 14, screenH - 14);
+        }
     }
 
     void drawHintPill(Canvas c, int screenW, int screenH, String hint) {

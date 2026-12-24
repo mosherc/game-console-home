@@ -9,6 +9,7 @@ import android.view.KeyEvent;
 import android.view.View;
 
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,12 +59,12 @@ final class Ps5View extends View {
     final Tween curtain = new Tween();
 
     Ps5View(Context c, Listener l, Home.Listener homeListener, Settings.Listener settingsListener, Library.Listener libraryListener,
-            ControlCenter.Listener controlListener) {
+            ControlCenter.Listener controlListener, WatchNext watchNext) {
         super(c);
         listener = l;
         Ps5Type type = new Ps5Type(c.getAssets());
         boot = new Boot(c.getAssets(), type);
-        home = new Home(c, type, ui, worker, this::invalidate, homeListener);
+        home = new Home(c, type, ui, worker, this::invalidate, homeListener, watchNext);
         settings = new Settings(type, ui, settingsListener);
         library = new Library(type, ui, home.tiles(), libraryListener);
         controlCenter = new ControlCenter(type, ui, home.tiles(), controlListener);

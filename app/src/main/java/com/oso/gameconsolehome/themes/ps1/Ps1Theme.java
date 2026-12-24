@@ -22,6 +22,7 @@ import com.oso.gameconsolehome.core.Music;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.themes.ps1.Ps1Model.App;
 
 import android.provider.Settings;
@@ -129,16 +130,46 @@ public final class Ps1Theme implements Theme {
                 case MapPage.LICENSE: view.go(new LicensePage(view, license)); break;
                 case MapPage.MACHINE_TEST: view.go(new MachineTestPage(view)); break;
                 case MapPage.CAR_WASH: view.go(new CarWashPage(view)); break;
+                case MapPage.VIDEO_SHOP: openVideoShop(); break;
                 case MapPage.LOAD_SAVE: home.open(HomePage.LOAD_SAVE); break;
                 default: break;
             }
         }
     };
 
-    /** My Home's three: every app, the console's themes, the hidden apps. */
+    private void openVideoShop() {
+        WatchNext wn = host.watchNext();
+        List<ListPage.Row> rows = new ArrayList<>();
+        if (wn != null) {
+            for (WatchNext.Item item : wn.all()) {
+                rows.add(ListPage.row(item.title, item.appAndMeta(),
+                        () -> launch(item.launchIntent(host.catalog()), item.packageName)));
+            }
+        }
+        view.go(new ListPage(view, "VIDEO SHOP", "UP NEXT", "UP NEXT", rows, R.raw.gt_home));
+    }
+
+    /** My Home's three: every app (plus Watch Next entries), the console's themes, the hidden apps. */
     private final HomePage.Opener home = which -> {
         if (which == HomePage.GARAGE) {
-            LineUpPage garage = new LineUpPage(view, "MY HOME", "GARAGE", data.apps, R.raw.gt_home, false);
+            List<App> garageList = new ArrayList<>();
+            WatchNext wn = host.watchNext();
+            if (wn != null) {
+                for (WatchNext.Item item : wn.all()) {
+                    App entry = new App(item.packageName, item.title);
+                    entry.kind = "UP NEXT";
+                    entry.intent = item.launchIntent(host.catalog());
+                    Catalog.App src = host.catalog().app(item.packageName);
+                    if (src != null) {
+                        entry.banner = src.banner;
+                        entry.icon = src.icon;
+                    }
+                    entry.watchNext = item;
+                    garageList.add(entry);
+                }
+            }
+            garageList.addAll(data.apps);
+            LineUpPage garage = new LineUpPage(view, "MY HOME", "GARAGE", garageList, R.raw.gt_home, false);
             garage.heading = "GARAGE";
             view.go(garage);
         } else if (which == HomePage.LOAD_SAVE) {
@@ -288,6 +319,8 @@ public final class Ps1Theme implements Theme {
         data.liveTvFallbackPkg = cat.liveTvFallbackPkg;
         data.freeMb = freeMb();
         data.lastApp = lastApp();
+        data.watchNext = host.watchNext();
+        data.catalog = cat;
     }
 
     private static String kind(Catalog.Kind k) {

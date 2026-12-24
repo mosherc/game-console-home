@@ -23,6 +23,7 @@ import com.oso.gameconsolehome.core.IntroVideo;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.xbox.Gamer;
 
 import java.util.ArrayList;
@@ -99,7 +100,7 @@ public final class NxeTheme implements Theme {
             @Override public void onNotify() { sfx.play(notifySound); }
 
             @Override public void onAvatar(float a, float x, float y, float w, float h) { placeAvatar(a, x, y, w, h); }
-        });
+        }, host.watchNext());
         root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         avatar = new AvatarView(ctx, "xbox/avatar/avatar.glb", "standing", "Warhorse");
         avatar.setVisibility(View.INVISIBLE);
@@ -150,11 +151,36 @@ public final class NxeTheme implements Theme {
         List<Channel> l = new ArrayList<>();
         l.add(insideXbox());
         l.add(friends());
-        l.add(marketplace("video", "Video Marketplace", s.video));
+        WatchNext wn = host.watchNext();
+        List<WatchNext.Item> queue = wn != null ? wn.all() : java.util.Collections.emptyList();
+        if (!queue.isEmpty()) {
+            // Dedicated 'Up Next' channel replaces Video Marketplace to avoid duplication
+            l.add(upNextChannel(queue));
+        } else {
+            l.add(marketplace("video", "Video Marketplace", s.video));
+        }
         l.add(marketplace("games", "Game Marketplace", s.games));
         l.add(myXbox(s));
         channels = l;
         view.setChannels(l, HOME);
+    }
+
+    private Channel upNextChannel(List<WatchNext.Item> queue) {
+        Channel c = new Channel("upnext", "Up Next");
+        for (WatchNext.Item item : queue) c.add(watchNextPane(item));
+        return c;
+    }
+
+    private Pane watchNextPane(WatchNext.Item item) {
+        Pane p = new Pane(Pane.Kind.ART, item.title);
+        p.watchNext = item;
+        p.icon = "video";
+        String meta = item.appAndMeta();
+        p.subtitle = meta.isEmpty() ? item.typeLabel() : meta;
+        Intent intent = item.launchIntent(host.catalog());
+        String pkg = item.packageName;
+        p.action = () -> launch(intent, pkg, pkg);
+        return p;
     }
 
     private Channel insideXbox() {
@@ -326,6 +352,11 @@ public final class NxeTheme implements Theme {
         p.art = a.banner != null ? a.banner : a.icon;
         p.pkg = a.pkg;
         p.removable = a.removable;
+        WatchNext wn = host.watchNext();
+        if (wn != null) {
+            List<WatchNext.Item> q = wn.forPackage(a.pkg);
+            if (!q.isEmpty()) p.subtitle = q.size() + " up next";
+        }
         p.action = () -> launch(a.intent, null, a.pkg);
         return p;
     }
@@ -365,13 +396,18 @@ public final class NxeTheme implements Theme {
 
     private void notice(String line1, String line2) { view.notify(line1, line2, false); }
 
-    /** Menu (or holding A) on an app: Information, Delete, Hide, as panes of their own. */
+    /** Y / X / Menu (or holding A) on an app: authentic 2008 NXE Details card with Up Next queue + actions. */
     private void options(Pane app) {
+        if (app == null || app.pkg == null) return;
         String title = app.title;
-        List<Pane> l = new ArrayList<>();
+        List<NxeView.DetailAction> actions = new ArrayList<>();
+        actions.add(new NxeView.DetailAction("Open " + title, () -> {
+            view.closeDetails(false);
+            if (app.action != null) app.action.run();
+        }));
         for (String choice : AppActions.choices(app.removable)) {
-            l.add(green(choice, "preferences", () -> {
-                view.closeLibrary(channels);
+            actions.add(new NxeView.DetailAction(choice, () -> {
+                view.closeDetails(false);
                 AppActions.run(choice, app.pkg, title, host, new AppActions.Feedback() {
                     @Override public void say(String text) { notice(text, null); }
 
@@ -379,8 +415,13 @@ public final class NxeTheme implements Theme {
                 });
             }));
         }
-        if (view.inLibrary()) view.closeLibrary(channels);
-        openLibrary(title, l);
+        WatchNext wn = host.watchNext();
+        List<WatchNext.Item> queue = wn != null ? wn.forPackage(app.pkg) : java.util.Collections.emptyList();
+        sfx.play(libraryOpen);
+        view.openDetails(app, actions, queue, item -> {
+            view.closeDetails(false);
+            launch(item.launchIntent(host.catalog()), item.packageName, item.packageName);
+        });
     }
 
     /** Fade to black, then start it; apps go to the tray. */

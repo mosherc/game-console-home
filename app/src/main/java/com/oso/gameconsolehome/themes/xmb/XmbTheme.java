@@ -21,6 +21,7 @@ import com.oso.gameconsolehome.core.HoverMusic;
 import com.oso.gameconsolehome.core.Idle;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
+import com.oso.gameconsolehome.core.WatchNext;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -95,7 +96,7 @@ public final class XmbTheme implements Theme {
             @Override public void onBack(boolean handled) { if (handled) sfx.back(); }
 
             @Override public Xmb.Item onOptions(Xmb.Item it) { return optionsFor(it); }
-        });
+        }, host.watchNext());
         root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         sfx = new Sfx(ctx, R.raw.xmb_cursor, R.raw.xmb_enter, R.raw.xmb_back, R.raw.xmb_coldboot);
         music = new HoverMusic(ctx);
@@ -130,6 +131,18 @@ public final class XmbTheme implements Theme {
         Xmb.Column tv = new Xmb.Column("tvvideo", "TV/Video Services", "icons/icon_tv.png");
         Xmb.Column game = new Xmb.Column("game", "Game", "icons/icon_game.png");
         tv.wideRows = game.wideRows = true;
+
+        WatchNext wn = host.watchNext();
+        List<WatchNext.Item> queue = wn != null ? wn.all() : java.util.Collections.emptyList();
+        Xmb.Column watchNextCol = null;
+        if (!queue.isEmpty()) {
+            // Dedicated Watch Next category column with its own resume/play icon
+            watchNextCol = new Xmb.Column("watchnext", "Watch Next", "builtin:watchnext");
+            watchNextCol.wideRows = true;
+            for (WatchNext.Item item : queue) {
+                watchNextCol.items.add(makeWatchNextItem(item, cat));
+            }
+        }
 
         if (cat.liveTv != null) {
             Xmb.Item live = new Xmb.Item("Live TV", "icons/icon_tv.png");
@@ -171,6 +184,7 @@ public final class XmbTheme implements Theme {
         music.wideRows = allWide(music);
         video.wideRows = allWide(video);
         cols.add(music);
+        if (watchNextCol != null) cols.add(watchNextCol);
         cols.add(video);
         cols.add(tv);
         cols.add(game);
@@ -205,18 +219,44 @@ public final class XmbTheme implements Theme {
         view.setColumns(cols, start);
     }
 
-    /** The Triangle menu for a row: apps get Information and Hide. */
+    private Xmb.Item makeWatchNextItem(WatchNext.Item item, Catalog cat) {
+        Xmb.Item it = new Xmb.Item(item.title, "icons/icon_video.png");
+        it.sub = item.appAndMeta();
+        it.wide = true;
+        it.watchNext = item;
+        Intent intent = item.launchIntent(cat);
+        String pkg = item.packageName;
+        it.action = () -> launch(intent, pkg);
+        return it;
+    }
+
+    /** The Triangle menu for a row: apps get Resume (if queued), Information and Hide. */
     private Xmb.Item optionsFor(Xmb.Item it) {
         if (it.pkg == null) return null;
         String pkg = it.pkg;
+        WatchNext wn = host.watchNext();
+        List<WatchNext.Item> appQueue = wn != null ? wn.forPackage(pkg) : java.util.Collections.emptyList();
         Xmb.Item o = new Xmb.Item(it.title, null);
-        String[] choices = AppActions.choices(it.removable);
+        String[] base = AppActions.choices(it.removable);
+        int extra = Math.min(3, appQueue.size());
+        String[] choices = new String[extra + base.length];
+        for (int i = 0; i < extra; i++) {
+            choices[i] = "Resume: " + appQueue.get(i).title;
+        }
+        System.arraycopy(base, 0, choices, extra, base.length);
         o.options = () -> choices;
-        o.pick = i -> AppActions.run(choices[i], pkg, it.title, host, new AppActions.Feedback() {
-            @Override public void say(String text) { view.notify(text); }
+        o.pick = i -> {
+            if (i < extra) {
+                WatchNext.Item target = appQueue.get(i);
+                launch(target.launchIntent(host.catalog()), target.packageName);
+                return;
+            }
+            AppActions.run(base[i - extra], pkg, it.title, host, new AppActions.Feedback() {
+                @Override public void say(String text) { view.notify(text); }
 
-            @Override public void changed() { view.post(XmbTheme.this::rebuild); }
-        });
+                @Override public void changed() { view.post(XmbTheme.this::rebuild); }
+            });
+        };
         return o;
     }
 

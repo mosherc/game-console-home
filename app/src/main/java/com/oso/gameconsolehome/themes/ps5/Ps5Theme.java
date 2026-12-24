@@ -19,6 +19,7 @@ import com.oso.gameconsolehome.core.Music;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 
 import java.util.List;
 
@@ -70,14 +71,14 @@ public final class Ps5Theme implements Theme {
         music = new Music(c, MUSIC_VOLUME, 2500);
         music.setEnabled(prefs.getBoolean(MUSIC_ON, true));
         history = new AppHistory(c);
-        view = new Ps5View(c, this::endIntro, homeListener, settingsListener, libraryListener, controlListener);
+        view = new Ps5View(c, this::endIntro, homeListener, settingsListener, libraryListener, controlListener, host.watchNext());
         rebuild();
         return view;
     }
 
     private void rebuild() {
         if (view == null || host == null) return;
-        view.setModel(Ps5Model.build(host.catalog(), host.hiddenApps(), history, host.appSort()), host.appSort().label);
+        view.setModel(Ps5Model.build(host.catalog(), host.hiddenApps(), history, host.appSort(), host.watchNext()), host.appSort().label);
     }
 
     private void sound(Home.Sound s) {
@@ -101,6 +102,12 @@ public final class Ps5Theme implements Theme {
         public void open(Ps5Model.Item it) {
             if (it.opens()) launch(it);
             else if (it.kind == Ps5Model.Kind.LIBRARY) view.openLibrary(it.key.equals(Ps5Model.GAME_LIBRARY));
+        }
+
+        @Override
+        public void openWatchNext(WatchNext.Item item) {
+            if (item == null) return;
+            launchIntent(item.launchIntent(host.catalog()), item.packageName, item.title);
         }
 
         @Override
@@ -255,15 +262,20 @@ public final class Ps5Theme implements Theme {
     /** The screen goes to black, then it starts. */
     private void launch(Ps5Model.Item it) {
         if (launching || it.intent == null) return;
-        launching = true;
         // the launcher records the apps it opens; inputs and Live TV are this theme's to remember
         if (it.kind == Ps5Model.Kind.INPUT || it.kind == Ps5Model.Kind.LIVE_TV) history.opened(it.key);
+        launchIntent(it.intent, it.pkg, it.label);
+    }
+
+    private void launchIntent(Intent intent, String fallbackPkg, String label) {
+        if (launching || intent == null) return;
+        launching = true;
         curtain(1, 450, Tween.EASE);
         main.postDelayed(() -> {
             launching = false;
-            if (!host.launch(it.intent, it.pkg)) {
+            if (!host.launch(intent, fallbackPkg)) {
                 curtain(0, 300, new LinearInterpolator());
-                say(it.label + " can't be opened.");
+                say(label + " can't be opened.");
             }
         }, 480);
     }

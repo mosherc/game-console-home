@@ -6,7 +6,10 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.database.ContentObserver;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.view.KeyEvent;
 import android.widget.FrameLayout;
@@ -22,6 +25,7 @@ import com.oso.gameconsolehome.core.KeyboardHelp;
 import com.oso.gameconsolehome.core.KeyboardInput;
 import com.oso.gameconsolehome.core.Session;
 import com.oso.gameconsolehome.core.Theme;
+import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.xbox.Gamer;
 import com.oso.gameconsolehome.xbox.XboxLive;
 import com.oso.gameconsolehome.themes.gba.GbaTheme;
@@ -77,10 +81,18 @@ public class MainActivity extends Activity implements Theme.Host {
     private KeyboardHelp keyboardHelp;
     private AppHistory appHistory;
     private Catalog catalog;
+    private WatchNext watchNext;
     private Session session;
     private HiddenApps hidden;
     private Theme theme;
-    private boolean started, launchedApp, catalogReordered;
+    private boolean started, launchedApp, catalogReordered, watchNextObserverRegistered;
+
+    private final ContentObserver watchNextObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
+        @Override
+        public void onChange(boolean selfChange) {
+            refreshWatchNext();
+        }
+    };
 
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         @Override
@@ -93,15 +105,26 @@ public class MainActivity extends Activity implements Theme.Host {
             if (!started) return;
             if (fresh) {
                 refreshXboxProfile();
+                refreshWatchNext();
                 ensureTheme();
                 if (session.takeIntro()) theme.playIntro(); else theme.onScreenOn();
             } else {
+                refreshWatchNext();
                 theme.onScreenOn();
             }
         }
     };
 
     private final BroadcastReceiver packageReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            loadCatalog();
+            if (theme != null) theme.onCatalogChanged();
+        }
+    };
+
+    /** Apps moved to adopted USB storage appear via this broadcast once the drive finishes mounting at boot. */
+    private final BroadcastReceiver externalAppsReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
             loadCatalog();
@@ -122,6 +145,9 @@ public class MainActivity extends Activity implements Theme.Host {
         appHistory = new AppHistory(this);
         Gamer.load(this);
         loadCatalog();
+        watchNext = new WatchNext(this);
+        watchNext.setArtListener(this::invalidateActiveView);
+        registerWatchNextObserver();
         List<String> rotation = new ArrayList<>();
         for (String[] t : THEMES) rotation.add(t[0]);
         session = new Session(this, rotation);
@@ -133,8 +159,42 @@ public class MainActivity extends Activity implements Theme.Host {
         pk.addAction(Intent.ACTION_PACKAGE_CHANGED);
         pk.addDataScheme("package");
         ContextCompat.registerReceiver(this, packageReceiver, pk, ContextCompat.RECEIVER_NOT_EXPORTED);
+        IntentFilter ext = new IntentFilter(Intent.ACTION_EXTERNAL_APPLICATIONS_AVAILABLE);
+        ext.addAction(Intent.ACTION_EXTERNAL_APPLICATIONS_UNAVAILABLE);
+        ContextCompat.registerReceiver(this, externalAppsReceiver, ext, ContextCompat.RECEIVER_NOT_EXPORTED);
         ensureTheme();
         refreshXboxProfile();
+        refreshWatchNext();
+    }
+
+    private void registerWatchNextObserver() {
+        try {
+            getContentResolver().registerContentObserver(WatchNext.URI_WATCH_NEXT, true, watchNextObserver);
+            watchNextObserverRegistered = true;
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void invalidateActiveView() {
+        if (frame != null) invalidateTree(frame);
+    }
+
+    private static void invalidateTree(android.view.View v) {
+        v.invalidate();
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup vg = (android.view.ViewGroup) v;
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                invalidateTree(vg.getChildAt(i));
+            }
+        }
+    }
+
+    private void refreshWatchNext() {
+        if (watchNext == null) return;
+        watchNext.refresh(catalog, () -> {
+            if (theme != null) theme.onWatchNextChanged();
+            invalidateActiveView();
+        });
     }
 
     /** Once a TV session (and at launch): the real Xbox profile, if there's a key for it. */
@@ -177,11 +237,16 @@ public class MainActivity extends Activity implements Theme.Host {
         super.onStart();
         PowerManager pm = getSystemService(PowerManager.class);
         session.catchUp(pm == null || pm.isInteractive());
+        if (catalog.hasPackageChanges(this)) {
+            loadCatalog();
+            catalogReordered = true;
+        }
         boolean recreated = ensureTheme();
         boolean reordered = catalogReordered;
         catalogReordered = false;
         started = true;
         if (reordered && !recreated) theme.onCatalogChanged();
+        refreshWatchNext();
         theme.onShown(launchedApp);
         launchedApp = false;
         if (session.takeIntro()) theme.playIntro();
@@ -197,6 +262,12 @@ public class MainActivity extends Activity implements Theme.Host {
         super.onNewIntent(intent);
         if (!debuggable() || theme == null) return;
         String id = intent.getStringExtra("theme");
+        if (intent.hasExtra("watch_next_demo")) {
+            watchNext.setDemoMode(intent.getBooleanExtra("watch_next_demo", false), catalog, () -> {
+                if (theme != null) theme.onWatchNextChanged();
+                if (frame != null) frame.invalidate();
+            });
+        }
         if (id != null) switchTheme(id);
         else if (intent.getBooleanExtra("intro", false)) theme.playIntro();
     }
@@ -216,6 +287,11 @@ public class MainActivity extends Activity implements Theme.Host {
     protected void onDestroy() {
         unregisterReceiver(screenReceiver);
         unregisterReceiver(packageReceiver);
+        unregisterReceiver(externalAppsReceiver);
+        if (watchNextObserverRegistered) {
+            getContentResolver().unregisterContentObserver(watchNextObserver);
+            watchNextObserverRegistered = false;
+        }
         if (theme != null) theme.onDestroy();
         super.onDestroy();
     }
@@ -257,6 +333,8 @@ public class MainActivity extends Activity implements Theme.Host {
     @Override public Context context() { return this; }
 
     @Override public Catalog catalog() { return catalog; }
+
+    @Override public WatchNext watchNext() { return watchNext; }
 
     @Override public HiddenApps hiddenApps() { return hidden; }
 

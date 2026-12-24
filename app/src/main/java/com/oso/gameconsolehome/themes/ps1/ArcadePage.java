@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.view.KeyEvent;
 
 import com.oso.gameconsolehome.R;
+import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.themes.ps1.Ps1Model.App;
 
 import java.util.ArrayList;
@@ -39,6 +40,11 @@ final class ArcadePage implements Page {
     ArcadePage(Nav nav) {
         this.nav = nav;
         bg = nav.gt().image("ps1/qa_menu_bg.webp");
+        at = hasContinue() ? -1 : 0;
+    }
+
+    private boolean hasContinue() {
+        return nav.data().watchNext != null && !nav.data().watchNext.isEmpty();
     }
 
     @Override public int music() { return R.raw.gt_arcade; }
@@ -59,12 +65,27 @@ final class ArcadePage implements Page {
         }
         PixelText px = nav.gt().pixel;
         px.begin();
+        boolean cont = hasContinue();
+        float[] ys = cont ? new float[] {248, 310, 372, 434, 496, 558} : ROW_Y;
+        float rowSize = cont ? 22f : 25f;
+        if (cont && chosenAt < 0) {
+            WatchNext.Item top = nav.data().watchNext.all().get(0);
+            boolean sel = at == -1;
+            fill.setColor(Color.rgb(235, 196, 62));
+            c.drawRect(SQUARE_L, 166, SQUARE_R, 204, fill);
+            int v = sel ? pulse(now) : LIT;
+            String bannerText = "Continue: " + top.title;
+            if (bannerText.length() > 26) bannerText = bannerText.substring(0, 25) + ".";
+            px.text(bannerText, WORDS_X, 208, 20f, 1.1f,
+                    Color.rgb(v, sel ? v : Math.round(v * 0.92f), sel ? Math.round(v * 0.65f) : v),
+                    Color.rgb(16, 16, 16), Paint.Align.CENTER);
+        }
         for (int i = 0; i < ROWS.length; i++) {
             if (i >= ROWS.length - gone) continue;
             fill.setColor(SQUARES[i]);
-            c.drawRect(SQUARE_L, ROW_Y[i] - 20, SQUARE_R, ROW_Y[i] + 20, fill);
+            c.drawRect(SQUARE_L, ys[i] - 20, SQUARE_R, ys[i] + 20, fill);
             int v = i == at && chosenAt < 0 ? pulse(now) : LIT;
-            px.text(ROWS[i], WORDS_X, ROW_Y[i] + 25, 25, 1.32f, Color.rgb(v, v, v), Color.rgb(16, 16, 16), Paint.Align.CENTER);
+            px.text(ROWS[i], WORDS_X, ys[i] + (cont ? 22 : 25), rowSize, 1.32f, Color.rgb(v, v, v), Color.rgb(16, 16, 16), Paint.Align.CENTER);
         }
         px.end(c);
     }
@@ -78,9 +99,10 @@ final class ArcadePage implements Page {
     @Override
     public boolean key(int code, long now) {
         if (chosenAt >= 0) return true;
+        int minAt = hasContinue() ? -1 : 0;
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_UP:
-                if (at > 0) {
+                if (at > minAt) {
                     at--;
                     nav.sound(CURSOR);
                 }
@@ -95,7 +117,12 @@ final class ArcadePage implements Page {
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_BUTTON_A:
                 nav.sound(CONFIRM);
-                chosenAt = now;
+                if (at == -1 && hasContinue()) {
+                    WatchNext.Item top = nav.data().watchNext.all().get(0);
+                    nav.launch(top.launchIntent(nav.data().catalog), top.packageName);
+                } else {
+                    chosenAt = now;
+                }
                 return true;
             default:
                 return false;

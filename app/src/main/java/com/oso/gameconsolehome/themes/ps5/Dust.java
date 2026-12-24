@@ -1,12 +1,13 @@
 package com.oso.gameconsolehome.themes.ps5;
 
 import android.graphics.Bitmap;
-import android.graphics.BlendMode;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.LightingColorFilter;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
 
 import java.util.ArrayList;
@@ -39,7 +40,7 @@ final class Dust {
 
     Dust(long seed) {
         random = new Random(seed);
-        paint.setBlendMode(BlendMode.PLUS);
+        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
     }
 
     /** Where specks are put, as a fraction of the screen: x and y from 0 to 1. */

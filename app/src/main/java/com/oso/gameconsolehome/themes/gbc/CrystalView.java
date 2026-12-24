@@ -23,6 +23,7 @@ import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.themes.gbc.CrystalUi.MenuItem;
 import com.oso.gameconsolehome.themes.gbc.GoldenrodMap.MapId;
 import com.oso.gameconsolehome.themes.gbc.GoldenrodMap.Npc;
@@ -52,7 +53,7 @@ final class CrystalView extends View {
         void onMusicStateChanged(MapId map, boolean onBike, boolean ridingTrain);
     }
 
-    private enum UiMode { WORLD, DIALOGUE, MENU, TRAIN_RIDE }
+    private enum UiMode { WORLD, DIALOGUE, MENU, TRAIN_RIDE, POKEGEAR }
     private enum MenuKind { START, CATALOG, ACTION_SUBMENU }
 
     private static final class IntentPayload {
@@ -196,6 +197,15 @@ final class CrystalView extends View {
     private boolean catalogFromStart;
     private int savedStartSel;
     private boolean longPressHandled;
+
+    // Pokégear WATCH radio screen state
+    private final List<String> gearFilterPkgs = new ArrayList<>();
+    private final List<String> gearFilterLabels = new ArrayList<>();
+    private List<WatchNext.Item> gearItems = new ArrayList<>();
+    private int gearFilterIdx = 0;
+    private int gearSel = 0;
+    private int gearScroll = 0;
+    private boolean gearFromStart = false;
 
     final Tween curtain = new Tween();
     private final List<Object> drawSorted = new ArrayList<>();
@@ -570,6 +580,10 @@ final class CrystalView extends View {
             ui.drawDialogue(c, sw, sh, page, revealed, revealed >= totalChars, now);
         } else if (uiMode == UiMode.MENU) {
             ui.drawMenu(c, sw, sh, menuTitle, menuItems, menuSel, menuScroll, menuWide, menuFooter);
+        } else if (uiMode == UiMode.POKEGEAR) {
+            String filt = gearFilterIdx >= 0 && gearFilterIdx < gearFilterLabels.size()
+                    ? gearFilterLabels.get(gearFilterIdx) : "ALL";
+            ui.drawPokeGear(c, sw, sh, gearItems, gearSel, gearScroll, filt, host.watchNext());
         } else {
             ui.drawHintPill(c, sw, sh, computeContextHint(sw));
         }
@@ -814,6 +828,10 @@ final class CrystalView extends View {
 
         if (uiMode == UiMode.MENU) {
             return handleMenuKey(e);
+        }
+
+        if (uiMode == UiMode.POKEGEAR) {
+            return handlePokeGearKey(e);
         }
 
         // WORLD mode
@@ -1186,6 +1204,10 @@ final class CrystalView extends View {
         menuWide = false;
         menuFooter = "OK: Open   Back: Close";
         List<MenuItem> items = new ArrayList<>();
+        WatchNext wn = host.watchNext();
+        if (wn != null && !wn.isEmpty()) {
+            items.add(new MenuItem("POKEGEAR", String.valueOf(wn.all().size()), null, new SpecialPayload("open_pokegear")));
+        }
         items.add(new MenuItem("THEMES", "", null, Role.THEMES));
         items.add(new MenuItem("APPS", "", null, Role.APPS));
         items.add(new MenuItem("GAMES", "", null, Role.GAMES));
@@ -1235,6 +1257,9 @@ final class CrystalView extends View {
                 break;
             case MEDIA:
                 menuTitle = "MEDIA & TV";
+                if (host.watchNext() != null && !host.watchNext().isEmpty()) {
+                    items.add(new MenuItem("Pokegear: Watch", String.valueOf(host.watchNext().all().size()), null, new SpecialPayload("open_pokegear")));
+                }
                 if (cat.liveTv != null) {
                     items.add(new MenuItem("Live TV", "LIVE", null, new IntentPayload(cat.liveTv, cat.liveTvFallbackPkg)));
                 }
@@ -1325,6 +1350,13 @@ final class CrystalView extends View {
 
         List<MenuItem> items = new ArrayList<>();
         items.add(new MenuItem("OPEN", "", app.icon, app));
+        WatchNext wn = host.watchNext();
+        if (wn != null) {
+            List<WatchNext.Item> q = wn.forPackage(app.pkg);
+            if (!q.isEmpty()) {
+                items.add(new MenuItem("UP NEXT (" + q.size() + ")", "", null, new SpecialPayload("pokegear_pkg:" + app.pkg)));
+            }
+        }
         for (String ch : AppActions.choices(app.removable)) {
             items.add(new MenuItem(ch.toUpperCase(Locale.US), "", null, new ActionPayload(ch, app)));
         }
@@ -1478,7 +1510,121 @@ final class CrystalView extends View {
         }
     }
 
+    private void openPokeGear(String filterPkg, boolean fromStart) {
+        WatchNext wn = host.watchNext();
+        if (wn == null || wn.isEmpty()) {
+            startDialogue("No shows are in Watch Next yet.", null);
+            return;
+        }
+        heldDir = -1;
+        gearFromStart = fromStart;
+        gearFilterPkgs.clear();
+        gearFilterLabels.clear();
+        gearFilterPkgs.add("");
+        gearFilterLabels.add("ALL");
+        Catalog cat = host.catalog();
+        for (Catalog.App a : cat.apps) {
+            if (host.hiddenApps().contains(a.pkg)) continue;
+            if (!wn.forPackage(a.pkg).isEmpty()) {
+                gearFilterPkgs.add(a.pkg);
+                gearFilterLabels.add(a.label);
+            }
+        }
+        gearFilterIdx = 0;
+        if (filterPkg != null && !filterPkg.isEmpty()) {
+            String real = Catalog.realPackage(filterPkg);
+            for (int i = 1; i < gearFilterPkgs.size(); i++) {
+                if (Catalog.realPackage(gearFilterPkgs.get(i)).equals(real)) {
+                    gearFilterIdx = i;
+                    break;
+                }
+            }
+        }
+        refreshPokeGearItems();
+        sfx.start();
+        uiMode = UiMode.POKEGEAR;
+        invalidate();
+    }
+
+    private void refreshPokeGearItems() {
+        WatchNext wn = host.watchNext();
+        if (wn == null) {
+            gearItems = new ArrayList<>();
+        } else if (gearFilterIdx <= 0 || gearFilterIdx >= gearFilterPkgs.size()) {
+            gearItems = new ArrayList<>(wn.all());
+        } else {
+            gearItems = new ArrayList<>(wn.forPackage(gearFilterPkgs.get(gearFilterIdx)));
+        }
+        gearSel = 0;
+        gearScroll = 0;
+    }
+
+    private boolean handlePokeGearKey(KeyEvent e) {
+        int k = e.getKeyCode();
+        int dir = dirFromKey(k);
+        if (dir == GoldenrodMap.DIR_UP && !gearItems.isEmpty()) {
+            gearSel = (gearSel - 1 + gearItems.size()) % gearItems.size();
+            clampPokeGearScroll();
+            sfx.blip();
+            invalidate();
+            return true;
+        }
+        if (dir == GoldenrodMap.DIR_DOWN && !gearItems.isEmpty()) {
+            gearSel = (gearSel + 1) % gearItems.size();
+            clampPokeGearScroll();
+            sfx.blip();
+            invalidate();
+            return true;
+        }
+        if ((dir == GoldenrodMap.DIR_LEFT || dir == GoldenrodMap.DIR_RIGHT) && gearFilterPkgs.size() > 1) {
+            int delta = dir == GoldenrodMap.DIR_RIGHT ? 1 : -1;
+            gearFilterIdx = (gearFilterIdx + delta + gearFilterPkgs.size()) % gearFilterPkgs.size();
+            refreshPokeGearItems();
+            sfx.blip();
+            invalidate();
+            return true;
+        }
+        if (e.getRepeatCount() > 0) return true;
+        if (isOkKey(k) && !gearItems.isEmpty()) {
+            WatchNext.Item target = gearItems.get(gearSel);
+            sfx.confirm();
+            Intent intent = target.launchIntent(host.catalog());
+            if (intent == null || !host.launch(intent, target.packageName)) {
+                startDialogue("Couldn't resume " + target.title + ".", null);
+            } else {
+                uiMode = UiMode.WORLD;
+                invalidate();
+            }
+            return true;
+        }
+        if (isBackKey(k) || isMenuKey(k)) {
+            sfx.blip();
+            if (gearFromStart) openStartMenu();
+            else {
+                uiMode = UiMode.WORLD;
+                invalidate();
+            }
+            return true;
+        }
+        return true;
+    }
+
+    private void clampPokeGearScroll() {
+        int maxRows = useShell ? 4 : 8;
+        if (gearSel < gearScroll) gearScroll = gearSel;
+        if (gearSel >= gearScroll + maxRows) gearScroll = gearSel - maxRows + 1;
+        gearScroll = Math.max(0, gearScroll);
+    }
+
     private void activateSpecial(SpecialPayload sp) {
+        if ("open_pokegear".equals(sp.key)) {
+            openPokeGear(null, menuKind == MenuKind.START);
+            return;
+        }
+        if (sp.key != null && sp.key.startsWith("pokegear_pkg:")) {
+            openPokeGear(sp.key.substring("pokegear_pkg:".length()), false);
+            return;
+        }
         int keepSel = menuSel;
         switch (sp.key) {
             case "toggle_shell":

@@ -10,6 +10,8 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 
+import com.oso.gameconsolehome.core.WatchNext;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -402,6 +404,125 @@ final class EmeraldUi {
         fillPaint.setColor(0xFFF8F8F0);
         c.drawRect(x0, y - 1, x0 + w, y + 11, fillPaint);
         drawText(c, tag, cx - tw / 2, y + 1);
+    }
+
+    /** Authentic GBA Emerald PokéNav MATCH CALL Watch Next screen (384 x 216 logical). */
+    void drawPokeNav(Canvas c, List<WatchNext.Item> items, int sel, int scrollTop,
+                     String filterLabel, WatchNext watchNext) {
+        // Teal metallic PokéNav backdrop
+        fillPaint.setColor(0xFF144E4B);
+        c.drawRect(0, 0, SCREEN_W, SCREEN_H, fillPaint);
+        fillPaint.setColor(0xFF1D6A64);
+        for (int y = 24; y < SCREEN_H - 18; y += 4) {
+            c.drawRect(0, y, SCREEN_W, y + 1, fillPaint);
+        }
+
+        // Top PokéNav banner bar
+        fillPaint.setColor(0xFF0E3A38);
+        c.drawRect(0, 0, SCREEN_W, 23, fillPaint);
+        fillPaint.setColor(0xFF4CD6B8);
+        c.drawRect(0, 22, SCREEN_W, 24, fillPaint);
+
+        // White pill for title + filter tab
+        drawMenuBox(c, 4, 2, 166, 19);
+        drawText(c, "POKENAV MATCH CALL", 13, 5);
+        drawMenuBox(c, 174, 2, 134, 19);
+        String filt = "< " + filterLabel + " >";
+        drawText(c, clipToWidth(filt, 118), 182, 5);
+        drawMenuBox(c, 312, 2, 68, 19);
+        String cnt = items.isEmpty() ? "0/0" : ((sel + 1) + "/" + items.size());
+        drawText(c, cnt, 312 + (68 - measureText(cnt)) / 2, 5);
+
+        // Left queue box
+        int lx = 6, ly = 27, lw = 214, lh = 166;
+        drawMenuBox(c, lx, ly, lw, lh);
+        int maxRows = 6, rowH = 24;
+        if (items.isEmpty()) {
+            drawText(c, "No shows queued.", lx + 14, ly + 18);
+        } else {
+            int end = Math.min(items.size(), scrollTop + maxRows);
+            for (int i = scrollTop; i < end; i++) {
+                WatchNext.Item item = items.get(i);
+                int ry = ly + 10 + (i - scrollTop) * rowH;
+                boolean isSel = (i == sel);
+                if (isSel) {
+                    fillPaint.setColor(0xFFD6F2EA);
+                    c.drawRect(lx + 7, ry, lx + lw - 7, ry + rowH - 2, fillPaint);
+                    blit(c, 60, 0, 7, 10, lx + 10, ry + 5, 7, 10);
+                }
+                String tag = item.timeLeft();
+                if (tag.isEmpty()) tag = item.appLabel;
+                tag = clipToWidth(tag, 54);
+                int tagW = tag.isEmpty() ? 0 : measureText(tag) + 6;
+                String title = clipToWidth(item.title, lw - 28 - tagW);
+                drawText(c, title, lx + 20, ry + 3);
+                if (!tag.isEmpty()) {
+                    drawText(c, tag, lx + lw - 10 - measureText(tag), ry + 3);
+                }
+                float pct = item.progress();
+                if (pct > 0f) {
+                    int bx = lx + 20, by = ry + 18, bw = lw - 32;
+                    fillPaint.setColor(0xFF98A8A8);
+                    c.drawRect(bx, by, bx + bw, by + 2, fillPaint);
+                    fillPaint.setColor(0xFF28A868);
+                    c.drawRect(bx, by, bx + Math.max(2, Math.round(bw * pct)), by + 2, fillPaint);
+                }
+            }
+            if (scrollTop > 0) blit(c, 48, 0, 8, 7, lx + lw / 2 - 4, ly + 2, 8, 7);
+            if (end < items.size()) blit(c, 48, 0, 8, 7, lx + lw / 2 - 4, ly + lh - 9, 8, 7);
+        }
+
+        // Right detail card
+        int rx = 224, ry = 27, rw = 154, rh = 166;
+        drawMenuBox(c, rx, ry, rw, rh);
+        if (!items.isEmpty() && sel >= 0 && sel < items.size()) {
+            WatchNext.Item cur = items.get(sel);
+            int px = rx + 10, py = ry + 10, pw = rw - 20, ph = 74;
+            fillPaint.setColor(0xFF18242C);
+            c.drawRect(px - 1, py - 1, px + pw + 1, py + ph + 1, fillPaint);
+            Bitmap art = watchNext != null ? watchNext.art(cur) : null;
+            dstR.set(px, py, px + pw, py + ph);
+            if (art != null) {
+                WatchNext.drawCover(c, art, dstR, bmpPaint);
+            } else {
+                int ac = cur.accentColor();
+                fillPaint.setColor(Color.rgb(Color.red(ac) / 2 + 20, Color.green(ac) / 2 + 24, Color.blue(ac) / 2 + 30));
+                c.drawRect(dstR, fillPaint);
+                String badge = cur.typeLabel();
+                drawText(c, badge, px + Math.max(4, (pw - measureText(badge)) / 2), py + ph / 2 - 6);
+            }
+            int ty = py + ph + 6;
+            List<String> wrapped = wrapText(cur.title, pw);
+            for (int i = 0; i < Math.min(2, wrapped.size()); i++) {
+                drawText(c, wrapped.get(i), px, ty + i * 14);
+            }
+            int metaY = ty + Math.min(2, wrapped.size()) * 14 + 3;
+            if (!cur.appLabel.isEmpty()) {
+                drawText(c, clipToWidth(cur.appLabel, pw), px, metaY);
+                metaY += 13;
+            }
+            String sub = cur.subtitle();
+            if (!sub.isEmpty() && metaY < ry + rh - 22) {
+                drawText(c, clipToWidth(sub, pw), px, metaY);
+            }
+            float pct = cur.progress();
+            if (pct > 0f) {
+                int bx = px, by = ry + rh - 14, bw = pw;
+                fillPaint.setColor(0xFF485858);
+                c.drawRect(bx, by, bx + bw, by + 5, fillPaint);
+                fillPaint.setColor(0xFF38C878);
+                c.drawRect(bx + 1, by + 1, bx + 1 + Math.max(1, Math.round((bw - 2) * pct)), by + 4, fillPaint);
+            }
+        }
+
+        // Bottom hint strip (crisp flat bar so text clears borders cleanly)
+        fillPaint.setColor(0xFF0E3A38);
+        c.drawRect(0, SCREEN_H - 19, SCREEN_W, SCREEN_H, fillPaint);
+        fillPaint.setColor(0xFF4CD6B8);
+        c.drawRect(6, SCREEN_H - 17, SCREEN_W - 6, SCREEN_H - 2, fillPaint);
+        fillPaint.setColor(BOX_BG);
+        c.drawRect(7, SCREEN_H - 16, SCREEN_W - 7, SCREEN_H - 3, fillPaint);
+        drawText(c, "OK: Resume   Left/Right: Filter App   Back: Close", 14, SCREEN_H - 15);
     }
 
     void drawHintPill(Canvas c, String hint) {

@@ -21,6 +21,7 @@ import android.view.KeyEvent;
 import android.view.View;
 
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.themes.ps2.Ps2Model.Device;
 import com.oso.gameconsolehome.themes.ps2.Ps2Model.Save;
 import com.oso.gameconsolehome.themes.ps2.Ps2Model.Setting;
@@ -90,6 +91,7 @@ final class Ps2View extends View {
     private static final float DISC = 0.82f, DISC_UP = 0.3f;
 
     private final Listener listener;
+    private final WatchNext watchNext;
     private final Typeface face;
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final Paint outline = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
@@ -111,9 +113,13 @@ final class Ps2View extends View {
     private final Bitmap bloom;
     /** Made once: a card's face, a disc's sheen, the dark well behind the crystal clock, the clocks. */
     private final Shader cardFace = new LinearGradient(0, -52, 0, 52, Color.rgb(78, 78, 78), Color.rgb(44, 44, 44), Shader.TileMode.CLAMP);
+    private final Shader bookmarkCardFace = new LinearGradient(0, -52, 0, 52, Color.rgb(122, 92, 42), Color.rgb(58, 42, 22), Shader.TileMode.CLAMP);
     private final Shader discSheen = new SweepGradient(0, 0,
             new int[] {Color.rgb(40, 50, 120), Color.rgb(170, 175, 200), Color.rgb(80, 200, 220), Color.rgb(200, 120, 220),
                     Color.rgb(40, 50, 120), Color.rgb(180, 180, 200), Color.rgb(40, 50, 120)}, null);
+    private final Shader dvdSheen = new SweepGradient(0, 0,
+            new int[] {Color.rgb(170, 118, 28), Color.rgb(245, 222, 130), Color.rgb(210, 120, 200), Color.rgb(95, 210, 240),
+                    Color.rgb(170, 118, 28), Color.rgb(245, 210, 120), Color.rgb(170, 118, 28)}, null);
     private final Shader well = new RadialGradient(CRYSTAL_X, CRYSTAL_Y, 300, Color.argb(150, 8, 6, 18), 0, Shader.TileMode.CLAMP);
     private final Shader updownShade = new LinearGradient(0, -22, 0, 22, Color.rgb(240, 240, 245), Color.rgb(120, 120, 130),
             Shader.TileMode.CLAMP);
@@ -142,15 +148,17 @@ final class Ps2View extends View {
     private List<Device> devices = new ArrayList<>();
     private List<Setting> config = new ArrayList<>(), options = new ArrayList<>();
     private String[][] version = new String[0][];
-    private int menu, device, save, top, verb, item, option, versionRow;
+    private int menu, device, save, top, verb, verbScroll, item, option, versionRow;
+    private static final int VERB_VISIBLE = 4;
     private final List<String> verbs = new ArrayList<>();
     private final Tween itemScroll = new Tween();
     private int itemFrom;
     private String freeSpace = "";
 
-    Ps2View(Context c, Listener l) {
+    Ps2View(Context c, Listener l, WatchNext watchNext) {
         super(c);
         listener = l;
+        this.watchNext = watchNext;
         face = font(c);
         text.setTypeface(face);
         outline.setTypeface(face);
@@ -297,10 +305,17 @@ final class Ps2View extends View {
         if (to == Screen.OPTIONS) enteredAt = now - 2000;
         if (to == Screen.SAVE) {
             verb = 0;
+            verbScroll = 0;
             Save s = currentSave();
             verbs.clear();
-            verbs.add("Start");
-            if (s != null) for (String v : com.oso.gameconsolehome.core.AppActions.choices(s.removable)) verbs.add(v);
+            verbs.add(s != null && s.watchNext != null ? "Play" : "Start");
+            if (s != null && s.watchNext == null) {
+                if (s.appQueue != null) {
+                    int lim = Math.min(2, s.appQueue.size());
+                    for (int i = 0; i < lim; i++) verbs.add("Resume: " + s.appQueue.get(i).title);
+                }
+                for (String v : com.oso.gameconsolehome.core.AppActions.choices(s.removable)) verbs.add(v);
+            }
         }
     }
 
@@ -416,6 +431,8 @@ final class Ps2View extends View {
                 int to = Math.max(0, Math.min(verbs.size() - 1, verb + dy));
                 if (to != verb) {
                     verb = to;
+                    if (verb < verbScroll) verbScroll = verb;
+                    if (verb >= verbScroll + VERB_VISIBLE) verbScroll = verb - VERB_VISIBLE + 1;
                     listener.move();
                 }
                 break;
@@ -479,7 +496,7 @@ final class Ps2View extends View {
                 if (s == null) break;
                 listener.enter();
                 String v = verbs.get(verb);
-                if (v.equals("Start")) listener.start(s);
+                if (v.equals("Start") || v.equals("Play")) listener.start(s);
                 else listener.verb(s, v);
                 break;
             }
@@ -723,8 +740,8 @@ final class Ps2View extends View {
             Device d = devices.get(i);
             float x = (x0 + i * gap - Stage.CX) / unit;
             boolean on = i == device;
-            if (d.kind == Device.Kind.CARD) drawMemoryCard(c, x, on ? CARD_SWAY * (float) Math.sin(now % 6000 / 6000.0 * Math.PI * 2) : 0);
-            else drawDisc(c, x, on, now);
+            if (d.kind == Device.Kind.CARD) drawMemoryCard(c, x, on ? CARD_SWAY * (float) Math.sin(now % 6000 / 6000.0 * Math.PI * 2) : 0, d.bookmarks);
+            else drawDisc(c, x, on, d.dvd, now);
             if (on) {
                 float s = stage.project(x, CARD_H / 2, Stage.DEVICE_Z, spot);
                 glow(c, spot[0], spot[1] + 4, 175 * s / unit, 0.9f + 0.1f * (float) Math.sin(now / 300.0));
@@ -756,7 +773,7 @@ final class Ps2View extends View {
      * The PS2 memory card on the floor at x, leaning back and turned yaw: a dark slab, its top and sides lit
      * as the camera above sees them, its face (notch and label recess) mapped onto the front.
      */
-    private void drawMemoryCard(Canvas c, float x, float yaw) {
+    private void drawMemoryCard(Canvas c, float x, float yaw, boolean bookmarks) {
         Stage.toCamera(x, CARD_H / 2, Stage.DEVICE_Z, spot);
         if (!card.place(Stage.standing(CARD_TILT, yaw), spot[0], spot[1], spot[2], Stage.F, Stage.CX, Stage.CY)) return;
         card.draw(c, cardSides, 1);
@@ -765,7 +782,7 @@ final class Ps2View extends View {
         c.save();
         c.concat(matrix);
         float w = FACE_W, h = FACE_H;
-        fill.setShader(cardFace);
+        fill.setShader(bookmarks ? bookmarkCardFace : cardFace);
         rect.set(-w / 2, -h / 2, w / 2, h / 2);
         c.drawRect(rect, fill);
         fill.setShader(null);
@@ -785,23 +802,23 @@ final class Ps2View extends View {
         c.restore();
     }
 
-    /** A disc hung flat over the floor at x: silver with a rainbow sheen and its hub; it turns while it's chosen. */
-    private void drawDisc(Canvas c, float x, boolean spinning, long now) {
+    /** A disc hung flat over the floor at x: silver (or gold DVD-Video) with sheen and hub; turns while chosen. */
+    private void drawDisc(Canvas c, float x, boolean spinning, boolean dvd, long now) {
         float r = 70;
         if (!stage.flat(x, DISC_UP, Stage.DEVICE_Z, DISC, DISC, 2 * r, 2 * r, matrix)) return;
         c.save();
         c.concat(matrix);
         float turn = spinning ? now % 4000 / 4000f * 360 : 0;
         c.rotate(turn);
-        fill.setShader(discSheen);
+        fill.setShader(dvd ? dvdSheen : discSheen);
         c.drawCircle(0, 0, r, fill);
         fill.setShader(null);
-        fill.setColor(Color.argb(140, 10, 10, 30));
+        fill.setColor(dvd ? Color.argb(150, 38, 22, 8) : Color.argb(140, 10, 10, 30));
         c.drawCircle(0, 0, r * 0.36f, fill);
         fill.setColor(Color.rgb(20, 20, 20));
         c.drawCircle(0, 0, r * 0.12f, fill);
-        line.setStrokeWidth(1.5f);
-        line.setColor(Color.argb(110, 255, 255, 255));
+        line.setStrokeWidth(dvd ? 2.5f : 1.5f);
+        line.setColor(dvd ? Color.argb(200, 255, 232, 145) : Color.argb(110, 255, 255, 255));
         c.drawCircle(0, 0, r, line);
         c.restore();
     }
@@ -814,8 +831,12 @@ final class Ps2View extends View {
         label(c, freeSpace, 50, 138, mid * 0.85f, WHITE, alpha, Paint.Align.LEFT);
         Save cur = currentSave();
         if (cur != null) {
-            label(c, cur.title[0], 1235, 100, mid, YELLOW, alpha, Paint.Align.RIGHT);
-            if (!cur.title[1].isEmpty()) label(c, cur.title[1], 1235, 143, mid, YELLOW, alpha, Paint.Align.RIGHT);
+            float titleSize = fitTo(cur.title[0], mid, 720);
+            label(c, cur.title[0], 1235, 100, titleSize, YELLOW, alpha, Paint.Align.RIGHT);
+            if (!cur.title[1].isEmpty()) {
+                float subSize = fitTo(cur.title[1], mid * 0.85f, 720);
+                label(c, cur.title[1], 1235, 143, subSize, YELLOW, alpha, Paint.Align.RIGHT);
+            }
         }
         if (d.saves.isEmpty()) {
             label(c, "No data", W / 2, 380, mid, WHITE, alpha, Paint.Align.CENTER);
@@ -864,8 +885,17 @@ final class Ps2View extends View {
      * An app's icon standing in for a save's 3D icon: the chosen one turns, as only the chosen one does. A
      * flat icon would vanish edge on, so it swings to and fro instead of spinning round.
      */
+    private Bitmap saveArt(Save s) {
+        if (s.watchNext != null && watchNext != null) {
+            Bitmap art = watchNext.art(s.watchNext);
+            if (art != null) return art;
+        }
+        return s.icon;
+    }
+
     private void drawIcon(Canvas c, Save s, float x, float y, float size, boolean turning, long now, float alpha) {
-        if (s.icon == null) return;
+        Bitmap bmp = saveArt(s);
+        if (bmp == null) return;
         c.save();
         c.translate(x, y);
         if (turning) {
@@ -878,7 +908,7 @@ final class Ps2View extends View {
         }
         rect.set(-size / 2, -size / 2, size / 2, size / 2);
         img.setAlpha(Math.round(255 * alpha));
-        c.drawBitmap(s.icon, null, rect, img);
+        WatchNext.drawCover(c, bmp, rect, img);
         c.restore();
     }
 
@@ -887,14 +917,16 @@ final class Ps2View extends View {
      * the chosen one swings to and fro about the upright (a flat icon would vanish edge on).
      */
     private void drawStandingIcon(Canvas c, Save s, float x, float z, boolean turning, long now, float alpha) {
-        if (s.icon == null) return;
+        Bitmap bmp = saveArt(s);
+        if (bmp == null) return;
         float yaw = turning ? (float) Math.toRadians(55 * Math.sin(now % 4000 / 4000.0 * Math.PI * 2)) : 0;
-        int w = s.icon.getWidth(), h = s.icon.getHeight();
+        int w = 160, h = 160;
         if (!stage.upright(x, Stage.ICON / 2, z, Stage.ICON, Stage.ICON, yaw, w, h, matrix)) return;
         c.save();
         c.concat(matrix);
         img.setAlpha(Math.round(255 * alpha));
-        c.drawBitmap(s.icon, -w / 2f, -h / 2f, img);
+        rect.set(-w / 2f, -h / 2f, w / 2f, h / 2f);
+        WatchNext.drawCover(c, bmp, rect, img);
         c.restore();
     }
 
@@ -909,11 +941,11 @@ final class Ps2View extends View {
         img.setAlpha(255);
         drawIcon(c, s, 330, 445, 190, true, now, 1);
         deviceNameCentred(c, d.name, 865, 122);
-        label(c, s.title[0], 865, 180, mid * 1.05f, YELLOW, 1, Paint.Align.CENTER);
+        label(c, s.title[0], 865, 180, fitTo(s.title[0], mid * 1.05f, 680), YELLOW, 1, Paint.Align.CENTER);
         float y = 232;
         if (!s.title[1].isEmpty()) {
-            label(c, s.title[1], 865, y, mid * 1.05f, YELLOW, 1, Paint.Align.CENTER);
-            y += 56;
+            label(c, s.title[1], 865, y, fitTo(s.title[1], mid * 0.9f, 680), YELLOW, 1, Paint.Align.CENTER);
+            y += 52;
         } else {
             y += 4;
         }
@@ -925,10 +957,16 @@ final class Ps2View extends View {
         }
         if (s.sizeKb > 0) label(c, NumberFormat.getIntegerInstance(Locale.US).format(s.sizeKb) + " KB", 865, y, mid * 0.9f, WHITE, 1,
                 Paint.Align.CENTER);
-        for (int i = 0; i < verbs.size(); i++) {
+        int vEnd = Math.min(verbs.size(), verbScroll + VERB_VISIBLE);
+        if (verbScroll > 0) arrowHead(c, 865, 378, true, 1);
+        for (int i = verbScroll; i < vEnd; i++) {
             boolean on = i == verb;
-            label(c, verbs.get(i), 865, 420 + i * 62, on ? big * 1.02f : big * 0.92f, on ? CYAN : WHITE, 1, Paint.Align.CENTER);
+            String v = verbs.get(i);
+            float baseSize = on ? big * 0.92f : big * 0.82f;
+            float fitted = fitTo(v, baseSize, 660);
+            label(c, v, 865, 418 + (i - verbScroll) * 54, fitted, on ? CYAN : WHITE, 1, Paint.Align.CENTER);
         }
+        if (vEnd < verbs.size()) arrowHead(c, 865, 418 + VERB_VISIBLE * 54 - 22, false, 1);
         hint(c, 'x', "Enter", 450, 1);
         hint(c, 'o', "Back", 693, 1);
     }

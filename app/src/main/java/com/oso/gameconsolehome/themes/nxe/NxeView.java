@@ -18,6 +18,7 @@ import android.view.KeyEvent;
 import android.view.View;
 
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.xbox.Banners;
 import com.oso.gameconsolehome.xbox.Gamer;
 import com.oso.gameconsolehome.xbox.XboxNotice;
@@ -73,6 +74,7 @@ final class NxeView extends View {
     private static final float AVATAR_X = 788, AVATAR_FEET = 548, AVATAR_VIEW_W = 380, AVATAR_VIEW_H = 400;
 
     private final Listener listener;
+    private final WatchNext watchNext;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint img = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -103,13 +105,44 @@ final class NxeView extends View {
     final Tween curtain = new Tween();
     private boolean longFired, pressed;
     private boolean signedIn = true;
+    static final class DetailAction {
+        final String label;
+        final Runnable run;
+
+        DetailAction(String label, Runnable run) {
+            this.label = label;
+            this.run = run;
+        }
+    }
+
+    private static final class DetailsModal {
+        final Pane app;
+        final List<DetailAction> actions;
+        final List<WatchNext.Item> queue;
+        final java.util.function.Consumer<WatchNext.Item> onPlay;
+        boolean onQueue;
+        int actionSel, queueSel, queueScroll;
+
+        DetailsModal(Pane app, List<DetailAction> actions, List<WatchNext.Item> queue,
+                     java.util.function.Consumer<WatchNext.Item> onPlay) {
+            this.app = app;
+            this.actions = actions;
+            this.queue = queue;
+            this.onPlay = onPlay;
+            this.onQueue = !queue.isEmpty();
+        }
+    }
+
+    private DetailsModal details;
+
     /** The row fading out, and when; when the current row started (or starts) coming in. */
     private Channel leaving;
     private long leftAt, revealAt;
 
-    NxeView(Context c, Listener l) {
+    NxeView(Context c, Listener l, WatchNext watchNext) {
         super(c);
         listener = l;
+        this.watchNext = watchNext;
         face = font(c, "metro/fonts/selawik.ttf");
         // fitted so each sample string measures what it does on the capture
         String[] names = {"Inside Xbox", "Inside Xbox", "Friends", "Video Marketplace", "Game Marketplace", "My Xbox", "My Xbox"};
@@ -222,11 +255,25 @@ final class NxeView extends View {
         invalidate();
     }
 
+    void openDetails(Pane app, List<DetailAction> actions, List<WatchNext.Item> queue,
+                     java.util.function.Consumer<WatchNext.Item> onPlay) {
+        details = new DetailsModal(app, actions, queue, onPlay);
+        invalidate();
+    }
+
+    void closeDetails(boolean sound) {
+        if (details == null) return;
+        details = null;
+        if (sound) listener.onBack();
+        invalidate();
+    }
+
     // ---------------------------------------------------------------- input
 
     boolean key(KeyEvent e) {
         int k = e.getKeyCode();
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        if (details != null) return detailsKey(k, down, e.getRepeatCount());
         if (channels.isEmpty()) return false;
         if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_BUTTON_A) {
             Pane p = focused();
@@ -255,13 +302,77 @@ final class NxeView extends View {
             case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_ESCAPE:
                 listener.onBack();
                 return true;
-            case KeyEvent.KEYCODE_MENU: case KeyEvent.KEYCODE_BUTTON_X: {
+            case KeyEvent.KEYCODE_MENU: case KeyEvent.KEYCODE_BUTTON_X: case KeyEvent.KEYCODE_BUTTON_Y: {
                 Pane p = focused();
                 if (p != null && p.pkg != null) listener.onOptions(p);
                 return true;
             }
             default:
                 return false;
+        }
+    }
+
+    private boolean detailsKey(int k, boolean down, int repeat) {
+        if (!down) return k != KeyEvent.KEYCODE_HOME;
+        DetailsModal d = details;
+        if (d == null) return false;
+        switch (k) {
+            case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_ESCAPE:
+                closeDetails(true);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                if (d.onQueue && !d.actions.isEmpty()) {
+                    d.onQueue = false;
+                    listener.onPane();
+                    invalidate();
+                }
+                return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (!d.onQueue && !d.queue.isEmpty()) {
+                    d.onQueue = true;
+                    listener.onPane();
+                    invalidate();
+                }
+                return true;
+            case KeyEvent.KEYCODE_DPAD_UP:
+                if (d.onQueue) {
+                    if (d.queueSel > 0) {
+                        d.queueSel--;
+                        if (d.queueSel < d.queueScroll) d.queueScroll = d.queueSel;
+                        listener.onPane();
+                        invalidate();
+                    }
+                } else if (d.actionSel > 0) {
+                    d.actionSel--;
+                    listener.onPane();
+                    invalidate();
+                }
+                return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (d.onQueue) {
+                    if (d.queueSel < d.queue.size() - 1) {
+                        d.queueSel++;
+                        int vis = 4;
+                        if (d.queueSel >= d.queueScroll + vis) d.queueScroll = d.queueSel - vis + 1;
+                        listener.onPane();
+                        invalidate();
+                    }
+                } else if (d.actionSel < d.actions.size() - 1) {
+                    d.actionSel++;
+                    listener.onPane();
+                    invalidate();
+                }
+                return true;
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_BUTTON_A:
+                if (repeat > 0) return true;
+                if (d.onQueue && d.queueSel < d.queue.size()) {
+                    d.onPlay.accept(d.queue.get(d.queueSel));
+                } else if (!d.onQueue && d.actionSel < d.actions.size()) {
+                    d.actions.get(d.actionSel).run.run();
+                }
+                return true;
+            default:
+                return true;
         }
     }
 
@@ -334,6 +445,7 @@ final class NxeView extends View {
             drawList(canvas, k);
             drawCounter(canvas, k);
             drawHeader(canvas, k);
+            if (details != null) drawDetailsModal(canvas, k);
             drawLegend(canvas, k);
             notices.draw(canvas, now, k);
             canvas.restore();
@@ -348,7 +460,7 @@ final class NxeView extends View {
 
     private void reportAvatar() {
         float sx = getWidth() / W, sy = getHeight() / H;
-        float a = 1 - curtain.value;
+        float a = details != null ? 0f : (1 - curtain.value);
         // the renderer puts the floor FLOOR up from the view's bottom
         float bottom = AVATAR_FEET + com.oso.gameconsolehome.avatar.AvatarRenderer.FLOOR * AVATAR_VIEW_H;
         listener.onAvatar(a, (AVATAR_X - AVATAR_VIEW_W / 2) * sx, (bottom - AVATAR_VIEW_H) * sy,
@@ -558,32 +670,52 @@ final class NxeView extends View {
     }
 
     private void drawArt(Canvas canvas, Pane p, int alpha, float k) {
-        Bitmap b = p.art != null ? p.art : p.game != null ? p.game.art() : null;
+        Bitmap wnArt = (p.watchNext != null && watchNext != null) ? watchNext.art(p.watchNext) : null;
+        Bitmap b = wnArt != null ? wnArt : (p.art != null ? p.art : p.game != null ? p.game.art() : null);
         if (b == null) {
             drawGreen(canvas, p, alpha, k);
+            if (p.watchNext != null && p.watchNext.progress() > 0f) drawPaneProgress(canvas, p.watchNext.progress(), alpha);
             return;
         }
-        if (!p.fillKnown) {
-            p.fill = Banners.edgeColour(b);
-            p.fillKnown = true;
+        if (wnArt != null) {
+            rect.set(0, 0, PANE_W, PANE_H);
+            img.setAlpha(alpha);
+            WatchNext.drawCover(canvas, b, rect, img);
+            img.setAlpha(255);
+        } else {
+            if (!p.fillKnown) {
+                p.fill = Banners.edgeColour(b);
+                p.fillKnown = true;
+            }
+            fill.setColor(p.fill);
+            fill.setAlpha(alpha);
+            canvas.drawRect(0, 0, PANE_W, PANE_H, fill);
+            float s = Banners.halfFill(b, PANE_W, PANE_H);
+            float bw = b.getWidth() * s, bh = b.getHeight() * s;
+            canvas.save();
+            canvas.clipRect(0, 0, PANE_W, PANE_H);
+            rect.set((PANE_W - bw) / 2, (PANE_H - bh) / 2, (PANE_W + bw) / 2, (PANE_H + bh) / 2);
+            img.setAlpha(alpha);
+            canvas.drawBitmap(b, null, rect, img);
+            img.setAlpha(255);
+            canvas.restore();
         }
-        fill.setColor(p.fill);
-        fill.setAlpha(alpha);
-        canvas.drawRect(0, 0, PANE_W, PANE_H, fill);
-        float s = Banners.halfFill(b, PANE_W, PANE_H);
-        float bw = b.getWidth() * s, bh = b.getHeight() * s;
-        canvas.save();
-        canvas.clipRect(0, 0, PANE_W, PANE_H);
-        rect.set((PANE_W - bw) / 2, (PANE_H - bh) / 2, (PANE_W + bw) / 2, (PANE_H + bh) / 2);
-        img.setAlpha(alpha);
-        canvas.drawBitmap(b, null, rect, img);
-        img.setAlpha(255);
-        canvas.restore();
         fill.setShader(artShade);
         fill.setAlpha(alpha);
-        canvas.drawRect(0, PANE_H * 0.55f, PANE_W, PANE_H, fill);
+        canvas.drawRect(0, PANE_H * 0.50f, PANE_W, PANE_H, fill);
         fill.setShader(null);
         drawLabel(canvas, p.title, p.subtitle, alpha, k);
+        if (p.watchNext != null && p.watchNext.progress() > 0f) {
+            drawPaneProgress(canvas, p.watchNext.progress(), alpha);
+        }
+    }
+
+    private void drawPaneProgress(Canvas canvas, float pct, int alpha) {
+        float h = 6f, y = PANE_H - h;
+        fill.setColor(withAlpha(0x88000000, alpha));
+        canvas.drawRect(0, y, PANE_W, PANE_H, fill);
+        fill.setColor(withAlpha(0xFF7BC832, alpha));
+        canvas.drawRect(0, y, PANE_W * Math.max(0f, Math.min(1f, pct)), PANE_H, fill);
     }
 
     /** The signed-in gamer's card: tag and score at the top, the last game played, then "Xbox LIVE". */
@@ -737,10 +869,171 @@ final class NxeView extends View {
         XboxNotice.sharp(canvas, text, Gamer.score(), x, 120, k);
     }
 
-    /** A Select, and B Back inside a library. */
+    /** Authentic 2008 NXE Game/App Details modal card: art + actions on left, scrollable Up Next queue on right. */
+    private void drawDetailsModal(Canvas canvas, float k) {
+        DetailsModal d = details;
+        if (d == null) return;
+        // Dim the dashboard behind the modal
+        fill.setColor(0xB80A0D10);
+        canvas.drawRect(0, 0, W, H, fill);
+
+        float l = 136, t = 96, r = 1144, b = 610;
+        // Outer dark glass card with crisp NXE silver rim & green top accent bar
+        fill.setColor(0xEE181E24);
+        rect.set(l, t, r, b);
+        canvas.drawRoundRect(rect, 10, 10, fill);
+        fill.setColor(0xFF6AB81E);
+        canvas.drawRect(l, t, r, t + 6, fill);
+        line.setStrokeWidth(2f);
+        line.setColor(0x88D0D8DC);
+        canvas.drawRoundRect(rect, 10, 10, line);
+
+        // Left column: app art + title + vertical action list
+        float leftX = l + 28, leftW = 310;
+        float artH = 162;
+        rect.set(leftX, t + 28, leftX + leftW, t + 28 + artH);
+        if (d.app.art != null) {
+            img.setAlpha(255);
+            WatchNext.drawCover(canvas, d.app.art, rect, img);
+        } else {
+            fill.setColor(0xFF284818);
+            canvas.drawRect(rect, fill);
+        }
+        line.setStrokeWidth(1.5f);
+        line.setColor(0x66FFFFFF);
+        canvas.drawRect(rect, line);
+
+        text.setTypeface(face);
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setColor(Color.WHITE);
+        text.setTextSize(28f);
+        XboxNotice.sharp(canvas, text, XboxNotice.ellipsize(text, d.app.title, leftW), leftX, t + 224, k);
+        text.setTextSize(17f);
+        text.setColor(0xFF9CD85A);
+        String countTxt = d.queue.isEmpty() ? "App Details" : (d.queue.size() + " Up Next");
+        XboxNotice.sharp(canvas, text, countTxt, leftX, t + 250, k);
+
+        float actY = t + 274;
+        float actH = 44f, actGap = 8f;
+        for (int i = 0; i < d.actions.size() && actY + actH <= b - 18; i++) {
+            boolean sel = !d.onQueue && i == d.actionSel;
+            rect.set(leftX, actY, leftX + leftW, actY + actH);
+            fill.setColor(sel ? 0xFF6AB81E : 0x33FFFFFF);
+            canvas.drawRoundRect(rect, 5, 5, fill);
+            if (sel) {
+                line.setStrokeWidth(2f);
+                line.setColor(Color.WHITE);
+                canvas.drawRoundRect(rect, 5, 5, line);
+            }
+            text.setTextSize(20f);
+            text.setColor(Color.WHITE);
+            XboxNotice.sharp(canvas, text, XboxNotice.ellipsize(text, d.actions.get(i).label, leftW - 28), leftX + 14, actY + 29, k);
+            actY += actH + actGap;
+        }
+
+        // Vertical divider
+        float divX = leftX + leftW + 26;
+        line.setStrokeWidth(1.5f);
+        line.setColor(0x38FFFFFF);
+        canvas.drawLine(divX, t + 26, divX, b - 24, line);
+
+        // Right column: scrollable Up Next queue for this app
+        float rx = divX + 24, rw = r - rx - 28;
+        text.setTextSize(22f);
+        text.setColor(0xFFE8F0E8);
+        String qHeader = d.queue.isEmpty() ? "Up Next" : ("Up Next in " + d.app.title);
+        XboxNotice.sharp(canvas, text, XboxNotice.ellipsize(text, qHeader, rw - 70), rx, t + 50, k);
+        if (!d.queue.isEmpty()) {
+            text.setTextAlign(Paint.Align.RIGHT);
+            text.setTextSize(17f);
+            text.setColor(0xAAFFFFFF);
+            XboxNotice.sharp(canvas, text, (d.queueSel + 1) + " of " + d.queue.size(), r - 28, t + 50, k);
+            text.setTextAlign(Paint.Align.LEFT);
+        }
+
+        if (d.queue.isEmpty()) {
+            text.setTextSize(19f);
+            text.setColor(0x99FFFFFF);
+            XboxNotice.sharp(canvas, text, "No Up Next items from this app right now.", rx, t + 104, k);
+            return;
+        }
+
+        int vis = 4;
+        float rowTop = t + 72, rowH = 104f, rowGap = 10f;
+        int end = Math.min(d.queue.size(), d.queueScroll + vis);
+        for (int i = d.queueScroll; i < end; i++) {
+            WatchNext.Item item = d.queue.get(i);
+            float ry = rowTop + (i - d.queueScroll) * (rowH + rowGap);
+            boolean sel = d.onQueue && i == d.queueSel;
+            rect.set(rx, ry, rx + rw, ry + rowH);
+            fill.setColor(sel ? 0x5576C424 : 0x22FFFFFF);
+            canvas.drawRoundRect(rect, 6, 6, fill);
+            if (sel) {
+                line.setStrokeWidth(2.2f);
+                line.setColor(0xFF9BE842);
+                canvas.drawRoundRect(rect, 6, 6, line);
+            }
+            float thumbW = 152, thumbH = 86;
+            rect.set(rx + 10, ry + 9, rx + 10 + thumbW, ry + 9 + thumbH);
+            Bitmap art = watchNext != null ? watchNext.art(item) : null;
+            if (art != null) {
+                img.setAlpha(255);
+                WatchNext.drawCover(canvas, art, rect, img);
+            } else {
+                int ac = item.accentColor();
+                fill.setColor(Color.argb(210, Color.red(ac) / 3 + 22, Color.green(ac) / 3 + 26, Color.blue(ac) / 3 + 32));
+                canvas.drawRect(rect, fill);
+            }
+            if (item.progress() > 0f) {
+                fill.setColor(0x88000000);
+                canvas.drawRect(rx + 10, ry + 9 + thumbH - 5, rx + 10 + thumbW, ry + 9 + thumbH, fill);
+                fill.setColor(0xFF8BE032);
+                canvas.drawRect(rx + 10, ry + 9 + thumbH - 5, rx + 10 + thumbW * item.progress(), ry + 9 + thumbH, fill);
+            }
+            float tx = rx + thumbW + 24, tw = rw - thumbW - 36;
+            text.setTextSize(22f);
+            text.setColor(Color.WHITE);
+            XboxNotice.sharp(canvas, text, XboxNotice.ellipsize(text, item.title, tw), tx, ry + 40, k);
+            String sub = item.subtitle();
+            if (sub.isEmpty()) sub = item.typeLabel();
+            text.setTextSize(17f);
+            text.setColor(0xCCDAE6D8);
+            XboxNotice.sharp(canvas, text, XboxNotice.ellipsize(text, sub, tw), tx, ry + 68, k);
+            if (!item.description.isEmpty()) {
+                text.setTextSize(15f);
+                text.setColor(0x99FFFFFF);
+                XboxNotice.sharp(canvas, text, XboxNotice.ellipsize(text, item.description, tw), tx, ry + 90, k);
+            }
+        }
+        if (d.queueScroll > 0) {
+            text.setTextAlign(Paint.Align.CENTER);
+            text.setTextSize(15f);
+            text.setColor(0xCCFFFFFF);
+            XboxNotice.sharp(canvas, text, "▲", rx + rw / 2, rowTop - 6, k);
+            text.setTextAlign(Paint.Align.LEFT);
+        }
+        if (d.queueScroll + vis < d.queue.size()) {
+            text.setTextAlign(Paint.Align.CENTER);
+            text.setTextSize(15f);
+            text.setColor(0xCCFFFFFF);
+            XboxNotice.sharp(canvas, text, "▼", rx + rw / 2, b - 10, k);
+            text.setTextAlign(Paint.Align.LEFT);
+        }
+    }
+
+    /** A Select, B Back (in a library or details), and Y Up Next & Details on app panes. */
     private void drawLegend(Canvas canvas, float k) {
         float x = legend(canvas, k, 100, "a", "Select");
-        if (lockedBelow >= 0) legend(canvas, k, x + 26, "b", "Back");
+        if (details != null) {
+            x = legend(canvas, k, x + 26, "b", "Back");
+            return;
+        }
+        if (lockedBelow >= 0) x = legend(canvas, k, x + 26, "b", "Back");
+        Pane f = focused();
+        if (f != null && f.pkg != null) {
+            boolean hasWn = watchNext != null && watchNext.hasAnyForPackage(f.pkg);
+            legend(canvas, k, x + 26, "y", hasWn ? "Up Next & Details (Hold A)" : "Details (Hold A)");
+        }
     }
 
     private float legend(Canvas canvas, float k, float x, String button, String label) {

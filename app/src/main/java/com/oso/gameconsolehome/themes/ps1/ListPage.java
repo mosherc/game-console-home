@@ -63,6 +63,23 @@ final class ListPage extends GtPage {
     }
 
     @Override
+    protected boolean edge(int dx, int dy, long now) {
+        if (dx != 0) return false;
+        int slot = focused();
+        if (dy > 0 && slot == VISIBLE - 1 && top + VISIBLE < rows.size()) {
+            top++;
+            layout();
+            return true;
+        }
+        if (dy < 0 && slot == 0 && top > 0) {
+            top--;
+            layout();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
     protected void content(Canvas c, long now) {
         gt.heading(c, heading, 667, 135);
         if (rows.isEmpty()) {
@@ -76,6 +93,8 @@ final class ListPage extends GtPage {
             float y = TOP + i * ROW_H;
             gt.listRow(c, LEFT, y, RIGHT, y + ROW_H, r.text, r.value, i == lit);
         }
+        if (top > 0) gt.arrowHead(c, (LEFT + RIGHT) / 2, TOP - 10, true);
+        if (top + VISIBLE < rows.size()) gt.arrowHead(c, (LEFT + RIGHT) / 2, TOP + VISIBLE * ROW_H + 10, false);
     }
 
     // ---------------------------------------------------------------- the lists

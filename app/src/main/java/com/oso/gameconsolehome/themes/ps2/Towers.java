@@ -18,6 +18,7 @@ import android.graphics.RecordingCanvas;
 import android.graphics.RenderEffect;
 import android.graphics.RenderNode;
 import android.graphics.Shader;
+import android.os.Build;
 
 import java.util.Arrays;
 import java.util.Random;
@@ -87,14 +88,72 @@ final class Towers {
     private final Solid[] cubes = new Solid[CUBES.length];
     private final Paint glass = new Paint(Paint.ANTI_ALIAS_FLAG), seam = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF faceBounds = new RectF();
-    private final RenderNode softNode = new RenderNode("ps2 field through glass");
-    private float softFor;
     /** The smear's copies, and how far back they reach at its strongest (seconds). */
     private static final int GHOSTS = 10;
     private static final float SHUTTER = 0.05f, TYPICAL = 1.8f;
-    private final RenderNode fieldNode = new RenderNode("ps2 field"), frameNode = new RenderNode("ps2 startup");
+    /** Kept in a separate class so API 29/31 RenderNode and RenderEffect aren't touched on Android 9. */
+    private final Nodes nodes;
     private boolean hw;
     private float sx = 1, sy = 1;
+
+    private static final class Nodes {
+        final RenderNode fieldNode = new RenderNode("ps2 field");
+        final RenderNode frameNode = new RenderNode("ps2 startup");
+        final RenderNode softNode = new RenderNode("ps2 field through glass");
+        float softFor;
+
+        Nodes() {
+            fieldNode.setUseCompositingLayer(true, null);
+            frameNode.setUseCompositingLayer(true, null);
+        }
+
+        void record(Towers towers, Canvas target, float t, float sx, float sy) {
+            int w = Math.round(640 * sx), h = Math.round(480 * sy);
+            fieldNode.setPosition(0, 0, w, h);
+            frameNode.setPosition(0, 0, w, h);
+            RecordingCanvas rc = fieldNode.beginRecording(w, h);
+            rc.scale(sx, sy);
+            towers.field(rc, t);
+            fieldNode.endRecording();
+            if (softFor != sx) {
+                softFor = sx;
+                applyBlur(SOFT * sx, SOFT * sy);
+            }
+            softNode.setPosition(0, 0, w, h);
+            rc = softNode.beginRecording(w, h);
+            rc.drawRenderNode(fieldNode);
+            softNode.endRecording();
+            rc = frameNode.beginRecording(w, h);
+            rc.scale(sx, sy);
+            towers.frame(rc, t);
+            frameNode.endRecording();
+        }
+
+        void replayFrame(Canvas c, float sx, float sy) { replay(c, frameNode, sx, sy); }
+
+        void replayField(Canvas c, float sx, float sy) { replay(c, fieldNode, sx, sy); }
+
+        void replaySoft(Canvas c, float sx, float sy) { replay(c, softNode, sx, sy); }
+
+        private static void replay(Canvas c, RenderNode node, float sx, float sy) {
+            c.save();
+            c.scale(1 / sx, 1 / sy);
+            c.drawRenderNode(node);
+            c.restore();
+        }
+
+        private void applyBlur(float rx, float ry) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                BlurHelper.apply(softNode, rx, ry);
+            }
+        }
+    }
+
+    private static final class BlurHelper {
+        static void apply(RenderNode node, float rx, float ry) {
+            node.setRenderEffect(RenderEffect.createBlurEffect(rx, ry, Shader.TileMode.CLAMP));
+        }
+    }
     private final Solid slab = Solid.box(1.0f, 0.7f, 0.22f);
     private final Solid.Look slabLook = new Solid.Look(Color.argb(240, 35, 49, 97), false);
     /** Coloured sparks among the towers: x, y, height, colour. */
@@ -155,8 +214,7 @@ final class Towers {
         seam.setStrokeWidth(0.8f);
         seam.setStrokeJoin(Paint.Join.ROUND);
         seam.setColor(Color.argb(55, 4, 7, 18));
-        fieldNode.setUseCompositingLayer(true, null);
-        frameNode.setUseCompositingLayer(true, null);
+        nodes = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? new Nodes() : null;
         Bitmap topTex = topTexture(r);
         topSrc = new float[] {0, 0, topTex.getWidth(), 0, topTex.getWidth(), topTex.getHeight(), 0, topTex.getHeight()};
         top.setShader(new BitmapShader(topTex, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
@@ -220,31 +278,12 @@ final class Towers {
         float dark = (1 - (1 - in) * (1 - in)) * (1 - clamp((t - 5.13f) / 0.45f));
         float blur = clamp((t - 4.0f) / 0.8f);
         camera(t);
-        // on the GPU the field is recorded once a frame and replayed: through each cube face, and for the smear
-        hw = c.isHardwareAccelerated();
+        // on the GPU (API 29+) the field is recorded once a frame and replayed: through each cube face, and for the smear
+        hw = nodes != null && c.isHardwareAccelerated();
         if (hw) {
-            // each is drawn once into a layer at the screen's resolution; the cube faces and the smear reuse it
             this.sx = sx;
             this.sy = sy;
-            int w = Math.round(640 * sx), h = Math.round(480 * sy);
-            fieldNode.setPosition(0, 0, w, h);
-            frameNode.setPosition(0, 0, w, h);
-            RecordingCanvas rc = fieldNode.beginRecording(w, h);
-            rc.scale(sx, sy);
-            field(rc, t);
-            fieldNode.endRecording();
-            if (softFor != sx) {
-                softFor = sx;
-                softNode.setRenderEffect(RenderEffect.createBlurEffect(SOFT * sx, SOFT * sy, Shader.TileMode.CLAMP));
-            }
-            softNode.setPosition(0, 0, w, h);
-            rc = softNode.beginRecording(w, h);
-            rc.drawRenderNode(fieldNode);
-            softNode.endRecording();
-            rc = frameNode.beginRecording(w, h);
-            rc.scale(sx, sy);
-            frame(rc, t);
-            frameNode.endRecording();
+            nodes.record(this, c, t, sx, sy);
         }
         boolean layer = dark < 1 || blur > 0;
         if (layer) c.saveLayerAlpha(0, 0, 640, 480, Math.round(255 * dark));
@@ -300,27 +339,19 @@ final class Towers {
     }
 
     private void drawFrame(Canvas c, float t) {
-        if (hw) replay(c, frameNode);
+        if (hw) nodes.replayFrame(c, sx, sy);
         else frame(c, t);
     }
 
     private void drawField(Canvas c, float t) {
-        if (hw) replay(c, fieldNode);
+        if (hw) nodes.replayField(c, sx, sy);
         else field(c, t);
     }
 
-    /** The field as the glass shows it, softened (sharp where there's no GPU to blur it). */
+    /** The field as the glass shows it, softened (sharp where there's no GPU blur). */
     private void drawFieldThroughGlass(Canvas c, float t) {
-        if (hw) replay(c, softNode);
+        if (hw) nodes.replaySoft(c, sx, sy);
         else field(c, t);
-    }
-
-    /** A recorded layer (in device pixels) drawn back into the 640 x 480 space. */
-    private void replay(Canvas c, RenderNode node) {
-        c.save();
-        c.scale(1 / sx, 1 / sy);
-        c.drawRenderNode(node);
-        c.restore();
     }
 
     /** Everything: the field, the glass cubes over it, the light from the well. */

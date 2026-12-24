@@ -43,7 +43,14 @@ final class LineUpPage extends GtPage {
         for (int i = first; i < Math.min(apps.size(), first + PER_PAGE); i++) {
             int slot = i - first;
             App a = apps.get(i);
-            target(COL[slot % 2] + 300, ROW0 + (slot / 2) * ROW_STEP + 60, () -> nav.go(new InfoPage(nav, where, a, music(), isSpecial)));
+            target(COL[slot % 2] + 300, ROW0 + (slot / 2) * ROW_STEP + 60, () -> {
+                if (a.watchNext != null) {
+                    nav.sound(BUY);
+                    nav.launch(a.intent, a.pkg);
+                } else {
+                    nav.go(new InfoPage(nav, where, a, music(), isSpecial));
+                }
+            });
         }
     }
 
@@ -82,8 +89,14 @@ final class LineUpPage extends GtPage {
         for (int i = first; i < Math.min(apps.size(), first + PER_PAGE); i++) {
             int slot = i - first;
             App a = apps.get(i);
-            Bitmap thumb = a.banner != null ? a.banner : a.icon;
-            gt.tile(c, COL[slot % 2], ROW0 + (slot / 2) * ROW_STEP, thumb, a.label, shortVersion(a), sizeMb(a));
+            Bitmap thumb = null;
+            if (a.watchNext != null && nav.data().watchNext != null) {
+                thumb = nav.data().watchNext.art(a.watchNext);
+            }
+            if (thumb == null) thumb = a.banner != null ? a.banner : a.icon;
+            String sub1 = a.watchNext != null ? a.watchNext.appLabel : shortVersion(a);
+            String sub2 = a.watchNext != null ? a.watchNext.subtitle() : sizeMb(a);
+            gt.tile(c, COL[slot % 2], ROW0 + (slot / 2) * ROW_STEP, thumb, a.label, sub1, sub2);
         }
         // more pages above or below: small gold arrows beside the page number
         if (page > 0) gt.arrowHead(c, 862, 101, true);

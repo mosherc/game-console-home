@@ -26,6 +26,7 @@ import com.oso.gameconsolehome.core.Idle;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.themes.ps2.Ps2Model.Device;
 import com.oso.gameconsolehome.themes.ps2.Ps2Model.Save;
 import com.oso.gameconsolehome.themes.ps2.Ps2Model.Setting;
@@ -81,12 +82,23 @@ public final class Ps2Theme implements Theme {
 
             @Override public void start(Save s) { launch(s.intent, s.pkg); }
 
-            @Override public void verb(Save s, String verb) { AppActions.run(verb, s.pkg, s.label, host, feedback); }
+            @Override public void verb(Save s, String verb) {
+                if (verb.startsWith("Resume: ") && s.appQueue != null) {
+                    String want = verb.substring("Resume: ".length());
+                    for (WatchNext.Item item : s.appQueue) {
+                        if (item.title.equals(want)) {
+                            launch(item.launchIntent(host.catalog()), item.packageName);
+                            return;
+                        }
+                    }
+                }
+                AppActions.run(verb, s.pkg, s.label, host, feedback);
+            }
 
             @Override public void setting(Setting s) { s.action.run(s.choice); }
 
             @Override public void introDone() { endIntro(); }
-        });
+        }, host.watchNext());
         rebuild();
         return new Crt(c, view, PS2_ROWS);
     }
@@ -101,6 +113,7 @@ public final class Ps2Theme implements Theme {
 
     private void rebuild() {
         Catalog cat = host.catalog();
+        WatchNext wn = host.watchNext();
         PackageManager pm = host.context().getPackageManager();
         Device apps = new Device(Device.Kind.CARD, "Memory Card (PS2)/1", "");
         Device games = new Device(Device.Kind.CARD, "Memory Card (PS2)/2", "");
@@ -108,11 +121,35 @@ public final class Ps2Theme implements Theme {
             if (host.hiddenApps().contains(a.pkg)) continue;
             Save s = new Save(a.label, a.pkg, a.icon != null ? a.icon : a.banner, a.intent, a.removable);
             details(pm, s);
+            if (wn != null) s.appQueue = wn.forPackage(a.pkg);
             (a.kind == Catalog.Kind.GAME ? games : apps).saves.add(s);
         }
         List<Device> devices = new ArrayList<>();
         devices.add(apps);
         devices.add(games);
+        List<WatchNext.Item> queue = wn != null ? wn.all() : java.util.Collections.emptyList();
+        if (!queue.isEmpty()) {
+            // Option B: 3rd Memory Card ('Bookmarks') holding unified cross-app Watch Next saves
+            Device bookmarks = new Device(Device.Kind.CARD, "Memory Card (PS2)/Bookmarks", "");
+            bookmarks.bookmarks = true;
+            for (WatchNext.Item item : queue) {
+                Catalog.App src = cat.app(item.packageName);
+                android.graphics.Bitmap fb = src != null ? (src.icon != null ? src.icon : src.banner) : null;
+                bookmarks.saves.add(new Save(item, fb, item.launchIntent(cat)));
+            }
+            devices.add(bookmarks);
+            // Option A: Glowing DVD-Video discs in Browser for the top 3 Watch Next items
+            int discCount = Math.min(3, queue.size());
+            for (int i = 0; i < discCount; i++) {
+                WatchNext.Item item = queue.get(i);
+                String meta = item.appAndMeta();
+                Device dvd = new Device(Device.Kind.DISC, item.title, meta.isEmpty() ? "DVD Video" : "DVD · " + meta);
+                dvd.dvd = true;
+                dvd.intent = item.launchIntent(cat);
+                dvd.fallbackPkg = item.packageName;
+                devices.add(dvd);
+            }
+        }
         for (Catalog.Input in : cat.inputs) {
             Device d = new Device(Device.Kind.DISC, in.title, in.portLabel);
             d.intent = in.intent;

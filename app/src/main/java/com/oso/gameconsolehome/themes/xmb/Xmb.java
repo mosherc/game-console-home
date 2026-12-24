@@ -2,6 +2,8 @@ package com.oso.gameconsolehome.themes.xmb;
 
 import android.graphics.Bitmap;
 
+import com.oso.gameconsolehome.core.WatchNext;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -29,6 +31,8 @@ final class Xmb {
         boolean removable;
         /** Music (an asset path) that plays while this row stays selected, like a PS3 game's. */
         String music;
+        /** Watch Next item backing this row (for live poster art and progress bar). */
+        WatchNext.Item watchNext;
         /** A submenu. */
         List<Item> children;
         /** A setting's current value, shown at the right of the row. */

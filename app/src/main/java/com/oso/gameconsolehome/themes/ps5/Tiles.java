@@ -13,6 +13,8 @@ import android.graphics.Shader;
 import android.os.Handler;
 import android.os.Looper;
 
+import com.oso.gameconsolehome.core.WatchNext;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
@@ -41,6 +43,7 @@ final class Tiles {
     private final AssetManager assets;
     private final Executor worker;
     private final Runnable redraw;
+    private final WatchNext watchNext;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, Bitmap> art = new HashMap<>(), backdrops = new HashMap<>();
     private final Map<Bitmap, BitmapShader> shaders = new HashMap<>();
@@ -49,11 +52,12 @@ final class Tiles {
     private final Matrix matrix = new Matrix();
     private final RectF r = new RectF(), circle = new RectF();
 
-    Tiles(Ps5Ui ui, AssetManager assets, Executor worker, Runnable redraw) {
+    Tiles(Ps5Ui ui, AssetManager assets, Executor worker, Runnable redraw, WatchNext watchNext) {
         this.ui = ui;
         this.assets = assets;
         this.worker = worker;
         this.redraw = redraw;
+        this.watchNext = watchNext;
         plate.setColor(PLATE);
     }
 
@@ -76,6 +80,18 @@ final class Tiles {
         float cx = left + s / 2, cy = top + s / 2, k = s / GLYPH_BASE;
         switch (it.kind) {
             case EXPLORE: ui.compass(c, cx, cy, 52 * k, Color.WHITE, alpha); break;
+            case WATCH_NEXT: {
+                Bitmap poster = null;
+                if (watchNext != null && !watchNext.isEmpty()) {
+                    poster = watchNext.art(watchNext.all().get(0));
+                }
+                if (poster != null) {
+                    picture(c, poster, r, radius, alpha);
+                    ui.box(c, left, top, left + s, top + s, radius, Color.argb(110, 8, 10, 18), alpha);
+                }
+                ui.play(c, cx + 2 * k, cy, 44 * k, Color.WHITE, alpha);
+                break;
+            }
             case LIBRARY: ui.library(c, cx, cy, k, Color.WHITE, alpha); break;
             case INPUT:
             case LIVE_TV: ui.tv(c, cx, cy, 54 * k, Color.WHITE, alpha); break;

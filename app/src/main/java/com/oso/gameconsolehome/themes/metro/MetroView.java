@@ -16,6 +16,7 @@ import android.view.View;
 
 import com.oso.gameconsolehome.avatar.AvatarRenderer;
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.xbox.Banners;
 import com.oso.gameconsolehome.xbox.Gamer;
 import com.oso.gameconsolehome.xbox.XboxNotice;
@@ -73,6 +74,7 @@ final class MetroView extends View {
     /** The legend's buttons, by colour. */
     private final Map<Integer, Shader> buttons = new HashMap<>();
     private final Typeface light, regular;
+    private final WatchNext watchNext;
     /** Text sizes, fitted so a sample string measures what it does on the console's captures. */
     private final float tabSize, tileSize, tagSize, legendSize, searchSize, logoSize;
     private final XboxNotice notices;
@@ -101,9 +103,10 @@ final class MetroView extends View {
     private MetroTab page;
     private boolean longFired, pressed;
 
-    MetroView(Context c, Listener l) {
+    MetroView(Context c, Listener l, WatchNext watchNext) {
         super(c);
         listener = l;
+        this.watchNext = watchNext;
         light = font(c, "metro/fonts/selawik_semilight.ttf");
         regular = font(c, "metro/fonts/selawik.ttf");
         tabSize = fit(light, "games", 90);
@@ -702,39 +705,73 @@ final class MetroView extends View {
     }
 
     private void drawArt(Canvas canvas, Tile t, float x, float y, int alpha, float k) {
-        Bitmap b = t.art != null ? t.art : t.game != null ? t.game.art() : t.friend != null ? t.friend.picture() : null;
+        Bitmap wnArt = (t.watchNext != null && watchNext != null) ? watchNext.art(t.watchNext) : null;
+        Bitmap b = wnArt != null ? wnArt : (t.art != null ? t.art : t.game != null ? t.game.art() : t.friend != null ? t.friend.picture() : null);
         if (b == null) {
             drawGreen(canvas, t, x, y, alpha, k);
+            drawTileOverlays(canvas, t, x, y, alpha, k);
             return;
         }
-        if (!t.fillKnown) {
-            t.fill = Banners.edgeColour(b);
-            t.fillKnown = true;
+        if (wnArt != null) {
+            rect.set(x, y, x + t.w, y + t.h);
+            img.setAlpha(alpha);
+            WatchNext.drawCover(canvas, b, rect, img);
+            img.setAlpha(255);
+        } else {
+            if (!t.fillKnown) {
+                t.fill = Banners.edgeColour(b);
+                t.fillKnown = true;
+            }
+            fill.setColor(withAlpha(t.fill, alpha));
+            rect.set(x, y, x + t.w, y + t.h);
+            canvas.drawRect(rect, fill);
+            // halfway between showing the whole banner and filling the tile with it: a little off its sides,
+            // and its edge colour above and below
+            float s = Banners.halfFill(b, t.w, t.h);
+            canvas.save();
+            canvas.clipRect(x, y, x + t.w, y + t.h);
+            float bw = b.getWidth() * s, bh = b.getHeight() * s;
+            rect.set(x + (t.w - bw) / 2, y + (t.h - bh) / 2, x + (t.w + bw) / 2, y + (t.h + bh) / 2);
+            img.setAlpha(alpha);
+            canvas.drawBitmap(b, null, rect, img);
+            img.setAlpha(255);
+            canvas.restore();
         }
-        fill.setColor(withAlpha(t.fill, alpha));
-        rect.set(x, y, x + t.w, y + t.h);
-        canvas.drawRect(rect, fill);
-        // halfway between showing the whole banner and filling the tile with it: a little off its sides,
-        // and its edge colour above and below
-        float s = Banners.halfFill(b, t.w, t.h);
-        canvas.save();
-        canvas.clipRect(x, y, x + t.w, y + t.h);
-        float bw = b.getWidth() * s, bh = b.getHeight() * s;
-        rect.set(x + (t.w - bw) / 2, y + (t.h - bh) / 2, x + (t.w + bw) / 2, y + (t.h + bh) / 2);
-        img.setAlpha(alpha);
-        canvas.drawBitmap(b, null, rect, img);
-        img.setAlpha(255);
-        canvas.restore();
         if (t.title != null) {
             canvas.save();
-            canvas.translate(x, y + t.h * 0.55f);
-            canvas.scale(t.w, t.h * 0.45f);
+            canvas.translate(x, y + t.h * 0.45f);
+            canvas.scale(t.w, t.h * 0.55f);
             fill.setShader(artShade);
             fill.setAlpha(alpha);
             canvas.drawRect(0, 0, 1, 1, fill);
             fill.setShader(null);
             canvas.restore();
             drawTitle(canvas, t, x, y, alpha, k);
+        }
+        drawTileOverlays(canvas, t, x, y, alpha, k);
+    }
+
+    private void drawTileOverlays(Canvas canvas, Tile t, float x, float y, int alpha, float k) {
+        if (t.badge != null && !t.badge.isEmpty()) {
+            text.setTypeface(regular);
+            text.setTextSize(11f);
+            text.setTextAlign(Paint.Align.LEFT);
+            String btxt = t.badge.toUpperCase(java.util.Locale.US);
+            float bw = Math.min(t.w - 16f, text.measureText(btxt) + 12f);
+            fill.setColor(withAlpha(0xCC107C10, alpha));
+            canvas.drawRect(x + 8f, y + 8f, x + 8f + bw, y + 26f, fill);
+            text.setColor(withAlpha(Color.WHITE, alpha));
+            canvas.save();
+            canvas.clipRect(x + 8f, y + 8f, x + 8f + bw, y + 26f);
+            XboxNotice.sharp(canvas, text, btxt, x + 14f, y + 21f, k);
+            canvas.restore();
+        }
+        if (t.watchNext != null && t.watchNext.progress() > 0f) {
+            float bh = 5f;
+            fill.setColor(withAlpha(0x88000000, alpha));
+            canvas.drawRect(x, y + t.h - bh, x + t.w, y + t.h, fill);
+            fill.setColor(withAlpha(0xFF9BF00B, alpha));
+            canvas.drawRect(x, y + t.h - bh, x + t.w * Math.max(0f, Math.min(1f, t.watchNext.progress())), y + t.h, fill);
         }
     }
 
@@ -801,12 +838,17 @@ final class MetroView extends View {
         return x;
     }
 
-    /** A Select, Y Search, bottom left. */
+    /** A Select, Y Search / B Back, and X Up Next / Options on app tiles. */
     private void drawLegend(Canvas canvas, float k) {
         float x = 140;
         x = legend(canvas, k, x, "A", Color.rgb(96, 176, 44), "Select");
-        if (page == null) legend(canvas, k, x + 18, "Y", Color.rgb(230, 170, 30), "Search");
-        else legend(canvas, k, x + 18, "B", Color.rgb(210, 50, 40), "Back");
+        if (page == null) x = legend(canvas, k, x + 18, "Y", Color.rgb(230, 170, 30), "Search");
+        else x = legend(canvas, k, x + 18, "B", Color.rgb(210, 50, 40), "Back");
+        Tile f = focused();
+        if (f != null && f.pkg != null) {
+            boolean hasWn = watchNext != null && watchNext.hasAnyForPackage(f.pkg);
+            legend(canvas, k, x + 18, "X", Color.rgb(34, 128, 214), hasWn ? "Up Next (Hold A)" : "Options (Hold A)");
+        }
     }
 
     private float legend(Canvas canvas, float k, float x, String letter, int colour, String label) {

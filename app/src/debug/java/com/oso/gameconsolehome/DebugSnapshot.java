@@ -23,6 +23,7 @@ import android.view.ViewGroup;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.HiddenApps;
 import com.oso.gameconsolehome.core.Theme;
+import com.oso.gameconsolehome.core.WatchNext;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -48,9 +49,11 @@ public final class DebugSnapshot extends BroadcastReceiver {
         Context app = c.getApplicationContext();
         Catalog catalog = Catalog.load(app, Collections.emptySet());
         HiddenApps hidden = new HiddenApps(app);
+        WatchNext watchNext = new WatchNext(app);
         Theme.Host host = new Theme.Host() {
             @Override public Context context() { return app; }
             @Override public Catalog catalog() { return catalog; }
+            @Override public WatchNext watchNext() { return watchNext; }
             @Override public HiddenApps hiddenApps() { return hidden; }
             @Override public com.oso.gameconsolehome.core.AppHistory.SortMode appSort() { return com.oso.gameconsolehome.core.AppHistory.SortMode.LAST_OPENED; }
             @Override public void setAppSort(com.oso.gameconsolehome.core.AppHistory.SortMode mode) { }
@@ -61,6 +64,11 @@ public final class DebugSnapshot extends BroadcastReceiver {
         };
         Theme theme = MainActivity.create(i.getStringExtra("theme"));
         View v = theme.createView(host);
+        if (i.getBooleanExtra("watch_next_demo", false)) {
+            watchNext.setDemoMode(true, catalog, theme::onWatchNextChanged);
+        } else {
+            watchNext.refresh(catalog, theme::onWatchNextChanged);
+        }
         // "intro": capture the startup instead of the menu ("settle" picks the moment, or "at" fixes it in
         // seconds, for a theme that reads it, however slowly the frames come)
         String at = i.getStringExtra("at");

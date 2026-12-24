@@ -3,6 +3,8 @@ package com.oso.gameconsolehome.themes.ps1;
 import android.content.Intent;
 import android.graphics.Bitmap;
 
+import com.oso.gameconsolehome.core.WatchNext;
+
 import java.util.List;
 
 /** What Gran Turismo's screens hold here: apps in place of cars, their makers in place of car makers. */
@@ -19,6 +21,8 @@ final class Ps1Model {
         long sizeKb, installed, updated;
         String version = "";
         int targetSdk;
+        /** Non-null when this Garage tile is a Watch Next shortcut. */
+        WatchNext.Item watchNext;
 
         App(String pkg, String label) {
             this.pkg = pkg;

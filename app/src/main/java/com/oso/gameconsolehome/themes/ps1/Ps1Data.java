@@ -3,6 +3,7 @@ package com.oso.gameconsolehome.themes.ps1;
 import android.content.Intent;
 
 import com.oso.gameconsolehome.core.Catalog;
+import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.themes.ps1.Ps1Model.App;
 import com.oso.gameconsolehome.themes.ps1.Ps1Model.Maker;
 
@@ -24,4 +25,7 @@ final class Ps1Data {
     String lastApp = "";
     /** When each app was last opened from here. */
     LaunchHistory history;
+    /** Shared Watch Next store for cross-app and per-app queues. */
+    WatchNext watchNext;
+    Catalog catalog;
 }

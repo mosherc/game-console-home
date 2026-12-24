@@ -4,6 +4,8 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 
+import com.oso.gameconsolehome.core.WatchNext;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -24,6 +26,10 @@ final class Ps2Model {
         final List<Save> saves = new ArrayList<>();
         Intent intent;
         String fallbackPkg;
+        /** Gold DVD-Video disc for Watch Next items in the Browser. */
+        boolean dvd;
+        /** Amber-tinted Bookmarks memory card for Watch Next queue. */
+        boolean bookmarks;
 
         Device(Kind kind, String name, String sub) {
             this.kind = kind;
@@ -42,6 +48,10 @@ final class Ps2Model {
         final boolean removable;
         /** When it was installed or last updated, and its size in KB; 0 when unknown. */
         long updated, sizeKb;
+        /** Non-null when this save block represents a Watch Next item (Bookmarks card). */
+        WatchNext.Item watchNext;
+        /** Optional per-app Watch Next queue attached to a regular app's save block. */
+        List<WatchNext.Item> appQueue;
         private Bitmap corners;
 
         Save(String label, String pkg, Bitmap icon, Intent intent, boolean removable) {
@@ -51,6 +61,17 @@ final class Ps2Model {
             this.intent = intent;
             this.removable = removable;
             title = split(label);
+        }
+
+        Save(WatchNext.Item item, Bitmap fallbackIcon, Intent intent) {
+            this.label = item.title;
+            this.pkg = item.packageName;
+            this.icon = fallbackIcon;
+            this.intent = intent;
+            this.removable = false;
+            this.watchNext = item;
+            String sub = item.appAndMeta();
+            this.title = new String[] {item.title, sub};
         }
 
         /**

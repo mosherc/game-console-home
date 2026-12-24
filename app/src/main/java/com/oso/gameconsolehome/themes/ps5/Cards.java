@@ -11,9 +11,13 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Shader;
 
+import com.oso.gameconsolehome.core.WatchNext;
+
 import java.text.DateFormat;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -23,6 +27,7 @@ import java.util.Map;
  */
 final class Cards {
     static final int COUNT = 3, RESUME = 0, ACTIVITY = 1, INFO = 2;
+    private static final int MAX_WN_PER_APP = 8, MAX_WN_QUEUE = 12;
     /** Where they sit on the home, peeking; the home lifts its page by LIFT to show them whole. */
     static final float TOP = 983, LIFT = 330;
     private static final float W = 503, PITCH = 536, H = 340, RADIUS = 16;
@@ -32,25 +37,60 @@ final class Cards {
     private final Context context;
     private final Ps5Ui ui;
     private final Tiles tiles;
-    private final Paint title, name, body, dim, glyph;
+    private final WatchNext watchNext;
+    private final Paint title, name, body, dim, glyph, pill;
     private final Paint foot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     /** Each app's install date and version, read once (until the apps change). */
     private final Map<String, String[]> details = new HashMap<>();
 
-    Cards(Context context, Ps5Type type, Ps5Ui ui, Tiles tiles) {
+    Cards(Context context, Ps5Type type, Ps5Ui ui, Tiles tiles, WatchNext watchNext) {
         this.context = context;
         this.ui = ui;
         this.tiles = tiles;
+        this.watchNext = watchNext;
         title = Ps5Type.style(type.medium, 25, Color.WHITE);
         name = Ps5Type.style(type.medium, 30, Color.WHITE);
         body = Ps5Type.style(type.light, 25, Color.WHITE);
         dim = Ps5Type.style(type.light, 22, Ps5Ui.DIM);
+        pill = Ps5Type.style(type.medium, 17, Color.WHITE);
         glyph = Ps5Type.style(type.medium, 22, Color.WHITE);
         glyph.setTextAlign(Paint.Align.CENTER);
         // the cards never move on the page, so the shading under the picture's text is built once
         foot.setShader(new LinearGradient(0, TOP + H - 190, 0, TOP + H, Color.TRANSPARENT, Color.argb(215, 0, 0, 0),
                 Shader.TileMode.CLAMP));
+    }
+
+    private List<WatchNext.Item> queueFor(Ps5Model.Item it) {
+        if (watchNext == null || it == null) return Collections.emptyList();
+        if (it.kind == Ps5Model.Kind.WATCH_NEXT) {
+            List<WatchNext.Item> all = watchNext.all();
+            return all.size() > MAX_WN_QUEUE ? all.subList(0, MAX_WN_QUEUE) : all;
+        }
+        if (it.kind == Ps5Model.Kind.APP && it.pkg != null) {
+            List<WatchNext.Item> appItems = watchNext.forPackage(it.pkg);
+            return appItems.size() > MAX_WN_PER_APP ? appItems.subList(0, MAX_WN_PER_APP) : appItems;
+        }
+        return Collections.emptyList();
+    }
+
+    int count(Ps5Model.Item it) {
+        List<WatchNext.Item> q = queueFor(it);
+        if (it.kind == Ps5Model.Kind.WATCH_NEXT) return q.size();
+        if (!q.isEmpty()) return q.size() + 2; // Watch Next cards + Activity + Information
+        return COUNT;
+    }
+
+    WatchNext.Item watchNextAt(Ps5Model.Item it, int index) {
+        List<WatchNext.Item> q = queueFor(it);
+        return index >= 0 && index < q.size() ? q.get(index) : null;
+    }
+
+    boolean isInfoCard(Ps5Model.Item it, int index) {
+        List<WatchNext.Item> q = queueFor(it);
+        if (it.kind == Ps5Model.Kind.WATCH_NEXT) return false;
+        if (!q.isEmpty()) return index == q.size() + 1;
+        return index == INFO;
     }
 
     /** The apps changed: versions may have too. */
@@ -61,10 +101,63 @@ final class Cards {
     /** The cards for an item, the focused one (or -1) ringed. */
     void draw(Canvas c, Ps5Model.Item it, int focus, float a) {
         if (a <= 0) return;
-        resume(c, it, left(RESUME), a);
-        activity(c, it, left(ACTIVITY), a);
-        info(c, it, left(INFO), a);
-        if (focus >= 0) ui.ring(c, left(focus), TOP, left(focus) + W, TOP + H, RADIUS, a);
+        List<WatchNext.Item> q = queueFor(it);
+        int total = count(it);
+        if (total == 0) return;
+        float shift = focus >= 2 ? (focus - 2) * PITCH : 0f;
+        if (q.isEmpty()) {
+            resume(c, it, left(RESUME), a);
+            activity(c, it, left(ACTIVITY), a);
+            info(c, it, left(INFO), a);
+        } else {
+            for (int i = 0; i < q.size(); i++) {
+                float l = left(i) - shift;
+                if (l + W < 0 || l > Ps5View.W) continue;
+                watchNextCard(c, q.get(i), it.kind == Ps5Model.Kind.WATCH_NEXT, l, a);
+            }
+            if (it.kind != Ps5Model.Kind.WATCH_NEXT) {
+                float al = left(q.size()) - shift;
+                if (al + W >= 0 && al <= Ps5View.W) activity(c, it, al, a);
+                float il = left(q.size() + 1) - shift;
+                if (il + W >= 0 && il <= Ps5View.W) info(c, it, il, a);
+            }
+        }
+        if (focus >= 0 && focus < total) {
+            float fl = left(focus) - shift;
+            ui.ring(c, fl, TOP, fl + W, TOP + H, RADIUS, a);
+        }
+    }
+
+    private void watchNextCard(Canvas c, WatchNext.Item item, boolean showApp, float l, float a) {
+        r.set(l, TOP, l + W, TOP + H);
+        Bitmap pic = watchNext.art(item);
+        if (pic != null) {
+            tiles.picture(c, pic, r, RADIUS, a, 0.5f);
+        } else {
+            int ac = item.accentColor();
+            int tinted = Color.argb(195, Color.red(ac) / 3 + 22, Color.green(ac) / 3 + 24, Color.blue(ac) / 3 + 32);
+            ui.box(c, l, TOP, l + W, TOP + H, RADIUS, tinted, a);
+        }
+        foot.setAlpha(Math.round(255 * a));
+        c.drawRoundRect(r, RADIUS, RADIUS, foot);
+        ui.box(c, l, TOP, l + W, TOP + 74, RADIUS, Color.argb(120, 0, 0, 0), a);
+        ui.play(c, l + ICON_X, TOP + ICON_Y, 22, Color.WHITE, a);
+        String header = showApp && !item.appLabel.isEmpty()
+                ? (item.typeLabel() + " · " + item.appLabel)
+                : item.typeLabel();
+        Ps5Type.text(c, Ps5Type.fit(header, pill, W - TEXT_X - PAD), l + TEXT_X, TOP + HEADER_BASELINE - 2, pill, a);
+        float progress = item.progress();
+        float titleY = progress > 0f ? (TOP + H - 72) : (TOP + H - 62);
+        float subY = progress > 0f ? (TOP + H - 38) : (TOP + H - 26);
+        Ps5Type.text(c, Ps5Type.fit(item.title, name, W - PAD * 2), l + PAD, titleY, name, a);
+        String sub = showApp ? item.subtitle() : item.subtitle();
+        if (sub.isEmpty()) sub = item.appLabel;
+        Ps5Type.text(c, Ps5Type.fit(sub, dim, W - PAD * 2), l + PAD, subY, dim, a);
+        if (progress > 0f) {
+            float barL = l + PAD, barR = l + W - PAD, barT = TOP + H - 18, barB = TOP + H - 12;
+            ui.box(c, barL, barT, barR, barB, 3, Color.argb(90, 255, 255, 255), a);
+            ui.box(c, barL, barT, barL + (barR - barL) * progress, barB, 3, Color.WHITE, a);
+        }
     }
 
     private void resume(Canvas c, Ps5Model.Item it, float l, float a) {

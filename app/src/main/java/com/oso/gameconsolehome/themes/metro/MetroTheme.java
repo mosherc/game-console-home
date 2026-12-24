@@ -24,13 +24,16 @@ import com.oso.gameconsolehome.core.IntroVideo;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.avatar.AvatarView;
 import com.oso.gameconsolehome.xbox.Gamer;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -105,7 +108,7 @@ public final class MetroTheme implements Theme {
             @Override public void onNotify() { sfx.play(notifySound); }
 
             @Override public void onAvatar(float a, float x, float y, float w, float h) { placeAvatar(a, x, y, w, h); }
-        });
+        }, host.watchNext());
         root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         avatar = new AvatarView(ctx, "xbox/avatar/avatar.glb", "standing", "Warhorse");
         avatar.setVisibility(View.INVISIBLE);
@@ -141,14 +144,85 @@ public final class MetroTheme implements Theme {
         List<MetroTab> tabs = new ArrayList<>();
         tabs.add(bing());
         tabs.add(home(cat));
+        WatchNext wn = host.watchNext();
+        if (wn != null && !wn.isEmpty()) {
+            // Option B: Dedicated 'up next' pivot tab
+            tabs.add(upNextTab(cat, wn));
+        }
         tabs.add(social());
         tabs.add(tv(cat, inputs));
-        tabs.add(media("video", "My Video Apps", "video", "Video\nMarketplace", video));
+        tabs.add(videoTab(cat, video, wn));
         tabs.add(gamesTab(games));
         tabs.add(media("music", "My Music Apps", "music", "Music\nMarketplace", music));
         tabs.add(appsTab(apps));
         tabs.add(settings(cat));
         view.setTabs(tabs, "home");
+    }
+
+    private MetroTab upNextTab(Catalog cat, WatchNext wn) {
+        MetroTab t = new MetroTab("upnext", "up next");
+        List<WatchNext.Item> queue = wn.all();
+        List<Tile> allTiles = new ArrayList<>();
+        for (WatchNext.Item item : queue) allTiles.add(watchNextTile(item, cat));
+        List<Tile> tiles = new ArrayList<>();
+        tiles.add(green("All Up Next", "video", () -> view.openPage(page("up next", allTiles))));
+        tiles.add(green("By App", "myapps", () -> openWatchNextByApp(cat, wn)));
+        tiles.addAll(allTiles.subList(0, Math.min(3, allTiles.size())));
+        place(t, tiles, MEDIA);
+        return t;
+    }
+
+    private void openWatchNextByApp(Catalog cat, WatchNext wn) {
+        Map<String, List<WatchNext.Item>> grouped = new LinkedHashMap<>();
+        for (Catalog.App a : cat.apps) {
+            if (host.hiddenApps().contains(a.pkg)) continue;
+            List<WatchNext.Item> q = wn.forPackage(a.pkg);
+            if (!q.isEmpty()) grouped.put(a.pkg, q);
+        }
+        List<Tile> appTiles = new ArrayList<>();
+        for (Map.Entry<String, List<WatchNext.Item>> e : grouped.entrySet()) {
+            Catalog.App a = cat.app(e.getKey());
+            String label = a != null ? a.label : e.getKey();
+            List<Tile> showTiles = new ArrayList<>();
+            for (WatchNext.Item item : e.getValue()) showTiles.add(watchNextTile(item, cat));
+            Tile at = new Tile(Tile.Kind.ART, label);
+            if (a != null) at.art = a.banner != null ? a.banner : a.icon;
+            at.badge = showTiles.size() + " UP NEXT";
+            at.action = () -> view.openPage(page(label.toLowerCase(java.util.Locale.ROOT) + " up next", showTiles));
+            appTiles.add(at);
+        }
+        if (appTiles.isEmpty()) notice("No per-app queues", "available right now.");
+        else view.openPage(page("up next by app", appTiles));
+    }
+
+    private MetroTab videoTab(Catalog cat, List<Tile> videoApps, WatchNext wn) {
+        MetroTab t = new MetroTab("video", "video");
+        List<Tile> tiles = new ArrayList<>();
+        tiles.add(green("My Video Apps", "video", () -> view.openPage(page("my video apps", videoApps))));
+        tiles.add(green("Video\nMarketplace", "bag", this::openStore));
+        if (wn != null && !wn.isEmpty()) {
+            // Option A: Hero live tile on video pivot
+            tiles.add(watchNextTile(wn.all().get(0), cat));
+            tiles.addAll(videoApps.subList(0, Math.min(2, videoApps.size())));
+        } else {
+            tiles.addAll(videoApps.subList(0, Math.min(3, videoApps.size())));
+        }
+        place(t, tiles, MEDIA);
+        return t;
+    }
+
+    private Tile watchNextTile(WatchNext.Item item, Catalog cat) {
+        String sub = item.subtitle();
+        String label = sub.isEmpty() ? item.title : (item.title + "\n" + sub);
+        Tile t = new Tile(Tile.Kind.ART, label);
+        t.name = item.title;
+        t.watchNext = item;
+        t.badge = item.appLabel.isEmpty() ? item.typeLabel() : (item.typeLabel() + " · " + item.appLabel);
+        t.icon = "video";
+        Intent intent = item.launchIntent(cat);
+        String pkg = item.packageName;
+        t.action = () -> launch(intent, pkg, pkg);
+        return t;
     }
 
     private MetroTab bing() {
@@ -170,8 +244,15 @@ public final class MetroTheme implements Theme {
         tiles.add(green("My Pins", "pin", () -> notice("You haven't pinned", "anything yet.")));
         List<Tile> recent = recentTiles(cat);
         tiles.add(green("Recent", "recent", () -> view.openPage(page("recent", recent))));
-        // the big tile and the two beside it: what was played last
-        tiles.addAll(recent.subList(0, Math.min(3, recent.size())));
+        WatchNext wn = host.watchNext();
+        if (wn != null && !wn.isEmpty()) {
+            // Option A: Hero live tile on home pivot + recent tiles beside it
+            tiles.add(watchNextTile(wn.all().get(0), cat));
+            tiles.addAll(recent.subList(0, Math.min(2, recent.size())));
+        } else {
+            // the big tile and the two beside it: what was played last
+            tiles.addAll(recent.subList(0, Math.min(3, recent.size())));
+        }
         place(t, tiles, HOME);
         return t;
     }
@@ -351,6 +432,8 @@ public final class MetroTheme implements Theme {
         c.name = t.name;
         c.game = t.game;
         c.friend = t.friend;
+        c.watchNext = t.watchNext;
+        c.badge = t.badge;
         c.dim = t.dim;
         c.action = t.action;
         c.pkg = t.pkg;
@@ -371,6 +454,11 @@ public final class MetroTheme implements Theme {
         t.name = a.label;
         t.pkg = a.pkg;
         t.removable = a.removable;
+        WatchNext wn = host.watchNext();
+        if (wn != null) {
+            List<WatchNext.Item> q = wn.forPackage(a.pkg);
+            if (!q.isEmpty()) t.badge = q.size() + " UP NEXT";
+        }
         t.action = () -> launch(a.intent, null, a.pkg);
         return t;
     }
@@ -451,10 +539,16 @@ public final class MetroTheme implements Theme {
 
     private void notice(String line1, String line2) { view.notify(line1, line2, false); }
 
-    /** Menu (or holding A) on an app: Information, Delete, Hide, as tiles on a page of its own. */
+    /** Menu (or holding A) on an app: per-app Up Next tiles + Information, Delete, Hide. */
     private void options(Tile app) {
         String title = app.title != null ? app.title : appLabel(app.pkg);
         List<Tile> l = new ArrayList<>();
+        WatchNext wn = host.watchNext();
+        if (wn != null && app.pkg != null) {
+            for (WatchNext.Item item : wn.forPackage(app.pkg)) {
+                l.add(watchNextTile(item, host.catalog()));
+            }
+        }
         for (String choice : AppActions.choices(app.removable)) {
             l.add(green(choice, null, () -> {
                 view.closePage(false);

@@ -3,13 +3,14 @@ package com.oso.gameconsolehome.themes.ps5;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.BlendMode;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.LightingColorFilter;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -99,7 +100,7 @@ final class Boot {
         roomSrc = new Rect(0, 0, room.getWidth(), room.getHeight());
         Bitmap soft = Dust.soft(64);
         disc = Dust.disc(256, 0.18f);
-        add.setBlendMode(BlendMode.PLUS);
+        add.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
         text = Ps5Type.style(type.light, 24, Color.WHITE);
         measureLight();
         // As measured at 8.15 s: fine dim white dust heaviest on the left, out-of-focus mauve motes and a few

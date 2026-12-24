@@ -21,6 +21,7 @@ import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
+import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.themes.gba.EmeraldUi.MenuItem;
 import com.oso.gameconsolehome.themes.gba.SlateportMap.MapId;
 import com.oso.gameconsolehome.themes.gba.SlateportMap.Npc;
@@ -93,7 +94,7 @@ final class EmeraldView extends View {
         void refreshCatalog();
     }
 
-    private enum UiMode { WORLD, DIALOGUE, MENU }
+    private enum UiMode { WORLD, DIALOGUE, MENU, POKENAV }
 
     private enum MenuKind {
         START, CATALOG, ACTION_SUBMENU
@@ -206,6 +207,15 @@ final class EmeraldView extends View {
     private boolean catalogFromStart;
     private int savedStartSel;
     private boolean longPressHandled;
+
+    // PokéNav Watch Next state
+    private final List<String> navFilterPkgs = new ArrayList<>();
+    private final List<String> navFilterLabels = new ArrayList<>();
+    private List<WatchNext.Item> navItems = new ArrayList<>();
+    private int navFilterIdx = 0;
+    private int navSel = 0;
+    private int navScroll = 0;
+    private boolean navFromStart = false;
 
     EmeraldView(Context ctx, Theme.Host host, GbaSfx sfx, GbaBgm bgm, Callbacks callbacks) {
         super(ctx);
@@ -470,6 +480,10 @@ final class EmeraldView extends View {
             ui.drawDialogue(c, page, revealed, complete, now);
         } else if (uiMode == UiMode.MENU) {
             ui.drawMenu(c, menuTitle, menuItems, menuSel, menuScroll, menuWide, menuFooter);
+        } else if (uiMode == UiMode.POKENAV) {
+            String filt = navFilterIdx >= 0 && navFilterIdx < navFilterLabels.size()
+                    ? navFilterLabels.get(navFilterIdx) : "ALL";
+            ui.drawPokeNav(c, navItems, navSel, navScroll, filt, host.watchNext());
         } else {
             ui.drawHintPill(c, computeContextHint());
         }
@@ -799,6 +813,10 @@ final class EmeraldView extends View {
             return handleMenuKey(e);
         }
 
+        if (uiMode == UiMode.POKENAV) {
+            return handlePokeNavKey(e);
+        }
+
         // WORLD mode
         int dir = dirFromKey(k);
         if (dir != -1) {
@@ -1021,6 +1039,10 @@ final class EmeraldView extends View {
         menuWide = false;
         menuFooter = "OK: Open   Back: Close";
         List<MenuItem> items = new ArrayList<>();
+        WatchNext wn = host.watchNext();
+        if (wn != null && !wn.isEmpty()) {
+            items.add(new MenuItem("POKENAV", String.valueOf(wn.all().size()), null, new SpecialPayload("open_pokenav")));
+        }
         items.add(new MenuItem("THEMES", "", null, Role.THEMES));
         items.add(new MenuItem("APPS", "", null, Role.APPS));
         items.add(new MenuItem("GAMES", "", null, Role.GAMES));
@@ -1075,6 +1097,9 @@ final class EmeraldView extends View {
                 break;
             case MEDIA:
                 menuTitle = "MEDIA & LIVE TV";
+                if (host.watchNext() != null && !host.watchNext().isEmpty()) {
+                    items.add(new MenuItem("PokéNav: Up Next", String.valueOf(host.watchNext().all().size()), null, new SpecialPayload("open_pokenav")));
+                }
                 if (cat.liveTv != null) {
                     items.add(new MenuItem("Live TV", "LIVE", null, new IntentPayload(cat.liveTv, cat.liveTvFallbackPkg)));
                 }
@@ -1189,6 +1214,13 @@ final class EmeraldView extends View {
         menuTitle = clipTitle(app.label);
         menuFooter = "";
         List<MenuItem> opts = new ArrayList<>();
+        WatchNext wn = host.watchNext();
+        if (wn != null) {
+            List<WatchNext.Item> q = wn.forPackage(app.pkg);
+            if (!q.isEmpty()) {
+                opts.add(new MenuItem("UP NEXT (" + q.size() + ")", "", null, new SpecialPayload("pokenav_pkg:" + app.pkg)));
+            }
+        }
         for (String ch : AppActions.choices(app.removable)) {
             opts.add(new MenuItem(ch.toUpperCase(Locale.US), "", null, new ActionPayload(ch, app)));
         }
@@ -1339,7 +1371,121 @@ final class EmeraldView extends View {
         }
     }
 
+    private void openPokeNav(String filterPkg, boolean fromStart) {
+        WatchNext wn = host.watchNext();
+        if (wn == null || wn.isEmpty()) {
+            startDialogue("No shows are in Watch Next yet.", null);
+            return;
+        }
+        heldDir = -1;
+        navFromStart = fromStart;
+        navFilterPkgs.clear();
+        navFilterLabels.clear();
+        navFilterPkgs.add("");
+        navFilterLabels.add("ALL");
+        Catalog cat = host.catalog();
+        for (Catalog.App a : cat.apps) {
+            if (host.hiddenApps().contains(a.pkg)) continue;
+            if (!wn.forPackage(a.pkg).isEmpty()) {
+                navFilterPkgs.add(a.pkg);
+                navFilterLabels.add(a.label);
+            }
+        }
+        navFilterIdx = 0;
+        if (filterPkg != null && !filterPkg.isEmpty()) {
+            String real = Catalog.realPackage(filterPkg);
+            for (int i = 1; i < navFilterPkgs.size(); i++) {
+                if (Catalog.realPackage(navFilterPkgs.get(i)).equals(real)) {
+                    navFilterIdx = i;
+                    break;
+                }
+            }
+        }
+        refreshPokeNavItems();
+        sfx.winOpen();
+        uiMode = UiMode.POKENAV;
+        invalidate();
+    }
+
+    private void refreshPokeNavItems() {
+        WatchNext wn = host.watchNext();
+        if (wn == null) {
+            navItems = new ArrayList<>();
+        } else if (navFilterIdx <= 0 || navFilterIdx >= navFilterPkgs.size()) {
+            navItems = new ArrayList<>(wn.all());
+        } else {
+            navItems = new ArrayList<>(wn.forPackage(navFilterPkgs.get(navFilterIdx)));
+        }
+        navSel = 0;
+        navScroll = 0;
+    }
+
+    private boolean handlePokeNavKey(KeyEvent e) {
+        int k = e.getKeyCode();
+        int dir = dirFromKey(k);
+        if (dir == SlateportMap.DIR_UP && !navItems.isEmpty()) {
+            navSel = (navSel - 1 + navItems.size()) % navItems.size();
+            clampPokeNavScroll();
+            sfx.blip();
+            invalidate();
+            return true;
+        }
+        if (dir == SlateportMap.DIR_DOWN && !navItems.isEmpty()) {
+            navSel = (navSel + 1) % navItems.size();
+            clampPokeNavScroll();
+            sfx.blip();
+            invalidate();
+            return true;
+        }
+        if ((dir == SlateportMap.DIR_LEFT || dir == SlateportMap.DIR_RIGHT) && navFilterPkgs.size() > 1) {
+            int delta = dir == SlateportMap.DIR_RIGHT ? 1 : -1;
+            navFilterIdx = (navFilterIdx + delta + navFilterPkgs.size()) % navFilterPkgs.size();
+            refreshPokeNavItems();
+            sfx.blip();
+            invalidate();
+            return true;
+        }
+        if (e.getRepeatCount() > 0) return true;
+        if (isOkKey(k) && !navItems.isEmpty()) {
+            WatchNext.Item target = navItems.get(navSel);
+            sfx.confirm();
+            Intent intent = target.launchIntent(host.catalog());
+            if (intent == null || !host.launch(intent, target.packageName)) {
+                startDialogue("Couldn't resume " + target.title + ".", null);
+            } else {
+                uiMode = UiMode.WORLD;
+                invalidate();
+            }
+            return true;
+        }
+        if (isBackKey(k) || isMenuKey(k)) {
+            sfx.blip();
+            if (navFromStart) openStartMenu();
+            else {
+                uiMode = UiMode.WORLD;
+                invalidate();
+            }
+            return true;
+        }
+        return true;
+    }
+
+    private void clampPokeNavScroll() {
+        int maxRows = 6;
+        if (navSel < navScroll) navScroll = navSel;
+        if (navSel >= navScroll + maxRows) navScroll = navSel - maxRows + 1;
+        navScroll = Math.max(0, navScroll);
+    }
+
     private void handleSpecial(String key) {
+        if ("open_pokenav".equals(key)) {
+            openPokeNav(null, menuKind == MenuKind.START);
+            return;
+        }
+        if (key != null && key.startsWith("pokenav_pkg:")) {
+            openPokeNav(key.substring("pokenav_pkg:".length()), false);
+            return;
+        }
         int keepSel = menuSel;
         switch (key) {
             case "toggle_bike":
