@@ -1,7 +1,6 @@
 package com.oso.gameconsolehome.themes.gbc;
 
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
@@ -13,17 +12,14 @@ import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.os.SystemClock;
-import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
 
-import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.PokeKeys;
+import com.oso.gameconsolehome.core.PokeMenu;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
-import com.oso.gameconsolehome.core.WatchNext;
-import com.oso.gameconsolehome.themes.gbc.CrystalUi.MenuItem;
 import com.oso.gameconsolehome.themes.gbc.GoldenrodMap.MapId;
 import com.oso.gameconsolehome.themes.gbc.GoldenrodMap.Npc;
 import com.oso.gameconsolehome.themes.gbc.GoldenrodMap.Role;
@@ -35,7 +31,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Interactive Pokemon Crystal Goldenrod City world and Android TV launcher UI.
@@ -51,31 +46,7 @@ final class CrystalView extends View {
         void onMusicStateChanged(MapId map, boolean onBike, boolean ridingTrain);
     }
 
-    private enum UiMode { WORLD, DIALOGUE, MENU, TRAIN_RIDE, POKEGEAR }
-    private enum MenuKind { START, CATALOG, ACTION_SUBMENU }
-
-    private static final class IntentPayload {
-        final Intent intent;
-        final String fallbackPkg;
-        IntentPayload(Intent intent, String fallbackPkg) {
-            this.intent = intent;
-            this.fallbackPkg = fallbackPkg;
-        }
-    }
-
-    private static final class SpecialPayload {
-        final String key;
-        SpecialPayload(String key) { this.key = key; }
-    }
-
-    private static final class ActionPayload {
-        final String choice;
-        final Catalog.App app;
-        ActionPayload(String choice, Catalog.App app) {
-            this.choice = choice;
-            this.app = app;
-        }
-    }
+    private enum UiMode { WORLD, DIALOGUE, MENU, TRAIN_RIDE }
 
     private static final String PREFS = "gbc_prefs";
     private static final String KEY_SHELL = "use_shell";
@@ -182,30 +153,10 @@ final class CrystalView extends View {
     private long dialogPageStartMs;
     private Role postDialogRole;
 
-    private MenuKind menuKind = MenuKind.START;
-    private Role activeRole;
-    private String menuTitle = "";
-    private boolean menuWide;
-    private String menuFooter = "";
-    private List<MenuItem> menuItems = Collections.emptyList();
-    private int menuSel;
-    private int menuScroll;
-    private Role savedRole;
-    private int savedSel, savedScroll;
-    private boolean catalogFromStart;
-    private int savedStartSel;
-    private boolean appPressed;
+    private final PokeMenu menu;
 
+    private static final String PLAY_STORE = "com.android.vending";
     private static final long ANIM_PULSE_MS = 180;
-
-    // Pokégear WATCH radio screen state
-    private final List<String> gearFilterPkgs = new ArrayList<>();
-    private final List<String> gearFilterLabels = new ArrayList<>();
-    private List<WatchNext.Item> gearItems = new ArrayList<>();
-    private int gearFilterIdx = 0;
-    private int gearSel = 0;
-    private int gearScroll = 0;
-    private boolean gearFromStart = false;
 
     final Tween curtain = new Tween();
     private final List<Object> drawSorted = new ArrayList<>();
@@ -220,6 +171,7 @@ final class CrystalView extends View {
         this.callbacks = callbacks;
         this.ui = new CrystalUi(ctx);
         this.prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        this.menu = new PokeMenu(host, new MenuWorld());
 
         this.useShell = prefs.getBoolean(KEY_SHELL, true);
         this.useEthan = prefs.getBoolean(KEY_ETHAN, false);
@@ -285,19 +237,8 @@ final class CrystalView extends View {
     }
 
     void onCatalogChanged() {
-        if (uiMode == UiMode.MENU && menuKind == MenuKind.CATALOG && activeRole != null) {
-            int prevSel = menuSel;
-            openRoleMenu(activeRole);
-            menuSel = Math.max(0, Math.min(prevSel, Math.max(0, menuItems.size() - 1)));
-            clampScroll();
-            invalidate();
-        } else if (uiMode == UiMode.POKEGEAR) {
-            int sel = gearSel, scroll = gearScroll;
-            refreshPokeGearItems();
-            gearSel = Math.max(0, Math.min(sel, gearItems.size() - 1));
-            gearScroll = Math.min(scroll, gearSel);
-            invalidate();
-        }
+        menu.refresh();
+        invalidate();
     }
 
     private void toggleShellFraming() {
@@ -567,12 +508,10 @@ final class CrystalView extends View {
             for (String s : page) totalChars += s.length();
             int revealed = (int) Math.min(totalChars, (now - dialogPageStartMs) / TYPEWRITER_CHAR_MS);
             ui.drawDialogue(c, sw, sh, page, revealed, revealed >= totalChars, now);
+        } else if (uiMode == UiMode.MENU && menu.watch() != null) {
+            ui.drawPokeGear(c, sw, sh, menu.watch(), host.watchNext());
         } else if (uiMode == UiMode.MENU) {
-            ui.drawMenu(c, sw, sh, menuTitle, menuItems, menuSel, menuScroll, menuWide, menuFooter);
-        } else if (uiMode == UiMode.POKEGEAR) {
-            String filt = gearFilterIdx >= 0 && gearFilterIdx < gearFilterLabels.size()
-                    ? gearFilterLabels.get(gearFilterIdx) : "ALL";
-            ui.drawPokeGear(c, sw, sh, gearItems, gearSel, gearScroll, filt, host.watchNext());
+            ui.drawMenu(c, sw, sh, menu.page(), menu.selected(), menu.scroll());
         } else {
             ui.drawHintPill(c, sw, sh, computeContextHint(sw));
         }
@@ -784,10 +723,7 @@ final class CrystalView extends View {
         if (action == KeyEvent.ACTION_UP) {
             int dir = PokeKeys.direction(k);
             if (dir != -1 && dir == heldDir) heldDir = -1;
-            if (PokeKeys.isOk(k) && appPressed) {
-                appPressed = false;
-                if (uiMode == UiMode.MENU && !menuItems.isEmpty()) activateMenuItem(menuItems.get(menuSel));
-            }
+            if (PokeKeys.isOk(k) && uiMode == UiMode.MENU) menu.okReleased();
             invalidate();
             return dir != -1 || PokeKeys.isOk(k) || PokeKeys.isBack(k) || PokeKeys.isMenu(k) || k == KeyEvent.KEYCODE_BUTTON_L1;
         }
@@ -819,11 +755,9 @@ final class CrystalView extends View {
         }
 
         if (uiMode == UiMode.MENU) {
-            return handleMenuKey(e);
-        }
-
-        if (uiMode == UiMode.POKEGEAR) {
-            return handlePokeGearKey(e);
+            menu.key(e);
+            invalidate();
+            return true;
         }
 
         // WORLD mode
@@ -1175,8 +1109,7 @@ final class CrystalView extends View {
             startTrainRide(SystemClock.uptimeMillis());
         } else if (nextRole != null) {
             sfx.confirm();
-            catalogFromStart = false;
-            openRoleMenu(nextRole);
+            menu.open(() -> rolePage(nextRole));
         } else {
             uiMode = UiMode.WORLD;
             invalidate();
@@ -1185,522 +1118,126 @@ final class CrystalView extends View {
 
     // ------------------------------------------------------------------------- Menus
 
-    private void openStartMenu() {
-        heldDir = -1;
-        sfx.start();
-        menuKind = MenuKind.START;
-        activeRole = null;
-        catalogFromStart = false;
-        menuTitle = curMap == MapId.EXT ? "GOLDENROD" : curMap.bannerTitle;
-        menuWide = false;
-        menuFooter = "OK: Open   Back: Close";
-        List<MenuItem> items = new ArrayList<>();
-        WatchNext wn = host.watchNext();
-        if (wn != null && !wn.isEmpty()) {
-            items.add(new MenuItem("POKEGEAR", String.valueOf(wn.all().size()), null, new SpecialPayload("open_pokegear")));
+    /** The menus' side of the world: its sounds, its message box, and how much of a menu it can show. */
+    private final class MenuWorld implements PokeMenu.World {
+        @Override public void menuOpened() {
+            heldDir = -1;
+            uiMode = UiMode.MENU;
+            invalidate();
         }
-        items.add(new MenuItem("THEMES", "", null, Role.THEMES));
-        items.add(new MenuItem("APPS", "", null, Role.APPS));
-        items.add(new MenuItem("GAMES", "", null, Role.GAMES));
-        items.add(new MenuItem("MEDIA & TV", "", null, Role.MEDIA));
-        items.add(new MenuItem("INPUTS", "", null, Role.INPUTS));
-        items.add(new MenuItem("SETTINGS", "", null, Role.SETTINGS));
-        items.add(new MenuItem("SHELL", useShell ? "GBC" : "WIDE", null, new SpecialPayload("toggle_shell")));
-        items.add(new MenuItem("BIKE", onBike ? "ON" : "OFF", null, new SpecialPayload("toggle_bike")));
-        items.add(new MenuItem("TIME", timeMode.label, null, new SpecialPayload("cycle_time")));
-        items.add(new MenuItem("TRAINER", useEthan ? "ETHAN" : "KRIS", null, new SpecialPayload("toggle_trainer")));
-        items.add(new MenuItem("SORT", host.appSort().shortLabel, null, new SpecialPayload("cycle_sort")));
-        items.add(new MenuItem("POKECENTER", "", null, new SpecialPayload("warp_pc")));
-        items.add(new MenuItem("DEPT STORE", "", null, new SpecialPayload("warp_dept")));
-        items.add(new MenuItem("RADIO", "", null, new SpecialPayload("warp_radio")));
-        items.add(new MenuItem("GYM", "", null, new SpecialPayload("warp_gym")));
-        items.add(new MenuItem("STATION", "", null, new SpecialPayload("warp_station")));
-        if (curMap != MapId.EXT) {
-            items.add(new MenuItem("GOLDENROD", "", null, new SpecialPayload("warp_city")));
+
+        @Override public void menuClosed() {
+            uiMode = UiMode.WORLD;
+            invalidate();
         }
-        items.add(new MenuItem("REPLAY INTRO", "", null, new SpecialPayload("replay_intro")));
-        menuItems = items;
-        menuSel = 0;
-        menuScroll = 0;
-        uiMode = UiMode.MENU;
-        invalidate();
+
+        @Override public void launched() { menu.close(); }
+
+        @Override public void say(String text) { startDialogue(text, null); }
+
+        @Override public void moveSound() { sfx.blip(); }
+
+        @Override public void selectSound() { sfx.confirm(); }
+
+        @Override public void launchSound() { sfx.shop(); }
+
+        @Override public void openSound() { sfx.start(); }
+
+        @Override public int rows(boolean wide) { return wide ? 7 : useShell ? 8 : 10; }
+
+        @Override public int watchRows() { return useShell ? 4 : 8; }
+
+        @Override public void options(PokeMenu.Page page, Catalog.App app) {
+            page.items.add(0, page.appItem(app, "OPEN", ""));
+            page.footer = "OK:Run  B:Back";
+        }
     }
 
-    private void openRoleMenu(Role role) {
-        heldDir = -1;
-        menuKind = MenuKind.CATALOG;
-        activeRole = role;
-        menuWide = true;
-        menuFooter = "";
-        List<MenuItem> items = new ArrayList<>();
-        Catalog cat = host.catalog();
+    private void openStartMenu() {
+        sfx.start();
+        menu.open(this::startPage);
+    }
 
+    private PokeMenu.Page startPage() {
+        PokeMenu.Page p = menu.newPage(curMap == MapId.EXT ? "GOLDENROD" : curMap.bannerTitle, false);
+        p.footer = "OK:Open B:Close";
+        p.watchNext("POKEGEAR");
+        role(p, "THEMES", Role.THEMES);
+        role(p, "APPS", Role.APPS);
+        role(p, "GAMES", Role.GAMES);
+        role(p, "MEDIA & TV", Role.MEDIA);
+        role(p, "INPUTS", Role.INPUTS);
+        role(p, "SETTINGS", Role.SETTINGS);
+        choice(p, "SHELL", useShell ? "GBC" : "WIDE", this::toggleShellFraming);
+        choice(p, "BIKE", onBike ? "ON" : "OFF", this::toggleBike);
+        choice(p, "TIME", timeMode.label, this::cycleTimeMode);
+        choice(p, "TRAINER", useEthan ? "ETHAN" : "KRIS", this::toggleTrainer);
+        p.add("SORT", host.appSort().shortLabel, menu::nextSort);
+        warp(p, "POKECENTER", MapId.PC, 3, 6, GoldenrodMap.DIR_UP);
+        warp(p, "DEPT STORE", MapId.DEPT, 7, 6, GoldenrodMap.DIR_UP);
+        warp(p, "RADIO", MapId.RADIO, 2, 6, GoldenrodMap.DIR_UP);
+        warp(p, "GYM", MapId.GYM, 2, 16, GoldenrodMap.DIR_UP);
+        warp(p, "STATION", MapId.STATION, 8, 16, GoldenrodMap.DIR_UP);
+        if (curMap != MapId.EXT) warp(p, "GOLDENROD", MapId.EXT, 19, 27, GoldenrodMap.DIR_DOWN);
+        return p.add("REPLAY INTRO", "", () -> {
+            sfx.confirm();
+            menu.close();
+            callbacks.replayBootIntro();
+        });
+    }
+
+    private PokeMenu.Page rolePage(Role role) {
+        PokeMenu.Page p;
         switch (role) {
             case APPS:
-                menuTitle = "TV APPS";
-                addAppsToList(items, cat.apps, null, false);
-                menuFooter = items.isEmpty() ? "" : "OK: Open   Menu: Options";
-                break;
+                p = menu.newPage("TV APPS", true).apps(a -> true, a -> a.kind == Catalog.Kind.GAME ? "GAME" : "");
+                p.footer = p.items.isEmpty() ? "" : "OK: Open   Menu: Options";
+                return unhide(p);
             case GAMES:
-                menuTitle = "GAMES";
-                addAppsToList(items, cat.apps, Catalog.Kind.GAME, true);
-                menuFooter = items.isEmpty() ? "Open Play Store for games" : "OK: Launch   Menu: Options";
-                break;
+                p = menu.newPage("GAMES", true).apps(a -> a.kind == Catalog.Kind.GAME, a -> "GAME");
+                if (p.items.isEmpty()) p.apps(a -> PLAY_STORE.equals(a.pkg), a -> "SHOP");
+                p.footer = p.items.isEmpty() ? "Open Play Store for games" : "OK: Launch   Menu: Options";
+                return unhide(p);
             case MEDIA:
-                menuTitle = "MEDIA & TV";
-                if (host.watchNext() != null && !host.watchNext().isEmpty()) {
-                    items.add(new MenuItem("Pokegear: Watch", String.valueOf(host.watchNext().all().size()), null, new SpecialPayload("open_pokegear")));
-                }
-                if (cat.liveTv != null) {
-                    items.add(new MenuItem("Live TV", "LIVE", null, new IntentPayload(cat.liveTv, cat.liveTvFallbackPkg)));
-                }
-                for (Catalog.App app : cat.apps) {
-                    if (host.hiddenApps().contains(app.pkg)) continue;
-                    if (app.kind == Catalog.Kind.VIDEO || app.kind == Catalog.Kind.MUSIC) {
-                        items.add(new MenuItem(app.label, app.kind == Catalog.Kind.MUSIC ? "MUS" : "VID", app.icon, app));
-                    }
-                }
-                menuFooter = items.isEmpty() ? "" : "OK: Open   Menu: Options";
-                break;
+                p = menu.newPage("MEDIA & TV", true).media("Pokegear: Watch", "VID", "MUS");
+                p.footer = p.items.isEmpty() ? "" : "OK: Open   Menu: Options";
+                return unhide(p);
             case INPUTS:
-                menuTitle = "TV INPUTS";
-                for (Catalog.Input in : cat.inputs) {
-                    items.add(new MenuItem(in.title, "TV", null, in));
-                }
-                menuFooter = items.isEmpty() ? "No external TV inputs" : "OK: Switch Input";
-                break;
+                p = menu.newPage("TV INPUTS", true).inputs("TV");
+                p.footer = p.items.isEmpty() ? "No external TV inputs" : "OK: Switch Input";
+                return p;
             case THEMES:
-                menuTitle = "THEMES";
-                for (String[] t : host.themes()) {
-                    String marker = GbcTheme.ID.equals(t[0]) ? "ON" : "";
-                    items.add(new MenuItem(t[1], marker, null, t[0]));
-                }
-                menuFooter = "OK: Switch Theme";
-                break;
+                p = menu.newPage("THEMES", true).themes(GbcTheme.ID, "ON");
+                p.footer = "OK: Switch Theme";
+                return p;
             case SETTINGS:
-                menuTitle = "SETTINGS";
-                items.add(new MenuItem("App Sort", host.appSort().label, null, new SpecialPayload("cycle_sort_settings")));
-                addSettingItem(items, cat, "Display", Settings.ACTION_DISPLAY_SETTINGS, null);
-                addSettingItem(items, cat, "Audio", Settings.ACTION_SOUND_SETTINGS, ".SoundActivity");
-                addSettingItem(items, cat, "Network", Settings.ACTION_WIFI_SETTINGS, null);
-                addSettingItem(items, cat, "Storage", Settings.ACTION_INTERNAL_STORAGE_SETTINGS, null);
-                addSettingItem(items, cat, "Apps Manager", Settings.ACTION_APPLICATION_SETTINGS, ".AppsActivity");
-                addSettingItem(items, cat, "System Info", Settings.ACTION_DEVICE_INFO_SETTINGS, ".AboutActivity");
-                addSettingItem(items, cat, "All Settings", Settings.ACTION_SETTINGS, ".MainSettings");
-                items.add(new MenuItem("Hidden Apps", String.valueOf(host.hiddenApps().count()), null, new SpecialPayload("unhide_all")));
-                menuFooter = "OK: Open Setting";
-                break;
+                p = menu.newPage("SETTINGS", true).settings();
+                p.footer = "OK: Open Setting";
+                return p;
             default:
-                break;
-        }
-
-        if (role == Role.APPS || role == Role.GAMES || role == Role.MEDIA) {
-            int hiddenCount = host.hiddenApps().count();
-            if (hiddenCount > 0) {
-                items.add(new MenuItem("Show Hidden (" + hiddenCount + ")", "", null, new SpecialPayload("unhide_all")));
-            }
-        }
-
-        menuItems = items;
-        menuSel = 0;
-        menuScroll = 0;
-        uiMode = UiMode.MENU;
-        invalidate();
-    }
-
-    private void addAppsToList(List<MenuItem> items, List<Catalog.App> apps, Catalog.Kind onlyKind, boolean includePlayStore) {
-        Catalog.App storeFallback = null;
-        for (Catalog.App app : apps) {
-            if (host.hiddenApps().contains(app.pkg)) continue;
-            if (onlyKind == null || app.kind == onlyKind) {
-                String badge = app.kind == Catalog.Kind.GAME ? "GAME" : "";
-                items.add(new MenuItem(app.label, badge, app.icon, app));
-            } else if (includePlayStore && "com.android.vending".equals(app.pkg)) {
-                storeFallback = app;
-            }
-        }
-        if (includePlayStore && items.isEmpty() && storeFallback != null) {
-            items.add(new MenuItem(storeFallback.label, "SHOP", storeFallback.icon, storeFallback));
+                throw new IllegalArgumentException(role + " has no menu");
         }
     }
 
-    private void addSettingItem(List<MenuItem> items, Catalog cat, String title, String action, String activity) {
-        Intent in = cat.setting(action, activity);
-        if (in != null) items.add(new MenuItem(title, "", null, new IntentPayload(in, null)));
+    private PokeMenu.Page unhide(PokeMenu.Page p) {
+        int hidden = host.hiddenApps().count();
+        return hidden == 0 ? p : p.add("Show Hidden (" + hidden + ")", "", menu::showHidden);
     }
 
-    private void openAppOptions(Catalog.App app) {
-        sfx.start();
-        savedRole = activeRole;
-        savedSel = menuSel;
-        savedScroll = menuScroll;
-        menuKind = MenuKind.ACTION_SUBMENU;
-        menuTitle = app.label;
-        menuWide = false;
-        menuFooter = "OK: Run   Back: Return";
+    private void role(PokeMenu.Page p, String label, Role role) { p.open(label, "", () -> rolePage(role)); }
 
-        List<MenuItem> items = new ArrayList<>();
-        items.add(new MenuItem("OPEN", "", app.icon, app));
-        WatchNext wn = host.watchNext();
-        if (wn != null) {
-            List<WatchNext.Item> q = wn.forPackage(app.pkg);
-            if (!q.isEmpty()) {
-                items.add(new MenuItem("UP NEXT (" + q.size() + ")", "", null, new SpecialPayload("pokegear_pkg:" + app.pkg)));
-            }
-        }
-        for (String ch : AppActions.choices(app.removable)) {
-            items.add(new MenuItem(ch.toUpperCase(Locale.US), "", null, new ActionPayload(ch, app)));
-        }
-        menuItems = items;
-        menuSel = 0;
-        menuScroll = 0;
-        uiMode = UiMode.MENU;
-        invalidate();
+    /** A setting that changes where it is; indoors, the bike answers with a message instead. */
+    private void choice(PokeMenu.Page p, String label, String value, Runnable next) {
+        p.add(label, value, () -> {
+            next.run();
+            menu.refresh();
+        });
     }
 
-    private boolean handleMenuKey(KeyEvent e) {
-        int k = e.getKeyCode();
-
-        if (menuKind == MenuKind.CATALOG && !menuItems.isEmpty()) {
-            Object payload = menuItems.get(menuSel).payload;
-            boolean optionsKey = (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_INFO
-                    || k == KeyEvent.KEYCODE_BUTTON_X || k == KeyEvent.KEYCODE_BUTTON_Y);
-            if (payload instanceof Catalog.App && ((PokeKeys.isOk(k) && e.getRepeatCount() > 0 && appPressed)
-                    || (optionsKey && e.getRepeatCount() == 0))) {
-                appPressed = false;
-                openAppOptions((Catalog.App) payload);
-                return true;
-            }
-        }
-
-        int dir = PokeKeys.direction(k);
-        if (dir != -1) appPressed = false;
-        if (dir == GoldenrodMap.DIR_UP && !menuItems.isEmpty()) {
-            menuSel = (menuSel - 1 + menuItems.size()) % menuItems.size();
-            clampScroll();
-            sfx.blip();
-            invalidate();
-            return true;
-        }
-        if (dir == GoldenrodMap.DIR_DOWN && !menuItems.isEmpty()) {
-            menuSel = (menuSel + 1) % menuItems.size();
-            clampScroll();
-            sfx.blip();
-            invalidate();
-            return true;
-        }
-        if (dir == GoldenrodMap.DIR_LEFT && menuWide && !menuItems.isEmpty()) {
-            menuSel = Math.max(0, menuSel - 5);
-            clampScroll();
-            sfx.blip();
-            invalidate();
-            return true;
-        }
-        if (dir == GoldenrodMap.DIR_RIGHT && menuWide && !menuItems.isEmpty()) {
-            menuSel = Math.min(menuItems.size() - 1, menuSel + 5);
-            clampScroll();
-            sfx.blip();
-            invalidate();
-            return true;
-        }
-
-        if (e.getRepeatCount() > 0) return true;
-
-        if (PokeKeys.isBack(k) || PokeKeys.isMenu(k)) {
-            sfx.blip();
-            if (PokeKeys.isBack(k) && menuKind == MenuKind.ACTION_SUBMENU && savedRole != null) {
-                openRoleMenu(savedRole);
-                menuSel = Math.min(savedSel, Math.max(0, menuItems.size() - 1));
-                menuScroll = savedScroll;
-                clampScroll();
-            } else if (PokeKeys.isBack(k) && menuKind == MenuKind.CATALOG && catalogFromStart) {
-                int restore = savedStartSel;
-                openStartMenu();
-                menuSel = Math.min(restore, Math.max(0, menuItems.size() - 1));
-                clampScroll();
-            } else {
-                uiMode = UiMode.WORLD;
-            }
-            invalidate();
-            return true;
-        }
-
-        if (PokeKeys.isOk(k) && !menuItems.isEmpty()) {
-            MenuItem item = menuItems.get(menuSel);
-            // an app opens on release, so holding OK can bring up its options instead
-            if (item.payload instanceof Catalog.App) appPressed = true;
-            else activateMenuItem(item);
-            return true;
-        }
-
-        return true;
-    }
-
-    private void clampScroll() {
-        int maxRows = useShell ? (menuWide ? 7 : 8) : (menuWide ? 7 : 10);
-        if (menuSel < menuScroll) menuScroll = menuSel;
-        if (menuSel >= menuScroll + maxRows) menuScroll = menuSel - maxRows + 1;
-        menuScroll = Math.max(0, menuScroll);
-    }
-
-    private void activateMenuItem(MenuItem item) {
-        Object p = item.payload;
-        if (p instanceof Role) {
-            sfx.confirm();
-            if (menuKind == MenuKind.START) {
-                catalogFromStart = true;
-                savedStartSel = menuSel;
-            }
-            openRoleMenu((Role) p);
-        } else if (p instanceof Catalog.App) {
-            Catalog.App app = (Catalog.App) p;
-            sfx.shop();
-            if (!host.launch(app.intent, app.pkg)) {
-                startDialogue("Couldn't open " + app.label + ".", null);
-                return;
-            }
-            uiMode = UiMode.WORLD;
-            invalidate();
-        } else if (p instanceof Catalog.Input) {
-            Catalog.Input in = (Catalog.Input) p;
-            sfx.confirm();
-            if (!host.launch(in.intent, null)) {
-                startDialogue("Couldn't switch to " + in.title + ".", null);
-                return;
-            }
-            uiMode = UiMode.WORLD;
-            invalidate();
-        } else if (p instanceof IntentPayload) {
-            IntentPayload ip = (IntentPayload) p;
-            sfx.confirm();
-            if (!host.launch(ip.intent, ip.fallbackPkg)) {
-                startDialogue("That setting isn't available on this device.", null);
-                return;
-            }
-            uiMode = UiMode.WORLD;
-            invalidate();
-        } else if (p instanceof String) {
-            String themeId = (String) p;
-            sfx.confirm();
-            uiMode = UiMode.WORLD;
-            host.switchTheme(themeId);
-        } else if (p instanceof ActionPayload) {
-            ActionPayload ap = (ActionPayload) p;
-            sfx.confirm();
-            AppActions.run(ap.choice, ap.app.pkg, ap.app.label, host, new AppActions.Feedback() {
-                @Override public void say(String text) { startDialogue(text, null); }
-                @Override public void changed() {
-                    if (savedRole != null) openRoleMenu(savedRole);
-                    else uiMode = UiMode.WORLD;
-                }
-            });
-        } else if (p instanceof SpecialPayload) {
-            activateSpecial((SpecialPayload) p);
-        }
-    }
-
-    private void openPokeGear(String filterPkg, boolean fromStart) {
-        WatchNext wn = host.watchNext();
-        if (wn == null || (filterPkg == null ? wn.isEmpty() : wn.forPackage(filterPkg).isEmpty())) {
-            startDialogue("No shows are in Watch Next yet.", null);
-            return;
-        }
-        heldDir = -1;
-        gearFromStart = fromStart;
-        gearFilterPkgs.clear();
-        gearFilterLabels.clear();
-        gearFilterPkgs.add("");
-        gearFilterLabels.add("ALL");
-        Catalog cat = host.catalog();
-        for (Catalog.App a : cat.apps) {
-            if (host.hiddenApps().contains(a.pkg)) continue;
-            if (!wn.forPackage(a.pkg).isEmpty()) {
-                gearFilterPkgs.add(a.pkg);
-                gearFilterLabels.add(a.label);
-            }
-        }
-        gearFilterIdx = 0;
-        if (filterPkg != null && !filterPkg.isEmpty()) {
-            String real = Catalog.realPackage(filterPkg);
-            for (int i = 1; i < gearFilterPkgs.size(); i++) {
-                if (Catalog.realPackage(gearFilterPkgs.get(i)).equals(real)) {
-                    gearFilterIdx = i;
-                    break;
-                }
-            }
-        }
-        refreshPokeGearItems();
-        sfx.start();
-        uiMode = UiMode.POKEGEAR;
-        invalidate();
-    }
-
-    private void refreshPokeGearItems() {
-        WatchNext wn = host.watchNext();
-        if (wn == null) {
-            gearItems = new ArrayList<>();
-        } else if (gearFilterIdx <= 0 || gearFilterIdx >= gearFilterPkgs.size()) {
-            gearItems = new ArrayList<>(wn.all());
-        } else {
-            gearItems = new ArrayList<>(wn.forPackage(gearFilterPkgs.get(gearFilterIdx)));
-        }
-        gearSel = 0;
-        gearScroll = 0;
-    }
-
-    private boolean handlePokeGearKey(KeyEvent e) {
-        int k = e.getKeyCode();
-        int dir = PokeKeys.direction(k);
-        if (dir == GoldenrodMap.DIR_UP && !gearItems.isEmpty()) {
-            gearSel = (gearSel - 1 + gearItems.size()) % gearItems.size();
-            clampPokeGearScroll();
-            sfx.blip();
-            invalidate();
-            return true;
-        }
-        if (dir == GoldenrodMap.DIR_DOWN && !gearItems.isEmpty()) {
-            gearSel = (gearSel + 1) % gearItems.size();
-            clampPokeGearScroll();
-            sfx.blip();
-            invalidate();
-            return true;
-        }
-        if ((dir == GoldenrodMap.DIR_LEFT || dir == GoldenrodMap.DIR_RIGHT) && gearFilterPkgs.size() > 1) {
-            int delta = dir == GoldenrodMap.DIR_RIGHT ? 1 : -1;
-            gearFilterIdx = (gearFilterIdx + delta + gearFilterPkgs.size()) % gearFilterPkgs.size();
-            refreshPokeGearItems();
-            sfx.blip();
-            invalidate();
-            return true;
-        }
-        if (e.getRepeatCount() > 0) return true;
-        if (PokeKeys.isOk(k) && !gearItems.isEmpty()) {
-            WatchNext.Item target = gearItems.get(gearSel);
-            sfx.confirm();
-            Intent intent = target.launchIntent(host.catalog());
-            if (intent == null || !host.launch(intent, target.packageName)) {
-                startDialogue("Couldn't resume " + target.title + ".", null);
-            } else {
-                uiMode = UiMode.WORLD;
-                invalidate();
-            }
-            return true;
-        }
-        if (PokeKeys.isBack(k) || PokeKeys.isMenu(k)) {
-            sfx.blip();
-            if (gearFromStart) openStartMenu();
-            else {
-                uiMode = UiMode.WORLD;
-                invalidate();
-            }
-            return true;
-        }
-        return true;
-    }
-
-    private void clampPokeGearScroll() {
-        int maxRows = useShell ? 4 : 8;
-        if (gearSel < gearScroll) gearScroll = gearSel;
-        if (gearSel >= gearScroll + maxRows) gearScroll = gearSel - maxRows + 1;
-        gearScroll = Math.max(0, gearScroll);
-    }
-
-    private void activateSpecial(SpecialPayload sp) {
-        if ("open_pokegear".equals(sp.key)) {
-            openPokeGear(null, menuKind == MenuKind.START);
-            return;
-        }
-        if (sp.key != null && sp.key.startsWith("pokegear_pkg:")) {
-            openPokeGear(sp.key.substring("pokegear_pkg:".length()), false);
-            return;
-        }
-        int keepSel = menuSel;
-        switch (sp.key) {
-            case "toggle_shell":
-                toggleShellFraming();
-                openStartMenu();
-                menuSel = Math.min(keepSel, menuItems.size() - 1);
-                clampScroll();
-                break;
-            case "toggle_bike":
-                if (curMap != MapId.EXT && !onBike) {
-                    toggleBike();
-                } else {
-                    onBike = !onBike;
-                    prefs.edit().putBoolean(KEY_BIKE, onBike).apply();
-                    sfx.confirm();
-                    if (callbacks != null) callbacks.onMusicStateChanged(curMap, onBike, uiMode == UiMode.TRAIN_RIDE);
-                    openStartMenu();
-                    menuSel = Math.min(keepSel, menuItems.size() - 1);
-                    clampScroll();
-                }
-                break;
-            case "cycle_time":
-                cycleTimeMode();
-                openStartMenu();
-                menuSel = Math.min(keepSel, menuItems.size() - 1);
-                clampScroll();
-                break;
-            case "toggle_trainer":
-                toggleTrainer();
-                openStartMenu();
-                menuSel = Math.min(keepSel, menuItems.size() - 1);
-                clampScroll();
-                break;
-            case "cycle_sort":
-                sfx.confirm();
-                host.setAppSort(host.appSort().next());
-                openStartMenu();
-                menuSel = Math.min(keepSel, menuItems.size() - 1);
-                clampScroll();
-                break;
-            case "cycle_sort_settings":
-                sfx.confirm();
-                host.setAppSort(host.appSort().next());
-                openRoleMenu(Role.SETTINGS);
-                menuSel = Math.min(keepSel, menuItems.size() - 1);
-                clampScroll();
-                break;
-            case "unhide_all": {
-                sfx.confirm();
-                int count = host.hiddenApps().count();
-                host.hiddenApps().showAll();
-                startDialogue(count == 0 ? "No apps are hidden." : "Restored " + count + " hidden apps!", null);
-                break;
-            }
-            case "replay_intro":
-                sfx.confirm();
-                uiMode = UiMode.WORLD;
-                callbacks.replayBootIntro();
-                break;
-            case "warp_pc":
-                uiMode = UiMode.WORLD;
-                startWarp(new Warp(MapId.PC, 3, 6, GoldenrodMap.DIR_UP), SystemClock.uptimeMillis());
-                break;
-            case "warp_dept":
-                uiMode = UiMode.WORLD;
-                startWarp(new Warp(MapId.DEPT, 7, 6, GoldenrodMap.DIR_UP), SystemClock.uptimeMillis());
-                break;
-            case "warp_radio":
-                uiMode = UiMode.WORLD;
-                startWarp(new Warp(MapId.RADIO, 2, 6, GoldenrodMap.DIR_UP), SystemClock.uptimeMillis());
-                break;
-            case "warp_gym":
-                uiMode = UiMode.WORLD;
-                startWarp(new Warp(MapId.GYM, 2, 16, GoldenrodMap.DIR_UP), SystemClock.uptimeMillis());
-                break;
-            case "warp_station":
-                uiMode = UiMode.WORLD;
-                startWarp(new Warp(MapId.STATION, 8, 16, GoldenrodMap.DIR_UP), SystemClock.uptimeMillis());
-                break;
-            case "warp_city":
-                uiMode = UiMode.WORLD;
-                startWarp(new Warp(MapId.EXT, 19, 27, GoldenrodMap.DIR_DOWN), SystemClock.uptimeMillis());
-                break;
-            default:
-                uiMode = UiMode.WORLD;
-                invalidate();
-                break;
-        }
+    private void warp(PokeMenu.Page p, String label, MapId map, int x, int y, int dir) {
+        p.add(label, "", () -> {
+            menu.close();
+            startWarp(new Warp(map, x, y, dir), SystemClock.uptimeMillis());
+        });
     }
 }

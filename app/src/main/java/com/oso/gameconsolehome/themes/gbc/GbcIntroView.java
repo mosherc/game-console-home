@@ -33,7 +33,7 @@ import com.oso.gameconsolehome.core.Tween;
  *       forest, Unown I &amp; H, Suicune sprint, rustling grass with Wooper &amp; Pichu, 8-Unown
  *       cascade, fast forest &amp; Suicune leap, upward pounce with motion lines &amp; Unown F,
  *       Suicune close-up pan, back view with gathering Unown, whiteout, and Unown spelling CRYSTAL,
- *       synced to {@link GbcBgm.Track#INTRO_1} and {@link GbcBgm.Track#INTRO_2}.</li>
+ *       synced to {@link GbcBgm.Song#INTRO_1} and {@link GbcBgm.Song#INTRO_2}.</li>
  *   <li><b>Pokemon Crystal Title Screen</b> ({@code title.asm}): interlaced scanline logo weave +
  *       descending purple crystal entrance, 4-frame running Suicune animation, looping Crystal
  *       title music, waiting indefinitely for a button press to enter Goldenrod City.</li>
@@ -306,14 +306,14 @@ final class GbcIntroView extends View {
         phase = next;
         phaseStartMs = nowMs;
         if (next == Phase.MOVIE_P1) {
-            bgm.play(GbcBgm.Track.INTRO_1, true);
+            bgm.playNow(GbcBgm.Song.INTRO_1);
         } else if (next == Phase.MOVIE_P2) {
-            bgm.play(GbcBgm.Track.INTRO_2, true);
+            bgm.playNow(GbcBgm.Song.INTRO_2);
         } else if (next == Phase.TITLE_ENTRANCE) {
             playedTitleEntranceSfx = false;
             bgm.stop(true);
         } else if (next == Phase.TITLE_WAIT) {
-            bgm.play(GbcBgm.Track.TITLE, true);
+            bgm.playNow(GbcBgm.Song.TITLE);
         }
     }
 

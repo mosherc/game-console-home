@@ -10,6 +10,7 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 
+import com.oso.gameconsolehome.core.PokeMenu;
 import com.oso.gameconsolehome.core.WatchNext;
 
 import java.io.BufferedReader;
@@ -32,20 +33,6 @@ final class EmeraldUi {
     private static final int LINE_H = 15;
     private static final int GLYPH_DARK = 0xFF636363;
     private static final int GLYPH_SHAD = 0xFFCECECE;
-
-    static final class MenuItem {
-        final String label;
-        final String badge;
-        final Bitmap icon;
-        final Object payload;
-
-        MenuItem(String label, String badge, Bitmap icon, Object payload) {
-            this.label = label;
-            this.badge = badge;
-            this.icon = icon;
-            this.payload = payload;
-        }
-    }
 
     private static final class Glyph {
         final Rect src;
@@ -291,8 +278,10 @@ final class EmeraldUi {
         }
     }
 
-    void drawMenu(Canvas c, String title, List<MenuItem> items, int sel, int scrollTop,
-                  boolean wide, String footerHint) {
+    void drawMenu(Canvas c, PokeMenu.Page page, int sel, int scrollTop) {
+        List<PokeMenu.Item> items = page.items;
+        String title = page.title, footerHint = page.footer;
+        boolean wide = page.wide;
         int maxRows = wide ? 6 : Math.min(items.size(), 10);
         int rowH = wide ? 19 : 15;
         int headerH = (title != null && !title.isEmpty()) ? 22 : 8;
@@ -325,7 +314,7 @@ final class EmeraldUi {
         } else {
             int end = Math.min(items.size(), scrollTop + maxRows);
             for (int idx = scrollTop; idx < end; idx++) {
-                MenuItem item = items.get(idx);
+                PokeMenu.Item item = items.get(idx);
                 int rowY = curY + (idx - scrollTop) * rowH;
                 boolean isSel = (idx == sel);
                 int cursorY = rowY + (rowH - 8) / 2;
@@ -407,8 +396,10 @@ final class EmeraldUi {
     }
 
     /** Authentic GBA Emerald PokéNav MATCH CALL Watch Next screen (384 x 216 logical). */
-    void drawPokeNav(Canvas c, List<WatchNext.Item> items, int sel, int scrollTop,
-                     String filterLabel, WatchNext watchNext) {
+    void drawPokeNav(Canvas c, PokeMenu.Watch watch, WatchNext watchNext) {
+        List<WatchNext.Item> items = watch.items;
+        int sel = watch.sel, scrollTop = watch.scroll;
+        String filterLabel = watch.filterLabel();
         // Teal metallic PokéNav backdrop
         fillPaint.setColor(0xFF144E4B);
         c.drawRect(0, 0, SCREEN_W, SCREEN_H, fillPaint);

@@ -1,7 +1,6 @@
 package com.oso.gameconsolehome.themes.gba;
 
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -12,18 +11,15 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.SystemClock;
-import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
 
-import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.Idle;
 import com.oso.gameconsolehome.core.PokeKeys;
+import com.oso.gameconsolehome.core.PokeMenu;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
-import com.oso.gameconsolehome.core.WatchNext;
-import com.oso.gameconsolehome.themes.gba.EmeraldUi.MenuItem;
 import com.oso.gameconsolehome.themes.gba.SlateportMap.MapId;
 import com.oso.gameconsolehome.themes.gba.SlateportMap.Npc;
 import com.oso.gameconsolehome.themes.gba.SlateportMap.Role;
@@ -94,34 +90,7 @@ final class EmeraldView extends View {
         void replayBootIntro();
     }
 
-    private enum UiMode { WORLD, DIALOGUE, MENU, POKENAV }
-
-    private enum MenuKind {
-        START, CATALOG, ACTION_SUBMENU
-    }
-
-    private static final class IntentPayload {
-        final Intent intent;
-        final String fallbackPkg;
-        IntentPayload(Intent intent, String fallbackPkg) {
-            this.intent = intent;
-            this.fallbackPkg = fallbackPkg;
-        }
-    }
-
-    private static final class ActionPayload {
-        final String choice;
-        final Catalog.App app;
-        ActionPayload(String choice, Catalog.App app) {
-            this.choice = choice;
-            this.app = app;
-        }
-    }
-
-    private static final class SpecialPayload {
-        final String key;
-        SpecialPayload(String key) { this.key = key; }
-    }
+    private enum UiMode { WORLD, DIALOGUE, MENU }
 
     private final Theme.Host host;
     private final Callbacks callbacks;
@@ -193,29 +162,7 @@ final class EmeraldView extends View {
     private long dialogPageStartMs;
     private Role postDialogRole;
 
-    private MenuKind menuKind = MenuKind.START;
-    private Role activeRole;
-    private String menuTitle = "";
-    private boolean menuWide;
-    private String menuFooter = "";
-    private List<MenuItem> menuItems = Collections.emptyList();
-    private int menuSel;
-    private int menuScroll;
-    // Saved parent catalog menu so backing out of AppActions returns seamlessly
-    private Role savedRole;
-    private int savedSel, savedScroll;
-    private boolean catalogFromStart;
-    private int savedStartSel;
-    private boolean appPressed;
-
-    // PokéNav Watch Next state
-    private final List<String> navFilterPkgs = new ArrayList<>();
-    private final List<String> navFilterLabels = new ArrayList<>();
-    private List<WatchNext.Item> navItems = new ArrayList<>();
-    private int navFilterIdx = 0;
-    private int navSel = 0;
-    private int navScroll = 0;
-    private boolean navFromStart = false;
+    private final PokeMenu menu;
 
     EmeraldView(Context ctx, Theme.Host host, GbaSfx sfx, GbaBgm bgm, Callbacks callbacks) {
         super(ctx);
@@ -225,6 +172,7 @@ final class EmeraldView extends View {
         this.sfx = sfx;
         this.bgm = bgm;
         this.prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        this.menu = new PokeMenu(host, new MenuWorld());
         this.useShell = prefs.getBoolean(KEY_SHELL, false);
         this.useBrendan = prefs.getBoolean(KEY_BRENDAN, false);
         this.onBike = prefs.getBoolean(KEY_BIKE, false);
@@ -314,7 +262,7 @@ final class EmeraldView extends View {
         invalidate();
     }
 
-    private void toggleBike(boolean showMsg) {
+    private void toggleBike() {
         if (curMap != MapId.EXT && !onBike) {
             startDialogue("Prof. Birch's words echoed... There's a time and place for everything! Step outside to ride.", null);
             return;
@@ -323,7 +271,7 @@ final class EmeraldView extends View {
         prefs.edit().putBoolean(KEY_BIKE, onBike).apply();
         sfx.confirm();
         syncZoneMusic(false);
-        if (showMsg && uiMode == UiMode.WORLD) {
+        if (uiMode == UiMode.WORLD) {
             startDialogue(onBike ? "Hopped onto the MACH BIKE! Cruising Hoenn at 2x speed!"
                     : "Folded the MACH BIKE neatly back into the Bag.", null);
         } else {
@@ -360,19 +308,8 @@ final class EmeraldView extends View {
     }
 
     void onCatalogChanged() {
-        if (uiMode == UiMode.MENU && menuKind == MenuKind.CATALOG && activeRole != null) {
-            int prevSel = menuSel;
-            openRoleMenu(activeRole);
-            menuSel = Math.max(0, Math.min(prevSel, menuItems.size() - 1));
-            clampScroll();
-            invalidate();
-        } else if (uiMode == UiMode.POKENAV) {
-            int sel = navSel, scroll = navScroll;
-            refreshPokeNavItems();
-            navSel = Math.max(0, Math.min(sel, navItems.size() - 1));
-            navScroll = Math.min(scroll, navSel);
-            invalidate();
-        }
+        menu.refresh();
+        invalidate();
     }
 
     @Override
@@ -484,12 +421,10 @@ final class EmeraldView extends View {
             int revealed = (int) Math.min(totalChars, (now - dialogPageStartMs) / TYPEWRITER_CHAR_MS);
             boolean complete = revealed >= totalChars;
             ui.drawDialogue(c, page, revealed, complete, now);
+        } else if (uiMode == UiMode.MENU && menu.watch() != null) {
+            ui.drawPokeNav(c, menu.watch(), host.watchNext());
         } else if (uiMode == UiMode.MENU) {
-            ui.drawMenu(c, menuTitle, menuItems, menuSel, menuScroll, menuWide, menuFooter);
-        } else if (uiMode == UiMode.POKENAV) {
-            String filt = navFilterIdx >= 0 && navFilterIdx < navFilterLabels.size()
-                    ? navFilterLabels.get(navFilterIdx) : "ALL";
-            ui.drawPokeNav(c, navItems, navSel, navScroll, filt, host.watchNext());
+            ui.drawMenu(c, menu.page(), menu.selected(), menu.scroll());
         } else {
             ui.drawHintPill(c, computeContextHint());
         }
@@ -794,10 +729,7 @@ final class EmeraldView extends View {
         if (action == KeyEvent.ACTION_UP) {
             int dir = PokeKeys.direction(k);
             if (dir != -1 && dir == heldDir) heldDir = -1;
-            if (PokeKeys.isOk(k) && appPressed) {
-                appPressed = false;
-                if (uiMode == UiMode.MENU && !menuItems.isEmpty()) activateMenuItem(menuItems.get(menuSel));
-            }
+            if (PokeKeys.isOk(k) && uiMode == UiMode.MENU) menu.okReleased();
             invalidate();
             return dir != -1 || PokeKeys.isOk(k) || PokeKeys.isBack(k) || PokeKeys.isMenu(k) || k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_Q;
         }
@@ -819,11 +751,9 @@ final class EmeraldView extends View {
         }
 
         if (uiMode == UiMode.MENU) {
-            return handleMenuKey(e);
-        }
-
-        if (uiMode == UiMode.POKENAV) {
-            return handlePokeNavKey(e);
+            menu.key(e);
+            invalidate();
+            return true;
         }
 
         // WORLD mode
@@ -1014,7 +944,7 @@ final class EmeraldView extends View {
         postDialogRole = null;
         if (nextRole == Role.BIKE) {
             uiMode = UiMode.WORLD;
-            toggleBike(true);
+            toggleBike();
         } else if (nextRole == Role.TOGGLE_TRAINER) {
             uiMode = UiMode.WORLD;
             toggleTrainer();
@@ -1027,179 +957,169 @@ final class EmeraldView extends View {
         } else if (nextRole == Role.CENTER_NURSE) {
             healFlashEndMs = SystemClock.uptimeMillis() + 650L;
             sfx.confirm();
-            catalogFromStart = false;
-            openRoleMenu(nextRole);
-        } else if (nextRole != null) {
+            menu.open(() -> rolePage(nextRole));
+        } else if (nextRole != null && nextRole != Role.FLAVOR) {
             sfx.confirm();
-            catalogFromStart = false;
-            openRoleMenu(nextRole);
+            menu.open(() -> rolePage(nextRole));
         } else {
             uiMode = UiMode.WORLD;
             invalidate();
         }
     }
 
-    private void openStartMenu() {
-        heldDir = -1;
-        sfx.winOpen();
-        menuKind = MenuKind.START;
-        activeRole = null;
-        catalogFromStart = false;
-        menuTitle = (curMap == MapId.EXT && playerY >= 60) ? "ROUTE 109" : curMap.bannerTitle;
-        menuWide = false;
-        menuFooter = "OK: Open   Back: Close";
-        List<MenuItem> items = new ArrayList<>();
-        WatchNext wn = host.watchNext();
-        if (wn != null && !wn.isEmpty()) {
-            items.add(new MenuItem("POKENAV", String.valueOf(wn.all().size()), null, new SpecialPayload("open_pokenav")));
+    /** The menus' side of the world: its sounds, its message box, and how much of a menu it can show. */
+    private final class MenuWorld implements PokeMenu.World {
+        @Override public void menuOpened() {
+            heldDir = -1;
+            uiMode = UiMode.MENU;
+            invalidate();
         }
-        items.add(new MenuItem("THEMES", "", null, Role.THEMES));
-        items.add(new MenuItem("APPS", "", null, Role.APPS));
-        items.add(new MenuItem("GAMES", "", null, Role.GAMES));
-        items.add(new MenuItem("MEDIA & TV", "", null, Role.MEDIA));
-        items.add(new MenuItem("INPUTS", "", null, Role.INPUTS));
-        items.add(new MenuItem("SETTINGS", "", null, Role.SETTINGS));
-        items.add(new MenuItem("BIKE", onBike ? "ON" : "OFF", null, new SpecialPayload("toggle_bike")));
-        items.add(new MenuItem("VIEW", useShell ? "GBA" : "WIDE", null, new SpecialPayload("toggle_shell")));
-        items.add(new MenuItem("SKY", skyMode.label, null, new SpecialPayload("cycle_sky")));
-        items.add(new MenuItem("HERO", useBrendan ? "BRENDAN" : "MAY", null, new SpecialPayload("toggle_trainer")));
-        items.add(new MenuItem("SORT", host.appSort().shortLabel, null, new SpecialPayload("cycle_sort")));
-        items.add(new MenuItem("POKECENTER", "", null, new SpecialPayload("warp_pc")));
-        items.add(new MenuItem("POKE MART", "", null, new SpecialPayload("warp_mart")));
-        items.add(new MenuItem("MUSEUM", "", null, new SpecialPayload("warp_museum")));
-        items.add(new MenuItem("HARBOR", "", null, new SpecialPayload("warp_harbor")));
-        if (curMap != MapId.EXT || playerY >= 60) {
-            items.add(new MenuItem("SLATEPORT", "", null, new SpecialPayload("warp_slateport")));
-        } else {
-            items.add(new MenuItem("ROUTE 109", "", null, new SpecialPayload("warp_beach")));
+
+        @Override public void menuClosed() {
+            uiMode = UiMode.WORLD;
+            invalidate();
         }
-        items.add(new MenuItem("REPLAY INTRO", "", null, new SpecialPayload("replay_intro")));
-        menuItems = items;
-        menuSel = 0;
-        menuScroll = 0;
-        uiMode = UiMode.MENU;
-        invalidate();
+
+        /** The menu stays, to come back to. */
+        @Override public void launched() { }
+
+        @Override public void say(String text) { startDialogue(text, null); }
+
+        @Override public void moveSound() { sfx.blip(); }
+
+        @Override public void selectSound() { sfx.confirm(); }
+
+        @Override public void launchSound() { sfx.shop(); }
+
+        @Override public void openSound() { sfx.winOpen(); }
+
+        @Override public int rows(boolean wide) { return wide ? 6 : 10; }
+
+        @Override public int watchRows() { return 6; }
+
+        @Override public void options(PokeMenu.Page page, Catalog.App app) {
+            page.title = clipTitle(app.label);
+            cancel(page, menu::back);
+        }
     }
 
-    private void openRoleMenu(Role role) {
-        heldDir = -1;
-        menuKind = MenuKind.CATALOG;
-        activeRole = role;
-        menuWide = true;
-        menuFooter = "";
-        List<MenuItem> items = new ArrayList<>();
-        Catalog cat = host.catalog();
+    private void openStartMenu() {
+        sfx.winOpen();
+        menu.open(this::startPage);
+    }
 
+    private PokeMenu.Page startPage() {
+        boolean onRoute = curMap == MapId.EXT && playerY >= 60;
+        PokeMenu.Page p = menu.newPage(onRoute ? "ROUTE 109" : curMap.bannerTitle, false);
+        p.footer = "OK: Open   Back: Close";
+        p.watchNext("POKENAV");
+        role(p, "THEMES", Role.THEMES);
+        role(p, "APPS", Role.APPS);
+        role(p, "GAMES", Role.GAMES);
+        role(p, "MEDIA & TV", Role.MEDIA);
+        role(p, "INPUTS", Role.INPUTS);
+        role(p, "SETTINGS", Role.SETTINGS);
+        choice(p, "BIKE", onBike ? "ON" : "OFF", this::toggleBike);
+        choice(p, "VIEW", useShell ? "GBA" : "WIDE", this::toggleShellFraming);
+        choice(p, "SKY", skyMode.label, this::cycleSkyMode);
+        choice(p, "HERO", useBrendan ? "BRENDAN" : "MAY", this::toggleTrainer);
+        p.add("SORT", host.appSort().shortLabel, menu::nextSort);
+        warp(p, "POKECENTER", MapId.PC, 7, 7, SlateportMap.DIR_UP);
+        warp(p, "POKE MART", MapId.MART, 3, 6, SlateportMap.DIR_UP);
+        warp(p, "MUSEUM", MapId.MUSEUM, 9, 7, SlateportMap.DIR_UP);
+        warp(p, "HARBOR", MapId.HARBOR, 11, 13, SlateportMap.DIR_UP);
+        if (curMap != MapId.EXT || onRoute) warp(p, "SLATEPORT", MapId.EXT, 13, 28, SlateportMap.DIR_DOWN);
+        else warp(p, "ROUTE 109", MapId.EXT, 19, 66, SlateportMap.DIR_DOWN);
+        return p.add("REPLAY INTRO", "", this::replayIntro);
+    }
+
+    private PokeMenu.Page rolePage(Role role) {
+        PokeMenu.Page p;
         switch (role) {
             case APPS:
-                menuTitle = "TV APPS";
-                addAppsToList(items, cat.apps, null, false);
-                menuFooter = items.isEmpty() ? "" : "OK: Open   Menu/Hold: Options";
-                break;
+                p = menu.newPage("TV APPS", true).apps(a -> true, a -> isGame(a) ? "GAME" : "");
+                p.footer = p.items.isEmpty() ? "" : "OK: Open   Menu/Hold: Options";
+                return p;
             case GAMES:
-                menuTitle = "GAMES & CONSOLES";
-                addAppsToList(items, cat.apps, Catalog.Kind.GAME, true);
-                if (items.isEmpty()) {
-                    menuFooter = "Install games or open Play Store";
-                } else {
-                    menuFooter = "OK: Launch   Menu/Hold: Options";
-                }
-                break;
+                p = menu.newPage("GAMES & CONSOLES", true).apps(a -> isGame(a) || looksLikeGameTool(a), a -> "GAME");
+                p.footer = p.items.isEmpty() ? "Install games or open Play Store" : "OK: Launch   Menu/Hold: Options";
+                return p;
             case MEDIA:
-                menuTitle = "MEDIA & LIVE TV";
-                if (host.watchNext() != null && !host.watchNext().isEmpty()) {
-                    items.add(new MenuItem("PokéNav: Up Next", String.valueOf(host.watchNext().all().size()), null, new SpecialPayload("open_pokenav")));
-                }
-                if (cat.liveTv != null) {
-                    items.add(new MenuItem("Live TV", "LIVE", null, new IntentPayload(cat.liveTv, cat.liveTvFallbackPkg)));
-                }
-                for (Catalog.App app : cat.apps) {
-                    if (host.hiddenApps().contains(app.pkg)) continue;
-                    if (app.kind == Catalog.Kind.VIDEO || app.kind == Catalog.Kind.MUSIC) {
-                        String tag = app.kind == Catalog.Kind.MUSIC ? "MUSIC" : "VIDEO";
-                        items.add(new MenuItem(app.label, tag, app.icon, app));
-                    }
-                }
-                menuFooter = items.isEmpty() ? "" : "OK: Open   Menu/Hold: Options";
-                break;
+                p = menu.newPage("MEDIA & LIVE TV", true).media("PokéNav: Up Next", "VIDEO", "MUSIC");
+                p.footer = p.items.isEmpty() ? "" : "OK: Open   Menu/Hold: Options";
+                return p;
             case INPUTS:
-                menuTitle = "TV INPUTS";
-                for (Catalog.Input in : cat.inputs) {
-                    items.add(new MenuItem(in.title, "HDMI/TV", null, in));
-                }
-                menuFooter = items.isEmpty() ? "No external TV inputs detected" : "OK: Switch Input";
-                break;
+                p = menu.newPage("TV INPUTS", true).inputs("HDMI/TV");
+                p.footer = p.items.isEmpty() ? "No external TV inputs detected" : "OK: Switch Input";
+                return p;
             case THEMES:
-                menuTitle = "SWITCH THEME";
-                for (String[] t : host.themes()) {
-                    String marker = GbaTheme.ID.equals(t[0]) ? "ACTIVE" : "";
-                    items.add(new MenuItem(t[1], marker, null, t[0]));
-                }
-                menuFooter = "OK: Switch Theme";
-                break;
+                p = menu.newPage("SWITCH THEME", true).themes(GbaTheme.ID, "ACTIVE");
+                p.footer = "OK: Switch Theme";
+                return p;
             case SETTINGS:
-                menuTitle = "TV SETTINGS";
-                items.add(new MenuItem("App Sort", host.appSort().label, null, new SpecialPayload("cycle_sort_settings")));
-                addSettingItem(items, cat, "Display", Settings.ACTION_DISPLAY_SETTINGS, null);
-                addSettingItem(items, cat, "Audio", Settings.ACTION_SOUND_SETTINGS, ".SoundActivity");
-                addSettingItem(items, cat, "Network Settings", Settings.ACTION_WIFI_SETTINGS, null);
-                addSettingItem(items, cat, "Storage", Settings.ACTION_INTERNAL_STORAGE_SETTINGS, null);
-                addSettingItem(items, cat, "Apps Manager", Settings.ACTION_APPLICATION_SETTINGS, ".AppsActivity");
-                addSettingItem(items, cat, "System Info", Settings.ACTION_DEVICE_INFO_SETTINGS, ".AboutActivity");
-                addSettingItem(items, cat, "All Settings", Settings.ACTION_SETTINGS, ".MainSettings");
-                items.add(new MenuItem("Hidden Apps", String.valueOf(host.hiddenApps().count()), null, new SpecialPayload("unhide")));
-                menuFooter = "OK: Open Setting";
-                break;
+                p = menu.newPage("TV SETTINGS", true).settings();
+                p.footer = "OK: Open Setting";
+                return p;
             case CENTER_NURSE:
-                menuTitle = "POKEMON CENTER";
-                menuWide = false;
-                items.add(new MenuItem("SWITCH THEME", "", null, Role.THEMES));
-                items.add(new MenuItem("UNHIDE (" + host.hiddenApps().count() + ")", "", null, new SpecialPayload("unhide")));
-                items.add(new MenuItem("REPLAY INTRO", "", null, new SpecialPayload("replay_intro")));
-                items.add(new MenuItem("CANCEL", "", null, new SpecialPayload("close")));
+                p = menu.newPage("POKEMON CENTER", false);
+                role(p, "SWITCH THEME", Role.THEMES);
+                unhide(p);
+                p.add("REPLAY INTRO", "", this::replayIntro);
                 break;
             case MART_CLERK:
-                menuTitle = "POKE MART";
-                menuWide = false;
-                items.add(new MenuItem("ALL APPS", "", null, Role.APPS));
-                items.add(new MenuItem("GAMES", "", null, Role.GAMES));
-                items.add(new MenuItem("MEDIA & TV", "", null, Role.MEDIA));
-                items.add(new MenuItem("TV INPUTS", "", null, Role.INPUTS));
-                items.add(new MenuItem("CANCEL", "", null, new SpecialPayload("close")));
+                p = menu.newPage("POKE MART", false);
+                role(p, "ALL APPS", Role.APPS);
+                role(p, "GAMES", Role.GAMES);
+                role(p, "MEDIA & TV", Role.MEDIA);
+                role(p, "TV INPUTS", Role.INPUTS);
                 break;
             case UTILITIES:
-                menuTitle = "ARCHIVE KEEPER";
-                menuWide = false;
-                items.add(new MenuItem("UNHIDE (" + host.hiddenApps().count() + ")", "", null, new SpecialPayload("unhide")));
-                items.add(new MenuItem("THEMES", "", null, Role.THEMES));
-                items.add(new MenuItem("REPLAY INTRO", "", null, new SpecialPayload("replay_intro")));
-                items.add(new MenuItem("TV SETTINGS", "", null, Role.SETTINGS));
-                items.add(new MenuItem("CANCEL", "", null, new SpecialPayload("close")));
+                p = menu.newPage("ARCHIVE KEEPER", false);
+                unhide(p);
+                role(p, "THEMES", Role.THEMES);
+                p.add("REPLAY INTRO", "", this::replayIntro);
+                role(p, "TV SETTINGS", Role.SETTINGS);
                 break;
             default:
-                uiMode = UiMode.WORLD;
-                invalidate();
-                return;
+                throw new IllegalArgumentException(role + " has no menu");
         }
-
-        menuItems = items;
-        menuSel = 0;
-        menuScroll = 0;
-        uiMode = UiMode.MENU;
-        invalidate();
+        cancel(p, menu::close);
+        return p;
     }
 
-    private void addAppsToList(List<MenuItem> items, List<Catalog.App> apps, Catalog.Kind filterKind, boolean includeEmulators) {
-        for (Catalog.App app : apps) {
-            if (host.hiddenApps().contains(app.pkg)) continue;
-            if (filterKind == null) {
-                String tag = (app.game || app.kind == Catalog.Kind.GAME) ? "GAME" : "";
-                items.add(new MenuItem(app.label, tag, app.icon, app));
-            } else if (app.game || app.kind == filterKind || (includeEmulators && looksLikeGameTool(app))) {
-                items.add(new MenuItem(app.label, "GAME", app.icon, app));
-            }
-        }
+    private void role(PokeMenu.Page p, String label, Role role) { p.open(label, "", () -> rolePage(role)); }
+
+    /** A setting that changes where it is; indoors, the bike answers with a message instead. */
+    private void choice(PokeMenu.Page p, String label, String value, Runnable next) {
+        p.add(label, value, () -> {
+            next.run();
+            menu.refresh();
+        });
     }
+
+    private void warp(PokeMenu.Page p, String label, MapId map, int x, int y, int dir) {
+        p.add(label, "", () -> {
+            menu.close();
+            startWarp(new Warp(map, x, y, dir), SystemClock.uptimeMillis());
+        });
+    }
+
+    private void unhide(PokeMenu.Page p) { p.add("UNHIDE (" + host.hiddenApps().count() + ")", "", menu::showHidden); }
+
+    private void cancel(PokeMenu.Page p, Runnable leave) {
+        p.add("CANCEL", "", () -> {
+            sfx.blip();
+            leave.run();
+        });
+    }
+
+    private void replayIntro() {
+        sfx.confirm();
+        menu.close();
+        callbacks.replayBootIntro();
+    }
+
+    private static boolean isGame(Catalog.App app) { return app.game || app.kind == Catalog.Kind.GAME; }
 
     private static boolean looksLikeGameTool(Catalog.App app) {
         String s = (app.label + " " + app.pkg).toLowerCase(Locale.US);
@@ -1208,393 +1128,7 @@ final class EmeraldView extends View {
                 || s.contains("duckstation") || s.contains("moonlight") || s.contains("steam");
     }
 
-    private static void addSettingItem(List<MenuItem> items, Catalog cat, String title, String action, String cls) {
-        Intent in = cat.setting(action, cls);
-        if (in != null) items.add(new MenuItem(title, "", null, new IntentPayload(in, null)));
-    }
-
-    private void openAppOptions(Catalog.App app) {
-        savedRole = activeRole;
-        savedSel = menuSel;
-        savedScroll = menuScroll;
-
-        menuKind = MenuKind.ACTION_SUBMENU;
-        menuWide = false;
-        menuTitle = clipTitle(app.label);
-        menuFooter = "";
-        List<MenuItem> opts = new ArrayList<>();
-        WatchNext wn = host.watchNext();
-        if (wn != null) {
-            List<WatchNext.Item> q = wn.forPackage(app.pkg);
-            if (!q.isEmpty()) {
-                opts.add(new MenuItem("UP NEXT (" + q.size() + ")", "", null, new SpecialPayload("pokenav_pkg:" + app.pkg)));
-            }
-        }
-        for (String ch : AppActions.choices(app.removable)) {
-            opts.add(new MenuItem(ch.toUpperCase(Locale.US), "", null, new ActionPayload(ch, app)));
-        }
-        opts.add(new MenuItem("CANCEL", "", null, new SpecialPayload("back_sub")));
-        menuItems = opts;
-        menuSel = 0;
-        menuScroll = 0;
-        sfx.confirm();
-        invalidate();
-    }
-
     private static String clipTitle(String s) {
         return s.length() <= 14 ? s : s.substring(0, 12) + "..";
-    }
-
-    private boolean handleMenuKey(KeyEvent e) {
-        int k = e.getKeyCode();
-
-        // Long-press OK or Menu/Info button on a Catalog app opens Info/Delete/Hide
-        if (menuKind == MenuKind.CATALOG && !menuItems.isEmpty()) {
-            Object payload = menuItems.get(menuSel).payload;
-            boolean optionsKey = (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_INFO
-                    || k == KeyEvent.KEYCODE_BUTTON_X || k == KeyEvent.KEYCODE_BUTTON_Y);
-            if (payload instanceof Catalog.App && ((PokeKeys.isOk(k) && e.getRepeatCount() > 0 && appPressed)
-                    || (optionsKey && e.getRepeatCount() == 0))) {
-                appPressed = false;
-                openAppOptions((Catalog.App) payload);
-                return true;
-            }
-        }
-
-        int dir = PokeKeys.direction(k);
-        if (dir != -1) appPressed = false;
-        if (dir == SlateportMap.DIR_UP && !menuItems.isEmpty()) {
-            menuSel = (menuSel - 1 + menuItems.size()) % menuItems.size();
-            clampScroll();
-            sfx.blip();
-            invalidate();
-            return true;
-        }
-        if (dir == SlateportMap.DIR_DOWN && !menuItems.isEmpty()) {
-            menuSel = (menuSel + 1) % menuItems.size();
-            clampScroll();
-            sfx.blip();
-            invalidate();
-            return true;
-        }
-        if (dir == SlateportMap.DIR_LEFT && menuWide && !menuItems.isEmpty()) {
-            menuSel = Math.max(0, menuSel - 5);
-            clampScroll();
-            sfx.blip();
-            invalidate();
-            return true;
-        }
-        if (dir == SlateportMap.DIR_RIGHT && menuWide && !menuItems.isEmpty()) {
-            menuSel = Math.min(menuItems.size() - 1, menuSel + 5);
-            clampScroll();
-            sfx.blip();
-            invalidate();
-            return true;
-        }
-
-        if (e.getRepeatCount() > 0) return true;
-
-        if (PokeKeys.isBack(k) || PokeKeys.isMenu(k)) {
-            sfx.blip();
-            if (PokeKeys.isBack(k) && menuKind == MenuKind.ACTION_SUBMENU && savedRole != null) {
-                openRoleMenu(savedRole);
-                menuSel = Math.min(savedSel, Math.max(0, menuItems.size() - 1));
-                menuScroll = savedScroll;
-                clampScroll();
-            } else if (PokeKeys.isBack(k) && menuKind == MenuKind.CATALOG && catalogFromStart) {
-                int restore = savedStartSel;
-                openStartMenu();
-                menuSel = Math.min(restore, Math.max(0, menuItems.size() - 1));
-                clampScroll();
-            } else {
-                uiMode = UiMode.WORLD;
-            }
-            invalidate();
-            return true;
-        }
-
-        if (PokeKeys.isOk(k) && !menuItems.isEmpty()) {
-            MenuItem item = menuItems.get(menuSel);
-            // an app opens on release, so holding OK can bring up its options instead
-            if (item.payload instanceof Catalog.App) appPressed = true;
-            else activateMenuItem(item);
-            return true;
-        }
-
-        return true;
-    }
-
-    private void clampScroll() {
-        int maxRows = menuWide ? 6 : 10;
-        if (menuSel < menuScroll) menuScroll = menuSel;
-        if (menuSel >= menuScroll + maxRows) menuScroll = menuSel - maxRows + 1;
-        menuScroll = Math.max(0, menuScroll);
-    }
-
-    private void activateMenuItem(MenuItem item) {
-        Object p = item.payload;
-        if (p instanceof Role) {
-            sfx.confirm();
-            if (menuKind == MenuKind.START) {
-                catalogFromStart = true;
-                savedStartSel = menuSel;
-            }
-            openRoleMenu((Role) p);
-        } else if (p instanceof Catalog.App) {
-            Catalog.App app = (Catalog.App) p;
-            sfx.shop();
-            if (!host.launch(app.intent, app.pkg)) {
-                startDialogue("Couldn't open " + app.label + ".", null);
-            }
-        } else if (p instanceof Catalog.Input) {
-            Catalog.Input in = (Catalog.Input) p;
-            sfx.confirm();
-            if (!host.launch(in.intent, null)) {
-                startDialogue("Couldn't switch to " + in.title + ".", null);
-            }
-        } else if (p instanceof IntentPayload) {
-            IntentPayload ip = (IntentPayload) p;
-            sfx.confirm();
-            if (!host.launch(ip.intent, ip.fallbackPkg)) {
-                startDialogue(item.label + " is unavailable on this TV.", null);
-            }
-        } else if (p instanceof String) {
-            String themeId = (String) p;
-            sfx.confirm();
-            uiMode = UiMode.WORLD;
-            invalidate();
-            host.switchTheme(themeId);
-        } else if (p instanceof ActionPayload) {
-            ActionPayload ap = (ActionPayload) p;
-            sfx.confirm();
-            AppActions.run(ap.choice, ap.app.pkg, ap.app.label, host, new AppActions.Feedback() {
-                @Override public void say(String text) { startDialogue(text, null); }
-                @Override public void changed() {
-                    if (savedRole != null) openRoleMenu(savedRole);
-                    else uiMode = UiMode.WORLD;
-                }
-            });
-        } else if (p instanceof SpecialPayload) {
-            handleSpecial(((SpecialPayload) p).key);
-        }
-    }
-
-    private void openPokeNav(String filterPkg, boolean fromStart) {
-        WatchNext wn = host.watchNext();
-        if (wn == null || (filterPkg == null ? wn.isEmpty() : wn.forPackage(filterPkg).isEmpty())) {
-            startDialogue("No shows are in Watch Next yet.", null);
-            return;
-        }
-        heldDir = -1;
-        navFromStart = fromStart;
-        navFilterPkgs.clear();
-        navFilterLabels.clear();
-        navFilterPkgs.add("");
-        navFilterLabels.add("ALL");
-        Catalog cat = host.catalog();
-        for (Catalog.App a : cat.apps) {
-            if (host.hiddenApps().contains(a.pkg)) continue;
-            if (!wn.forPackage(a.pkg).isEmpty()) {
-                navFilterPkgs.add(a.pkg);
-                navFilterLabels.add(a.label);
-            }
-        }
-        navFilterIdx = 0;
-        if (filterPkg != null && !filterPkg.isEmpty()) {
-            String real = Catalog.realPackage(filterPkg);
-            for (int i = 1; i < navFilterPkgs.size(); i++) {
-                if (Catalog.realPackage(navFilterPkgs.get(i)).equals(real)) {
-                    navFilterIdx = i;
-                    break;
-                }
-            }
-        }
-        refreshPokeNavItems();
-        sfx.winOpen();
-        uiMode = UiMode.POKENAV;
-        invalidate();
-    }
-
-    private void refreshPokeNavItems() {
-        WatchNext wn = host.watchNext();
-        if (wn == null) {
-            navItems = new ArrayList<>();
-        } else if (navFilterIdx <= 0 || navFilterIdx >= navFilterPkgs.size()) {
-            navItems = new ArrayList<>(wn.all());
-        } else {
-            navItems = new ArrayList<>(wn.forPackage(navFilterPkgs.get(navFilterIdx)));
-        }
-        navSel = 0;
-        navScroll = 0;
-    }
-
-    private boolean handlePokeNavKey(KeyEvent e) {
-        int k = e.getKeyCode();
-        int dir = PokeKeys.direction(k);
-        if (dir == SlateportMap.DIR_UP && !navItems.isEmpty()) {
-            navSel = (navSel - 1 + navItems.size()) % navItems.size();
-            clampPokeNavScroll();
-            sfx.blip();
-            invalidate();
-            return true;
-        }
-        if (dir == SlateportMap.DIR_DOWN && !navItems.isEmpty()) {
-            navSel = (navSel + 1) % navItems.size();
-            clampPokeNavScroll();
-            sfx.blip();
-            invalidate();
-            return true;
-        }
-        if ((dir == SlateportMap.DIR_LEFT || dir == SlateportMap.DIR_RIGHT) && navFilterPkgs.size() > 1) {
-            int delta = dir == SlateportMap.DIR_RIGHT ? 1 : -1;
-            navFilterIdx = (navFilterIdx + delta + navFilterPkgs.size()) % navFilterPkgs.size();
-            refreshPokeNavItems();
-            sfx.blip();
-            invalidate();
-            return true;
-        }
-        if (e.getRepeatCount() > 0) return true;
-        if (PokeKeys.isOk(k) && !navItems.isEmpty()) {
-            WatchNext.Item target = navItems.get(navSel);
-            sfx.confirm();
-            Intent intent = target.launchIntent(host.catalog());
-            if (intent == null || !host.launch(intent, target.packageName)) {
-                startDialogue("Couldn't resume " + target.title + ".", null);
-            } else {
-                uiMode = UiMode.WORLD;
-                invalidate();
-            }
-            return true;
-        }
-        if (PokeKeys.isBack(k) || PokeKeys.isMenu(k)) {
-            sfx.blip();
-            if (navFromStart) openStartMenu();
-            else {
-                uiMode = UiMode.WORLD;
-                invalidate();
-            }
-            return true;
-        }
-        return true;
-    }
-
-    private void clampPokeNavScroll() {
-        int maxRows = 6;
-        if (navSel < navScroll) navScroll = navSel;
-        if (navSel >= navScroll + maxRows) navScroll = navSel - maxRows + 1;
-        navScroll = Math.max(0, navScroll);
-    }
-
-    private void handleSpecial(String key) {
-        if ("open_pokenav".equals(key)) {
-            openPokeNav(null, menuKind == MenuKind.START);
-            return;
-        }
-        if (key != null && key.startsWith("pokenav_pkg:")) {
-            openPokeNav(key.substring("pokenav_pkg:".length()), false);
-            return;
-        }
-        int keepSel = menuSel;
-        switch (key) {
-            case "toggle_bike":
-                if (curMap != MapId.EXT && !onBike) {
-                    toggleBike(true);
-                } else {
-                    toggleBike(false);
-                    openStartMenu();
-                    menuSel = Math.min(keepSel, menuItems.size() - 1);
-                    clampScroll();
-                }
-                break;
-            case "toggle_shell":
-                toggleShellFraming();
-                openStartMenu();
-                menuSel = Math.min(keepSel, menuItems.size() - 1);
-                clampScroll();
-                break;
-            case "cycle_sky":
-                cycleSkyMode();
-                openStartMenu();
-                menuSel = Math.min(keepSel, menuItems.size() - 1);
-                clampScroll();
-                break;
-            case "toggle_trainer":
-                toggleTrainer();
-                openStartMenu();
-                menuSel = Math.min(keepSel, menuItems.size() - 1);
-                clampScroll();
-                break;
-            case "cycle_sort":
-                sfx.confirm();
-                host.setAppSort(host.appSort().next());
-                openStartMenu();
-                menuSel = Math.min(keepSel, menuItems.size() - 1);
-                clampScroll();
-                break;
-            case "cycle_sort_settings":
-                sfx.confirm();
-                host.setAppSort(host.appSort().next());
-                openRoleMenu(Role.SETTINGS);
-                menuSel = Math.min(keepSel, menuItems.size() - 1);
-                clampScroll();
-                break;
-            case "warp_museum":
-                uiMode = UiMode.WORLD;
-                startWarp(new Warp(MapId.MUSEUM, 9, 7, SlateportMap.DIR_UP), SystemClock.uptimeMillis());
-                break;
-            case "warp_harbor":
-                uiMode = UiMode.WORLD;
-                startWarp(new Warp(MapId.HARBOR, 11, 13, SlateportMap.DIR_UP), SystemClock.uptimeMillis());
-                break;
-            case "close":
-                sfx.blip();
-                uiMode = UiMode.WORLD;
-                invalidate();
-                break;
-            case "back_sub":
-                sfx.blip();
-                if (savedRole != null) {
-                    openRoleMenu(savedRole);
-                    menuSel = Math.min(savedSel, Math.max(0, menuItems.size() - 1));
-                    menuScroll = savedScroll;
-                    clampScroll();
-                } else {
-                    uiMode = UiMode.WORLD;
-                }
-                invalidate();
-                break;
-            case "unhide":
-                sfx.confirm();
-                int count = host.hiddenApps().count();
-                host.hiddenApps().showAll();
-                startDialogue(count == 0 ? "No apps are currently hidden."
-                        : "Restored " + count + " hidden app" + (count == 1 ? "" : "s") + "!", null);
-                break;
-            case "replay_intro":
-                sfx.confirm();
-                uiMode = UiMode.WORLD;
-                callbacks.replayBootIntro();
-                break;
-            case "warp_pc":
-                uiMode = UiMode.WORLD;
-                startWarp(new Warp(MapId.PC, 7, 7, SlateportMap.DIR_UP), SystemClock.uptimeMillis());
-                break;
-            case "warp_mart":
-                uiMode = UiMode.WORLD;
-                startWarp(new Warp(MapId.MART, 3, 6, SlateportMap.DIR_UP), SystemClock.uptimeMillis());
-                break;
-            case "warp_beach":
-                uiMode = UiMode.WORLD;
-                startWarp(new Warp(MapId.EXT, 19, 66, SlateportMap.DIR_DOWN), SystemClock.uptimeMillis());
-                break;
-            case "warp_slateport":
-                uiMode = UiMode.WORLD;
-                startWarp(new Warp(MapId.EXT, 13, 28, SlateportMap.DIR_DOWN), SystemClock.uptimeMillis());
-                break;
-            default:
-                uiMode = UiMode.WORLD;
-                invalidate();
-                break;
-        }
     }
 }

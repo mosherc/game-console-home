@@ -9,6 +9,7 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 
+import com.oso.gameconsolehome.core.PokeMenu;
 import com.oso.gameconsolehome.core.WatchNext;
 
 import java.io.BufferedReader;
@@ -32,20 +33,6 @@ final class CrystalUi {
     private static final int BOX_BORDER = 0xFF181818;
     private static final int BOX_INNER = 0xFF707888;
     private static final int SEL_BG = 0xFFD8E8F8;
-
-    static final class MenuItem {
-        final String label;
-        final String badge;
-        final Bitmap icon;
-        final Object payload;
-
-        MenuItem(String label, String badge, Bitmap icon, Object payload) {
-            this.label = label;
-            this.badge = badge;
-            this.icon = icon;
-            this.payload = payload;
-        }
-    }
 
     private final Bitmap fontBmp;
     private final Map<Character, Rect> glyphs = new HashMap<>();
@@ -221,8 +208,10 @@ final class CrystalUi {
         }
     }
 
-    void drawMenu(Canvas c, int screenW, int screenH, String title, List<MenuItem> items,
-                  int sel, int scrollTop, boolean wide, String footerHint) {
+    void drawMenu(Canvas c, int screenW, int screenH, PokeMenu.Page page, int sel, int scrollTop) {
+        List<PokeMenu.Item> items = page.items;
+        String title = page.title, footerHint = page.footer;
+        boolean wide = page.wide;
         boolean compact = screenW <= 160;
         int rowH = compact ? 12 : (wide ? 16 : 13);
         int maxRows = compact ? (wide ? 7 : 8) : (wide ? 7 : 10);
@@ -262,7 +251,7 @@ final class CrystalUi {
         } else {
             int end = Math.min(items.size(), scrollTop + maxRows);
             for (int idx = scrollTop; idx < end; idx++) {
-                MenuItem item = items.get(idx);
+                PokeMenu.Item item = items.get(idx);
                 int rowY = curY + (idx - scrollTop) * rowH;
                 boolean isSel = (idx == sel);
                 int textY = rowY + (rowH - GLYPH_SZ) / 2;
@@ -316,8 +305,10 @@ final class CrystalUi {
     }
 
     /** Authentic GBC Pokemon Crystal Pokégear WATCH radio screen (160x144 or 320x180). */
-    void drawPokeGear(Canvas c, int screenW, int screenH, List<WatchNext.Item> items, int sel,
-                      int scrollTop, String filterLabel, WatchNext watchNext) {
+    void drawPokeGear(Canvas c, int screenW, int screenH, PokeMenu.Watch watch, WatchNext watchNext) {
+        List<WatchNext.Item> items = watch.items;
+        int sel = watch.sel, scrollTop = watch.scroll;
+        String filterLabel = watch.filterLabel();
         boolean compact = screenW <= 160;
         // Classic Crystal Pokégear blue-slate hardware screen
         fillPaint.setColor(0xFF284878);
@@ -371,7 +362,7 @@ final class CrystalUi {
                 String meta = cur.appLabel.isEmpty() ? cur.typeLabel() : cur.appLabel;
                 drawText(c, clipChars(meta, maxC), tx, 38);
                 String sub = cur.subtitle();
-                if (!sub.isEmpty()) drawText(c, clipChars(sub, maxC), tx, 49);
+                if (!sub.isEmpty()) drawText(c, watchMeta(cur, maxC), tx, 49);
                 float pct = cur.progress();
                 if (pct > 0f) {
                     int bx = 8, by = 64, bw = screenW - 16;
@@ -448,7 +439,7 @@ final class CrystalUi {
                 }
                 String sub = cur.subtitle();
                 if (!sub.isEmpty()) {
-                    drawText(c, clipChars(sub, maxC), px, py + ph + 30);
+                    drawText(c, watchMeta(cur, maxC), px, py + ph + 30);
                 }
                 float pct = cur.progress();
                 if (pct > 0f) {
@@ -479,6 +470,16 @@ final class CrystalUi {
         fillPaint.setColor(BOX_BG);
         c.drawRect(x, y, x + w, y + h, fillPaint);
         drawText(c, text, x + 5, y + 2);
+    }
+
+    /** Episode and time left, in the longest form that fits. */
+    private static String watchMeta(WatchNext.Item show, int maxChars) {
+        String full = show.subtitle(), brief = full.replace(" left", "");
+        for (String form : new String[]{full, brief, brief.replace(" \u00B7 ", " ")}) {
+            if (sanitizeText(form).length() <= maxChars) return sanitizeText(form);
+        }
+        String episode = show.episodeLabel();
+        return clipChars(episode.isEmpty() ? brief : episode, maxChars);
     }
 
     private static String clipChars(String s, int maxChars) {
