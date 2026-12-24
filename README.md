@@ -62,7 +62,8 @@ the Home app:
 
 ### Optional extras
 
-**Watch Next.** Android TV only lets an app read other apps' Watch Next shows if you allow it over ADB:
+**Watch Next.** Home asks once, the first time you come back to it from an app, if it may read the TV's
+listings. If you said no, or the question never came up, allow it over ADB:
 
 ```bash
 adb shell pm grant com.oso.gameconsolehome android.permission.READ_TV_LISTINGS

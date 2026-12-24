@@ -2,14 +2,10 @@ package com.oso.gameconsolehome.themes.ps2;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.os.Build;
 import android.os.Environment;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.StatFs;
 import android.os.SystemClock;
 import android.provider.Settings;
@@ -22,8 +18,9 @@ import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.AppHistory;
 import com.oso.gameconsolehome.core.Crt;
 import com.oso.gameconsolehome.core.Catalog;
-import com.oso.gameconsolehome.core.Idle;
+import com.oso.gameconsolehome.core.Curtain;
 import com.oso.gameconsolehome.core.Music;
+import com.oso.gameconsolehome.core.PackageFacts;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
@@ -32,7 +29,6 @@ import com.oso.gameconsolehome.themes.ps2.Ps2Model.Device;
 import com.oso.gameconsolehome.themes.ps2.Ps2Model.Save;
 import com.oso.gameconsolehome.themes.ps2.Ps2Model.Setting;
 
-import java.io.File;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -57,9 +53,8 @@ public final class Ps2Theme implements Theme {
     private Sfx sfx;
     private int cubeSound;
     private Music ambience;
-    private final Idle idle = new Idle(10 * 60_000);
-    private final Handler main = new Handler(Looper.getMainLooper());
-    private boolean shown, launching, inIntro;
+    private Curtain curtain;
+    private boolean shown, inIntro;
     private String network;
     private long networkAt;
 
@@ -104,6 +99,7 @@ public final class Ps2Theme implements Theme {
 
             @Override public void introDone() { endIntro(); }
         }, host.watchNext());
+        curtain = new Curtain(host, view, view.curtain, 450, 300, () -> inIntro);
         rebuild();
         return new Crt(c, view, PS2_ROWS);
     }
@@ -125,7 +121,9 @@ public final class Ps2Theme implements Theme {
         for (Catalog.App a : cat.apps) {
             if (host.hiddenApps().contains(a.pkg)) continue;
             Save s = new Save(a.label, a.pkg, a.icon != null ? a.icon : a.banner, a.intent, a.removable);
-            details(pm, s);
+            PackageFacts facts = PackageFacts.of(pm, a.pkg);
+            s.updated = facts.updated;
+            s.sizeKb = facts.sizeKb;
             if (wn != null) s.appQueue = wn.forPackage(a.pkg);
             (a.kind == Catalog.Kind.GAME ? games : apps).saves.add(s);
         }
@@ -170,20 +168,6 @@ public final class Ps2Theme implements Theme {
         view.setFreeSpace(freeSpace());
         view.setSettings(config(cat), options(cat));
         view.setVersion(version(pm));
-    }
-
-    /** When it was last updated, and how much room it takes. */
-    private static void details(PackageManager pm, Save s) {
-        try {
-            PackageInfo info = pm.getPackageInfo(Catalog.realPackage(s.pkg), 0);
-            s.updated = info.lastUpdateTime;
-            ApplicationInfo ai = info.applicationInfo;
-            long bytes = ai != null && ai.sourceDir != null ? new File(ai.sourceDir).length() : 0;
-            if (ai != null && ai.splitSourceDirs != null) for (String split : ai.splitSourceDirs) bytes += new File(split).length();
-            s.sizeKb = bytes / 1024;
-        } catch (PackageManager.NameNotFoundException e) {
-            s.updated = 0;
-        }
     }
 
     /** The TV's free space, in the card's own words. */
@@ -295,17 +279,7 @@ public final class Ps2Theme implements Theme {
 
     /** The screen goes to black, then it starts. */
     private void launch(Intent i, String fallbackPkg) {
-        if (launching || i == null) return;
-        launching = true;
-        view.curtain.to(1, 450, Tween.EASE);
-        view.invalidate();
-        main.postDelayed(() -> {
-            launching = false;
-            if (!host.launch(i, fallbackPkg)) {
-                view.curtain.to(0, 300, new LinearInterpolator());
-                host.toast("This can't be opened.");
-            }
-        }, 480);
+        curtain.launch(i, fallbackPkg, () -> host.toast("This can't be opened."));
     }
 
     // ---------------------------------------------------------------- the menu's hum
@@ -319,23 +293,17 @@ public final class Ps2Theme implements Theme {
     @Override
     public void onShown(boolean fromApp) {
         shown = true;
-        idle.reset();
-        if (fromApp || view.curtain.to > 0) {
-            view.curtain.set(1);
-            view.curtain.to(0, 600, Tween.EASE);
-        }
+        curtain.shown(fromApp, 600, Tween.EASE);
         if (fromApp) rebuild();
         view.setFreeSpace(freeSpace());
         ambience.resume();
         startAmbience();
-        main.removeCallbacks(tick);
-        main.post(tick);
     }
 
     @Override
     public void onHidden() {
         shown = false;
-        main.removeCallbacks(tick);
+        curtain.hidden();
         ambience.pause();
         if (inIntro) {
             sfx.stopBoot();
@@ -345,7 +313,7 @@ public final class Ps2Theme implements Theme {
 
     @Override
     public void onDestroy() {
-        main.removeCallbacksAndMessages(null);
+        curtain.destroy();
         ambience.release();
         sfx.release();
     }
@@ -361,15 +329,14 @@ public final class Ps2Theme implements Theme {
 
     private void endIntro() {
         inIntro = false;
-        idle.reset();
+        curtain.touch();
         startAmbience();
     }
 
     @Override
     public void onScreenOn() {
         if (shown && !inIntro) {
-            view.curtain.set(1);
-            view.curtain.to(0, 700, new LinearInterpolator());
+            curtain.lift(700, new LinearInterpolator());
         }
     }
 
@@ -379,21 +346,10 @@ public final class Ps2Theme implements Theme {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) sfx.stopBoot();
             return view.key(e);
         }
-        if (launching) return true;
-        if (idle.consume(e.getAction() == KeyEvent.ACTION_DOWN, () -> view.curtain.to(0, 400, new LinearInterpolator()))) return true;
+        if (curtain.takes(e)) return true;
         return view.key(e);
     }
 
     @Override
     public void onCatalogChanged() { rebuild(); }
-
-    /** The screen saver. */
-    private final Runnable tick = new Runnable() {
-        @Override
-        public void run() {
-            if (!shown) return;
-            if (!inIntro && !launching && idle.tick()) view.curtain.to(0.7f, 2000, new LinearInterpolator());
-            main.postDelayed(this, 250);
-        }
-    };
 }

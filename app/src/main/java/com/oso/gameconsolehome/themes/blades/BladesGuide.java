@@ -19,6 +19,7 @@ import android.view.animation.LinearInterpolator;
 import com.oso.gameconsolehome.core.Colours;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.xbox.Gamer;
+import com.oso.gameconsolehome.xbox.XboxNotice;
 
 import java.io.InputStream;
 import java.text.DateFormat;
@@ -46,6 +47,7 @@ final class BladesGuide extends View {
         void media(int keyCode);
         void selectMusic();
         void dashboard();
+        void switchProfile();
         /** The guide is closing (for its sound). */
         void closing();
     }
@@ -70,6 +72,7 @@ final class BladesGuide extends View {
             {"dashboard"}};
 
     private final Actions actions;
+    private final XboxNotice notices;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
@@ -84,9 +87,10 @@ final class BladesGuide extends View {
             new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY);
     private int row, col;
 
-    BladesGuide(Context c, Actions a, Typeface t) {
+    BladesGuide(Context c, Actions a, Typeface t, XboxNotice notices) {
         super(c);
         actions = a;
+        this.notices = notices;
         text.setTypeface(t);
         line.setStyle(Paint.Style.STROKE);
         glow.setStyle(Paint.Style.STROKE);
@@ -129,6 +133,9 @@ final class BladesGuide extends View {
                 return true;
             case KeyEvent.KEYCODE_BUTTON_Y:
                 actions.dashboard();
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_X:
+                if (e.getRepeatCount() == 0) actions.switchProfile();
                 return true;
             case KeyEvent.KEYCODE_BACK:
             case KeyEvent.KEYCODE_BUTTON_B:
@@ -202,6 +209,11 @@ final class BladesGuide extends View {
         canvas.translate(-CHROME_W * (1 - s), 0);
         drawChrome(canvas);
         drawHome(canvas);
+        canvas.restore();
+        // over the dimmed copy the blades draw behind it
+        canvas.save();
+        canvas.scale(getWidth() / W, getHeight() / H);
+        anim |= notices.draw(canvas, now, getWidth() / W);
         canvas.restore();
         if (anim) postInvalidateOnAnimation();
         else postInvalidateDelayed(1000);   // the clock

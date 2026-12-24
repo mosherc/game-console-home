@@ -1,5 +1,6 @@
 package com.oso.gameconsolehome.themes.nxe;
 
+import com.oso.gameconsolehome.core.Selection;
 import com.oso.gameconsolehome.core.Tween;
 
 import java.util.ArrayList;
@@ -27,6 +28,9 @@ final class Channel {
         panes.add(p);
         return this;
     }
+
+    /** Rest where this channel's old self did. */
+    void keepFocus(Channel old) { focus = Selection.keep(panes, Selection.at(old.panes, old.focus), old.focus, Pane::same); }
 
     Pane focused() { return panes.isEmpty() ? null : panes.get(Math.min(focus, panes.size() - 1)); }
 }

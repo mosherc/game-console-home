@@ -20,6 +20,7 @@ import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.core.Colours;
 import com.oso.gameconsolehome.core.Idle;
+import com.oso.gameconsolehome.core.Selection;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.xbox.Gamer;
 import com.oso.gameconsolehome.xbox.XboxNotice;
@@ -104,7 +105,7 @@ final class BladesView extends View {
     private final Tween content = new Tween();
     /** Black over everything: launching an app, the screen saver. */
     final Tween curtain = new Tween();
-    private final XboxNotice notices;
+    final XboxNotice notices;
 
     /** A page opened from a row: its own title and rows. */
     private static final class Page {
@@ -115,6 +116,9 @@ final class BladesView extends View {
         List<String> tabs;
         List<List<Blade.Row>> tabRows;
         int tab;
+        /** The rows that led here from the blade, and whether the last was asked for its options. */
+        List<Blade.Row> path;
+        boolean options;
 
         Page(String title, List<Blade.Row> rows) {
             this.title = title;
@@ -170,12 +174,7 @@ final class BladesView extends View {
 
     void setBlades(List<Blade> list, int start) {
         // keep each blade's selection across a rebuild (an app installed, a theme setting changed)
-        Map<String, Integer> sel = new HashMap<>();
-        for (Blade b : blades) sel.put(b.id, b.selected);
-        for (Blade b : list) {
-            Integer s = sel.get(b.id);
-            if (s != null) b.selected = Math.max(b.first(), Math.min(s, b.last()));
-        }
+        for (Blade b : list) for (Blade old : blades) if (old.id.equals(b.id)) b.keepSelection(old);
         String was = blades.isEmpty() ? null : blades.get(current).id;
         blades = list;
         int idx = start;
@@ -183,9 +182,49 @@ final class BladesView extends View {
         current = Math.max(0, Math.min(idx, list.size() - 1));
         navFrom = -1;
         nav.set(1);
-        page = null;
-        deep.set(0);
+        page = page != null && blades.get(current).id.equals(was) ? reopened(page) : null;
+        deep.set(page != null ? 1 : 0);
         invalidate();
+    }
+
+    /** An open page as the new blades have it, resting where it was; null once a row that led to it is gone. */
+    private Page reopened(Page was) {
+        Blade b = blades.get(current);
+        List<Blade.Row> rows = new ArrayList<>(b.rows);
+        if (b.card != null) rows.add(b.card);
+        if (b.tray != null) rows.add(b.tray);
+        Page p = null;
+        for (int i = 0; i < was.path.size(); i++) {
+            Blade.Row row = null;
+            for (Blade.Row r : rows) if (row == null && r.same(was.path.get(i))) row = r;
+            if (row != null && was.options && i == was.path.size() - 1) row = listener.onOptions(row);
+            if (row == null || !opens(row)) return null;
+            p = pageOf(row);
+            rows = new ArrayList<>(p.rows);
+            if (p.tabRows != null) for (List<Blade.Row> tab : p.tabRows) rows.addAll(tab);
+        }
+        if (p == null) return null;
+        p.path = was.path;
+        p.options = was.options;
+        if (p.tabRows != null) {
+            p.tab = Math.min(was.tab, p.tabRows.size() - 1);
+            p.rows = p.tabRows.get(p.tab);
+        }
+        p.selected = Selection.keep(p.rows, Selection.at(was.rows, was.selected), was.selected, Blade.Row::same);
+        p.scroll = was.scroll;
+        return p;
+    }
+
+    private static boolean opens(Blade.Row r) { return r.children != null || r.tabRows != null && !r.tabRows.isEmpty(); }
+
+    private static Page pageOf(Blade.Row r) {
+        boolean tabbed = r.tabRows != null && !r.tabRows.isEmpty();
+        Page p = new Page(r.title, tabbed ? r.tabRows.get(0) : r.children);
+        if (tabbed) {
+            p.tabs = r.tabNames;
+            p.tabRows = r.tabRows;
+        }
+        return p;
     }
 
     String currentId() { return blades.isEmpty() ? null : blades.get(current).id; }
@@ -346,23 +385,18 @@ final class BladesView extends View {
         if (open.value < 1 || deep.value != deep.to || navFrom >= 0) return;
         Blade.Row r = focusedRow();
         if (r == null) return;
-        if (r.tabRows != null && !r.tabRows.isEmpty()) {
-            Page p = new Page(r.title, r.tabRows.get(0));
-            p.tabs = r.tabNames;
-            p.tabRows = r.tabRows;
-            openPage(p);
-        } else if (r.children != null) {
-            openPage(new Page(r.title, r.children));
-        } else {
-            listener.onSelect(r);
-        }
+        if (opens(r)) openPage(pageOf(r), r);
+        else listener.onSelect(r);
     }
 
     private void options() {
         Blade.Row r = focusedRow();
         if (r == null || page != null || navFrom >= 0) return;
         Blade.Row o = listener.onOptions(r);
-        if (o != null) openPage(new Page(o.title, o.children));
+        if (o == null) return;
+        Page p = pageOf(o);
+        p.options = true;
+        openPage(p, r);
     }
 
     private Blade.Row focusedRow() {
@@ -370,7 +404,9 @@ final class BladesView extends View {
         return blades.get(current).focus();
     }
 
-    private void openPage(Page p) {
+    private void openPage(Page p, Blade.Row from) {
+        p.path = page != null ? new ArrayList<>(page.path) : new ArrayList<>();
+        p.path.add(from);
         page = p;
         deep.to(1, 380, Tween.EASE);
         content.set(0);

@@ -26,12 +26,15 @@ import android.view.View;
 import android.view.animation.PathInterpolator;
 
 import com.oso.gameconsolehome.R;
+import com.oso.gameconsolehome.core.Selection;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
 
 import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
@@ -101,6 +104,8 @@ final class XmbView extends View {
 
     // options panel & right-side Up Next preview fade
     private Xmb.Item optItem;
+    /** The row the panel was opened on. */
+    private Xmb.Item optRow;
     private String[] opts;
     private int optSel;
     private final Tween optF = new Tween(), panelF = new Tween(), previewF = new Tween();
@@ -147,6 +152,12 @@ final class XmbView extends View {
     void setColumns(List<Xmb.Column> cols, int selected) {
         String keepId = columns != null && !columns.isEmpty() ? columns.get(sel()).id : null;
         if (columns != null) for (Xmb.Column c : cols) for (Xmb.Column old : columns) if (old.id.equals(c.id)) c.keepSelection(old);
+        // what was open in the column: its submenus from the outside in, and the options panel
+        List<Xmb.Item> path = new ArrayList<>();
+        for (Level l : drill) path.add(l.parent);
+        Collections.reverse(path);
+        Xmb.Item panelRow = optItem != null ? optRow : null;
+        String choice = optItem != null ? opts[optSel] : null;
         columns = cols;
         scroll.clear();
         int s = selected;
@@ -159,7 +170,35 @@ final class XmbView extends View {
             c.selected = Math.max(0, Math.min(c.items.size() - 1, c.selected));
             anim(c).set(c.selected);
         }
+        if (cols.isEmpty() || !cols.get(sel()).id.equals(keepId)) path.clear();
+        reopen(path, panelRow, choice);
         invalidate();
+    }
+
+    /** Opens the submenus and options panel again, as far down as their rows are still there. */
+    private void reopen(List<Xmb.Item> path, Xmb.Item panelRow, String choice) {
+        for (Xmb.Item was : path) {
+            Xmb.Item now = find(was);
+            if (now == null || now.children == null) return;
+            now.selected = Selection.keep(now.children, Selection.at(was.children, was.selected), was.selected, Xmb.Item::same);
+            drill.push(new Level(now));
+            drillF.set(drill.size());
+            anim(now).set(now.selected);
+        }
+        Xmb.Item row = panelRow != null ? find(panelRow) : null;
+        Xmb.Item panel = row == null ? null : row.options != null ? row : listener.onOptions(row);
+        if (panel == null || panel.options == null) return;
+        openOptions(row, panel);
+        panelF.set(1);
+        for (int i = 0; i < opts.length; i++) if (opts[i].equals(choice)) optSel = i;
+        optF.set(optSel);
+    }
+
+    /** The row of the open list that was this one. */
+    private Xmb.Item find(Xmb.Item was) {
+        if (columns.isEmpty()) return null;
+        for (Xmb.Item it : currentList()) if (it.same(was)) return it;
+        return null;
     }
 
     void setIconTint(int argb) {
@@ -303,11 +342,12 @@ final class XmbView extends View {
     private void openItemOptions(Xmb.Item it) {
         Xmb.Item o = listener.onOptions(it);
         if (o == null || o.options == null) return;
-        openOptions(o);
+        openOptions(it, o);
         listener.onSelect(null);
     }
 
-    private void openOptions(Xmb.Item it) {
+    private void openOptions(Xmb.Item row, Xmb.Item it) {
+        optRow = row;
         opts = it.options.get();
         optItem = it;
         optSel = 0;
@@ -322,12 +362,12 @@ final class XmbView extends View {
     private void activate(Xmb.Item it) {
         if (it.children != null) {
             leaving = null;
-        drill.push(new Level(it));
+            drill.push(new Level(it));
             anim(it).set(it.selected);
             drillF.to(drill.size(), 300, Tween.EASE);
             listener.onSelect(null);
         } else if (it.options != null) {
-            openOptions(it);
+            openOptions(it, it);
             listener.onSelect(null);
         } else {
             listener.onSelect(it);

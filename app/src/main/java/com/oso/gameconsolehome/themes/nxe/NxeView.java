@@ -182,19 +182,38 @@ final class NxeView extends View {
     /** Replaces the channels, keeping each one's focus and the current one if it's still there. */
     void setChannels(List<Channel> next, String startId) {
         String was = channels.isEmpty() ? null : channels.get(current).id;
-        Map<String, Integer> focus = new HashMap<>();
-        for (Channel c : channels) focus.put(c.id, c.focus);
-        for (Channel c : next) {
-            Integer f = focus.get(c.id);
-            if (f != null && f < c.panes.size()) c.focus = f;
-            c.scroll.set(c.focus);
-        }
+        for (Channel c : next) keepFocus(c);
         channels = next;
         current = indexOf(next, was);
         if (current < 0) current = Math.max(0, indexOf(next, startId));
         lockedBelow = -1;
         list.set(current);
         invalidate();
+    }
+
+    /** As above with a library open, itself built again; without the channel it came from, it closes. */
+    void setChannels(List<Channel> next, String startId, Channel lib) {
+        String parent = channels.get(lockedBelow).id;
+        int below = indexOf(next, parent);
+        keepFocus(lib);
+        setChannels(next, below >= 0 ? parent : startId);
+        if (below < 0) return;
+        channels = withLibrary(below, lib);
+        lockedBelow = below;
+        current = below + 1;
+        list.set(current);
+    }
+
+    private void keepFocus(Channel c) {
+        for (Channel old : channels) if (old.id.equals(c.id)) c.keepFocus(old);
+        c.scroll.set(c.focus);
+    }
+
+    /** The channels down to this one, then the library. */
+    private List<Channel> withLibrary(int below, Channel lib) {
+        List<Channel> shown = new ArrayList<>(channels.subList(0, below + 1));
+        shown.add(lib);
+        return shown;
     }
 
     private static int indexOf(List<Channel> l, String id) {
@@ -204,10 +223,8 @@ final class NxeView extends View {
 
     /** Opens a library (or an app's options): its row comes up below the current channel's name. */
     void openLibrary(Channel lib) {
-        List<Channel> shown = new ArrayList<>(channels.subList(0, current + 1));
-        shown.add(lib);
         lib.scroll.set(lib.focus);
-        channels = shown;
+        channels = withLibrary(current, lib);
         lockedBelow = current;
         leave(channels.get(current));
         current++;

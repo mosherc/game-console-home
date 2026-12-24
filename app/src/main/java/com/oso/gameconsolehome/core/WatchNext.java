@@ -20,6 +20,8 @@ import android.util.LruCache;
 
 import androidx.core.content.ContextCompat;
 
+import com.oso.gameconsolehome.BuildConfig;
+
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -172,6 +174,12 @@ public final class WatchNext {
                 try {
                     Intent parsed = Intent.parseUri(intentUri, Intent.URI_INTENT_SCHEME);
                     if (parsed != null) {
+                        // another app wrote this: it may open a screen, but not one of ours, nor be lent our files
+                        String to = parsed.getComponent() != null ? parsed.getComponent().getPackageName() : parsed.getPackage();
+                        if (BuildConfig.APPLICATION_ID.equals(to)) return appIntent(catalog);
+                        parsed.setSelector(null);
+                        parsed.removeFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
                         if (parsed.getPackage() == null && parsed.getComponent() == null && !packageName.isEmpty()) {
                             parsed.setPackage(packageName);
                         }
@@ -183,6 +191,10 @@ public final class WatchNext {
                 if (!packageName.isEmpty()) view.setPackage(packageName);
                 return view;
             }
+            return appIntent(catalog);
+        }
+
+        private Intent appIntent(Catalog catalog) {
             return catalog != null ? catalog.launchIntentFor(packageName) : null;
         }
 
@@ -219,15 +231,20 @@ public final class WatchNext {
     private final Set<String> artPending = Collections.synchronizedSet(new HashSet<>());
     private final Set<String> artFailed = Collections.synchronizedSet(new HashSet<>());
 
+    private final HiddenApps hidden;
     private volatile List<Item> queue = Collections.emptyList();
+    /** The queue without hidden apps' shows, and the hidden apps and queue it was made from. */
+    private List<Item> shown = Collections.emptyList(), shownFrom = Collections.emptyList();
+    private Set<String> shownWithout = Collections.emptySet();
     private volatile Map<String, List<Item>> byPackage = Collections.emptyMap();
     private volatile boolean demoMode, released;
     private volatile Runnable onArtLoaded;
     private long lastRefreshAt;
     private Runnable pendingRefresh = () -> { };
 
-    public WatchNext(Context c) {
+    public WatchNext(Context c, HiddenApps hidden) {
         this.appContext = c.getApplicationContext();
+        this.hidden = hidden;
     }
 
     public static final String PERM_READ_TV_LISTINGS = "android.permission.READ_TV_LISTINGS";
@@ -238,11 +255,19 @@ public final class WatchNext {
     }
 
     public boolean isEmpty() {
-        return queue.isEmpty();
+        return all().isEmpty();
     }
 
+    /** Every app's shows, the last watched first, without those of apps hidden from Home. */
     public List<Item> all() {
-        return queue;
+        Set<String> without = hidden.all();
+        if (shownFrom == queue && shownWithout.equals(without)) return shown;
+        List<Item> keep = new ArrayList<>();
+        for (Item i : queue) if (!without.contains(i.packageName)) keep.add(i);
+        shown = Collections.unmodifiableList(keep);
+        shownFrom = queue;
+        shownWithout = new HashSet<>(without);
+        return shown;
     }
 
     public List<Item> forPackage(String pkg) {
@@ -371,6 +396,11 @@ public final class WatchNext {
             if (other == null || !sameList(e.getValue(), other)) return false;
         }
         return true;
+    }
+
+    /** The same show, though it may have been watched further since. */
+    public static boolean same(Item a, Item b) {
+        return a == b || a != null && b != null && a.packageName.equals(b.packageName) && dedupKey(a).equals(dedupKey(b));
     }
 
     private static String dedupKey(Item item) {

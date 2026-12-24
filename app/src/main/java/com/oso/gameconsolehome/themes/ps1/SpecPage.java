@@ -21,12 +21,12 @@ final class SpecPage extends GtPage {
         super(nav, app.label.toUpperCase(Locale.US), "SPEC", music);
         SimpleDateFormat day = new SimpleDateFormat("yyyy/MM/dd", Locale.US);
         rows.add(new String[] {"PACKAGE", app.pkg});
-        rows.add(new String[] {"VERSION", app.version.isEmpty() ? "-" : app.version});
+        rows.add(new String[] {"VERSION", app.facts.version.isEmpty() ? "-" : app.facts.version});
         String size = LineUpPage.sizeMb(app);
         rows.add(new String[] {"SIZE", size != null ? size : "-"});
-        rows.add(new String[] {"INSTALLED", app.installed > 0 ? day.format(new Date(app.installed)) : "-"});
-        rows.add(new String[] {"UPDATED", app.updated > 0 ? day.format(new Date(app.updated)) : "-"});
-        rows.add(new String[] {"TARGET ANDROID", app.targetSdk > 0 ? "API " + app.targetSdk : "-"});
+        rows.add(new String[] {"INSTALLED", app.facts.installed > 0 ? day.format(new Date(app.facts.installed)) : "-"});
+        rows.add(new String[] {"UPDATED", app.facts.updated > 0 ? day.format(new Date(app.facts.updated)) : "-"});
+        rows.add(new String[] {"TARGET ANDROID", app.facts.targetSdk > 0 ? "API " + app.facts.targetSdk : "-"});
         rows.add(new String[] {"KIND", app.kind});
         rows.add(new String[] {"MAKER", Makers.publisher(app.pkg)});
         line.setColor(Gt.MONEY);

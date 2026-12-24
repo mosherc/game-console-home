@@ -2,6 +2,7 @@ package com.oso.gameconsolehome.themes.xmb;
 
 import android.graphics.Bitmap;
 
+import com.oso.gameconsolehome.core.Selection;
 import com.oso.gameconsolehome.core.WatchNext;
 
 import java.util.ArrayList;
@@ -41,6 +42,9 @@ final class Xmb {
         int selected;
 
         Item(String title, String icon) { this.title = title; this.icon = icon; }
+
+        /** The same row, before and after the columns are built again. */
+        boolean same(Item o) { return pkg != null ? pkg.equals(o.pkg) : o.pkg == null && title.equals(o.title); }
     }
 
     static final class Column {
@@ -53,16 +57,7 @@ final class Xmb {
 
         /** Rest where a rebuilt column's old self did: on the same item, or as far down if it's gone. */
         void keepSelection(Column old) {
-            selected = old.selected;
-            if (old.selected < 0 || old.selected >= old.items.size()) return;
-            Item was = old.items.get(old.selected);
-            for (int i = 0; i < items.size(); i++) {
-                Item it = items.get(i);
-                if (was.pkg != null ? was.pkg.equals(it.pkg) : was.title.equals(it.title)) {
-                    selected = i;
-                    return;
-                }
-            }
+            selected = Selection.keep(items, Selection.at(old.items, old.selected), old.selected, Item::same);
         }
 
         Column(String id, String title, String icon) { this.id = id; this.title = title; this.icon = icon; }

@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.database.ContentObserver;
 import android.os.Bundle;
 import android.os.Handler;
@@ -82,6 +83,8 @@ public class MainActivity extends Activity implements Theme.Host {
     private static final long APPS_SETTLE_MS = 400;
 
     private final Handler main = new Handler(Looper.getMainLooper());
+    private static final String ASKED_WATCH_NEXT = "askedWatchNext";
+
     private FrameLayout frame;
     private KeyboardHelp keyboardHelp;
     private AppHistory appHistory;
@@ -149,7 +152,7 @@ public class MainActivity extends Activity implements Theme.Host {
         appHistory = new AppHistory(this);
         Gamer.load(this);
         loadCatalog();
-        watchNext = new WatchNext(this);
+        watchNext = new WatchNext(this, hidden);
         watchNext.setArtListener(this::invalidateActiveView);
         registerWatchNextObserver();
         List<String> rotation = new ArrayList<>();
@@ -174,6 +177,7 @@ public class MainActivity extends Activity implements Theme.Host {
     private void registerWatchNextObserver() {
         try {
             getContentResolver().registerContentObserver(WatchNext.URI_WATCH_NEXT, true, watchNextObserver);
+            getContentResolver().registerContentObserver(WatchNext.URI_PREVIEW, true, watchNextObserver);
             watchNextObserverRegistered = true;
         } catch (Exception ignored) {
         }
@@ -253,7 +257,22 @@ public class MainActivity extends Activity implements Theme.Host {
         refreshWatchNext();
         theme.onShown(launchedApp);
         launchedApp = false;
-        if (session.takeIntro()) theme.playIntro();
+        if (session.takeIntro()) theme.playIntro(); else askForWatchNext();
+    }
+
+    /** Asks once to read other apps' Watch Next shows, when no intro is playing: a no is never asked about again. */
+    private void askForWatchNext() {
+        SharedPreferences p = getSharedPreferences("launcher", MODE_PRIVATE);
+        if (WatchNext.hasPermission(this) || p.getBoolean(ASKED_WATCH_NEXT, false)) return;
+        p.edit().putBoolean(ASKED_WATCH_NEXT, true).apply();
+        requestPermissions(new String[] {WatchNext.PERM_READ_TV_LISTINGS}, 0);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (!watchNextObserverRegistered) registerWatchNextObserver();
+        refreshWatchNext();
     }
 
     /**
@@ -321,7 +340,7 @@ public class MainActivity extends Activity implements Theme.Host {
             if (down && e.getRepeatCount() == 0) keyboardHelp.show();
             return true;
         }
-        android.content.SharedPreferences p = getSharedPreferences("keyboard", MODE_PRIVATE);
+        SharedPreferences p = getSharedPreferences("keyboard", MODE_PRIVATE);
         if (down && !p.getBoolean("hinted", false)) {
             p.edit().putBoolean("hinted", true).apply();
             toast("Using a keyboard? Press H to see its controls.");

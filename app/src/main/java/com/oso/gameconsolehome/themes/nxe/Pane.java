@@ -4,6 +4,8 @@ import android.graphics.Bitmap;
 
 import com.oso.gameconsolehome.core.WatchNext;
 
+import java.util.Objects;
+
 /** One pane in an NXE channel: a green pane with a glass icon, an app's art, or the gamer card. */
 final class Pane {
     enum Kind { GREEN, ART, GAMER_CARD, FRIEND }
@@ -35,6 +37,12 @@ final class Pane {
     Pane(Kind kind, String title) {
         this.kind = kind;
         this.title = title;
+    }
+
+    /** The same pane, before and after its channel is built again. */
+    boolean same(Pane o) {
+        if (watchNext != null || o.watchNext != null) return WatchNext.same(watchNext, o.watchNext);
+        return kind == o.kind && Objects.equals(title, o.title) && Objects.equals(pkg, o.pkg);
     }
 
     Pane sub(String s) {

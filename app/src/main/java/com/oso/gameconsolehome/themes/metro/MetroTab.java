@@ -1,5 +1,7 @@
 package com.oso.gameconsolehome.themes.metro;
 
+import com.oso.gameconsolehome.core.Selection;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,6 +33,12 @@ final class MetroTab {
         float r = 0;
         for (Tile t : tiles) r = Math.max(r, t.x + t.w);
         return r;
+    }
+
+    /** Rest where this tab's or page's old self did. */
+    void keepFocus(MetroTab old) {
+        int i = Selection.keep(tiles, old.focused(), old.focus, Tile::same);
+        if (i < tiles.size() && tiles.get(i).focusable()) focus = i;
     }
 
     Tile focused() { return focus >= 0 && focus < tiles.size() ? tiles.get(focus) : null; }

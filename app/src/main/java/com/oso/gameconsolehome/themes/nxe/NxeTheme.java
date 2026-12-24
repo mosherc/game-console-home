@@ -19,7 +19,7 @@ import com.oso.gameconsolehome.avatar.AvatarView;
 import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.AppHistory;
 import com.oso.gameconsolehome.core.Catalog;
-import com.oso.gameconsolehome.core.Idle;
+import com.oso.gameconsolehome.core.Curtain;
 import com.oso.gameconsolehome.core.IntroVideo;
 import com.oso.gameconsolehome.core.RecentApps;
 import com.oso.gameconsolehome.core.Sfx;
@@ -30,6 +30,7 @@ import com.oso.gameconsolehome.xbox.Gamer;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Xbox 360, the New Xbox Experience (November 2008): Inside Xbox, Friends, Video Marketplace, Game
@@ -57,10 +58,12 @@ public final class NxeTheme implements Theme {
     private AvatarView avatar;
     private NxeGuide guide;
     private Shelves shelves = new Shelves();
+    /** Builds the library that was opened last, so it can stay open when what it holds changes. */
+    private Supplier<Channel> library;
     private List<Channel> channels = new ArrayList<>();
-    private final Idle idle = new Idle(10 * 60_000);
+    private Curtain curtain;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private boolean shown, introRunning, launching;
+    private boolean shown, introRunning;
 
     @Override public String id() { return ID; }
 
@@ -114,6 +117,7 @@ public final class NxeTheme implements Theme {
         guide = new NxeGuide(ctx, guideActions(), view.face(), view::asset);
         root.addView(guide, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         intro = new IntroVideo(ctx, root, BOOT_VIDEO, VIDEO_TIMEOUT_MS, DISSOLVE_MS);
+        curtain = new Curtain(host, view, view.curtain, 320, 250, () -> introRunning);
         rebuild();
         return root;
     }
@@ -163,7 +167,9 @@ public final class NxeTheme implements Theme {
         l.add(marketplace("games", "Game Marketplace", s.games));
         l.add(myXbox(s));
         channels = l;
-        view.setChannels(l, HOME);
+        Channel lib = view.inLibrary() ? library.get() : null;
+        if (lib == null || lib.panes.isEmpty()) view.setChannels(l, HOME);
+        else view.setChannels(l, HOME, lib);
     }
 
     private Channel upNextChannel(List<WatchNext.Item> queue) {
@@ -235,53 +241,63 @@ public final class NxeTheme implements Theme {
         Pane gameLib = green("Game Library", "controller", this::openGameLibrary);
         int nGames = s.games.size() + Gamer.games().size();
         c.add(gameLib.sub(nGames == 1 ? "1 game" : nGames + " games"));
-        c.add(library("Video Library", "video", s.video));
-        c.add(library("Music Library", "music", s.music));
-        c.add(library("App Library", "myapps", s.apps));
+        c.add(library("Video Library", "video", () -> shelves.video));
+        c.add(library("Music Library", "music", () -> shelves.music));
+        c.add(library("App Library", "myapps", () -> shelves.apps));
         c.add(dead("Picture Library", "pin"));
         c.panes.get(c.panes.size() - 1).action = () -> notice("Picture Library isn't", "available on this TV.");
-        c.add(library("Windows Media Center", "video", s.tv).sub("Live TV and inputs"));
-        Pane settings = green("System Settings", "system", () -> openLibrary("System Settings", settingsPanes(cat)));
+        c.add(library("Windows Media Center", "video", () -> shelves.tv).sub("Live TV and inputs"));
+        Pane settings = green("System Settings", "system", () -> openLibrary("System Settings", () -> settingsPanes(cat)));
         c.add(settings.sub(s.games.size() + s.video.size() + s.music.size() + s.apps.size() + " apps"));
         return c;
     }
 
     /** A My Xbox pane that opens its apps as a channel of their own. */
-    private Pane library(String title, String icon, List<Pane> items) {
+    private Pane library(String title, String icon, Supplier<List<Pane>> panes) {
+        List<Pane> items = panes.get();
         Pane p = green(title, icon, () -> {
             if (items.isEmpty()) notice("There's nothing in", title + " yet.");
-            else openLibrary(title, items);
+            else openLibrary(title, panes);
         });
         return p.sub(items.size() == 1 ? "1 item" : items.size() + " items");
     }
 
     /** Game Library: a shelf of game cases, what can be started on this TV first, then the Xbox 360 games played. */
     private void openGameLibrary() {
+        if (libraryGames().isEmpty()) notice("There's nothing in", "Game Library yet.");
+        else openShelf("Game Library", () -> "Your games, on this TV and on Xbox 360", this::libraryGames);
+    }
+
+    private List<Pane> libraryGames() {
         List<Pane> l = new ArrayList<>(shelves.games);
         for (Pane p : l) if (p.type == null) p.type = p.kind == Pane.Kind.ART ? "Game" : "Game Console";
         l.addAll(gamePanes());
-        if (l.isEmpty()) {
-            notice("There's nothing in", "Game Library yet.");
-            return;
-        }
-        openShelf("Game Library", "Game Library", "Your games, on this TV and on Xbox 360", l);
+        return l;
     }
 
-    private void openShelf(String title, String heading, String subheading, List<Pane> panes) {
-        Channel lib = new Channel("lib:" + title, title);
-        lib.boxes = true;
-        lib.heading = heading;
-        lib.subheading = subheading;
-        for (Pane p : panes) lib.add(p);
-        sfx.play(libraryOpen);
-        view.openLibrary(lib);
+    /** Opens a shelf of game cases, with what it is and a line on it at the top right. */
+    private void openShelf(String title, Supplier<String> subheading, Supplier<List<Pane>> panes) {
+        open(() -> {
+            Channel lib = libraryOf(title, panes.get());
+            lib.boxes = true;
+            lib.heading = title;
+            lib.subheading = subheading.get();
+            return lib;
+        });
     }
 
-    private void openLibrary(String title, List<Pane> panes) {
-        Channel lib = new Channel("lib:" + title, title);
-        for (Pane p : panes) lib.add(p);
+    private void openLibrary(String title, Supplier<List<Pane>> panes) { open(() -> libraryOf(title, panes.get())); }
+
+    private void open(Supplier<Channel> lib) {
+        library = lib;
         sfx.play(libraryOpen);
-        view.openLibrary(lib);
+        view.openLibrary(lib.get());
+    }
+
+    private static Channel libraryOf(String title, List<Pane> panes) {
+        Channel lib = new Channel("lib:" + title, title);
+        lib.panes.addAll(panes);
+        return lib;
     }
 
     private List<Pane> settingsPanes(Catalog cat) {
@@ -304,7 +320,7 @@ public final class NxeTheme implements Theme {
         }
         l.add(green("App Sort", "preferences", () -> {
             if (view.inLibrary()) view.closeLibrary(channels);
-            openLibrary("App Sort", sortPanes());
+            openLibrary("App Sort", this::sortPanes);
         }).sub(host.appSort().label));
         int n = host.hiddenApps().count();
         l.add(green("Hidden Apps", "privacy", () -> {
@@ -406,19 +422,9 @@ public final class NxeTheme implements Theme {
 
     /** Fade to black, then start it; apps go to the tray. */
     private void launch(Intent i, String fallbackPkg, String pkg) {
-        if (launching || i == null) return;
-        launching = true;
+        if (curtain.launching()) return;
         if (pkg != null) recent.remember(pkg);
-        view.curtain.to(1, 320, Tween.EASE);
-        view.invalidate();
-        main.postDelayed(() -> {
-            launching = false;
-            if (!host.launch(i, fallbackPkg)) {
-                view.curtain.to(0, 250, new LinearInterpolator());
-                view.invalidate();
-                notice("This can't be opened.", null);
-            }
-        }, 340);
+        curtain.launch(i, fallbackPkg, () -> notice("This can't be opened.", null));
     }
 
     // ---------------------------------------------------------------- lifecycle
@@ -426,25 +432,19 @@ public final class NxeTheme implements Theme {
     @Override
     public void onShown(boolean fromApp) {
         shown = true;
-        idle.reset();
-        if (fromApp || view.curtain.to > 0) {
-            view.curtain.set(1);
-            view.curtain.to(0, 450, Tween.EASE);
-        }
+        curtain.shown(fromApp, 450, Tween.EASE);
         // back from an app: the tray and gamer card show what was played, the row coming in pane by pane
         if (fromApp) {
             rebuild();
             view.reveal();
         }
         view.invalidate();
-        main.removeCallbacks(tick);
-        main.post(tick);
     }
 
     @Override
     public void onHidden() {
         shown = false;
-        main.removeCallbacks(tick);
+        curtain.hidden();
         if (introRunning) {
             intro.stop();
             introRunning = false;
@@ -454,6 +454,7 @@ public final class NxeTheme implements Theme {
 
     @Override
     public void onDestroy() {
+        curtain.destroy();
         main.removeCallbacksAndMessages(null);
         intro.stop();
         sfx.release();
@@ -462,9 +463,7 @@ public final class NxeTheme implements Theme {
     @Override
     public void onScreenOn() {
         if (shown && !introRunning) {
-            view.curtain.set(1);
-            view.curtain.to(0, 700, new LinearInterpolator());
-            view.invalidate();
+            curtain.lift(700, new LinearInterpolator());
         }
     }
 
@@ -474,17 +473,14 @@ public final class NxeTheme implements Theme {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) intro.skip();
             return true;
         }
-        if (launching) return true;
+        if (curtain.launching()) return true;
         if (guide.isOpen()) return guide.key(e);
         int k = e.getKeyCode();
         if (k == KeyEvent.KEYCODE_BUTTON_MODE || k == KeyEvent.KEYCODE_GUIDE || k == KeyEvent.KEYCODE_PROG_YELLOW) {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) openGuide();
             return true;
         }
-        if (idle.consume(e.getAction() == KeyEvent.ACTION_DOWN, () -> {
-            view.curtain.to(0, 400, new LinearInterpolator());
-            view.invalidate();
-        })) return true;
+        if (curtain.takes(e)) return true;
         return view.key(e);
     }
 
@@ -494,8 +490,8 @@ public final class NxeTheme implements Theme {
     // ---------------------------------------------------------------- the guide
 
     private void openGuide() {
-        idle.reset();
-        view.curtain.to(0, 200, new LinearInterpolator());
+        curtain.touch();
+        curtain.to(0, 200, new LinearInterpolator());
         Catalog.App last = recent.last(host);
         guide.setTray(last != null ? last.label : null, last != null ? last.icon : null);
         sfx.play(guideOpen);
@@ -539,33 +535,32 @@ public final class NxeTheme implements Theme {
         }
         switch (row) {
             case NxeGuide.DASHBOARD: sfx.select(); guide.close(); toChannel(HOME); return;
-            case "Quick Launch": guideLibrary(row, recentPanes(cat)); return;
+            case "Quick Launch": guideLibrary(row, () -> recentPanes(cat)); return;
             case "Game Marketplace": sfx.select(); guide.close(); toChannel("games"); return;
             case "Video Marketplace":
                 // Up Next takes this channel's place while there is something to watch
                 if (hasChannel("video")) { sfx.select(); guide.close(); toChannel("video"); }
-                else guideLibrary(row, shelves.video);
+                else guideLibrary(row, () -> shelves.video);
                 return;
             case "My Games": guide.close(); toChannel(HOME); openGameLibrary(); return;
-            case "Video Library": guideLibrary(row, shelves.video); return;
-            case "Music Library": guideLibrary(row, shelves.music); return;
-            case "Windows Media Center": guideLibrary(row, shelves.tv); return;
-            case "Preferences": case "System Settings": guideLibrary("System Settings", settingsPanes(cat)); return;
+            case "Video Library": guideLibrary(row, () -> shelves.video); return;
+            case "Music Library": guideLibrary(row, () -> shelves.music); return;
+            case "Windows Media Center": guideLibrary(row, () -> shelves.tv); return;
+            case "Preferences": case "System Settings": guideLibrary("System Settings", () -> settingsPanes(cat)); return;
             case "Disc in Tray": sfx.play(inactive); notice("There's no disc in the tray.", "Play something to put it here."); return;
             case "Picture Library": sfx.play(inactive); notice("Picture Library isn't", "available on this TV."); return;
             case "Family Settings": sfx.play(inactive); notice("Family Settings aren't", "available on this TV."); return;
             case "Turn Off Console": sfx.play(inactive); notice("Turn off the TV", "with your remote."); return;
             case NxeGuide.SIGN_OUT: sfx.play(inactive); notice("You can't sign out", "on this TV."); return;
             case "Achievements": {
-                List<Pane> games = gamePanes();
-                if (games.isEmpty()) {
+                if (gamePanes().isEmpty()) {
                     sfx.play(inactive);
                     noLive();
                     return;
                 }
                 guide.close();
                 toChannel(HOME);
-                openShelf("Achievements", "Achievements", Gamer.achievements() + " unlocked, Gamerscore " + Gamer.score(), games);
+                openShelf("Achievements", () -> Gamer.achievements() + " unlocked, Gamerscore " + Gamer.score(), this::gamePanes);
                 return;
             }
             default: sfx.play(inactive); noLive();
@@ -573,8 +568,8 @@ public final class NxeTheme implements Theme {
     }
 
     /** Closes the Guide on My Xbox with a library open. */
-    private void guideLibrary(String title, List<Pane> panes) {
-        if (panes.isEmpty()) {
+    private void guideLibrary(String title, Supplier<List<Pane>> panes) {
+        if (panes.get().isEmpty()) {
             sfx.play(inactive);
             notice("There's nothing in", title + " yet.");
             return;
@@ -608,19 +603,6 @@ public final class NxeTheme implements Theme {
         return l;
     }
 
-    /** The screen saver. */
-    private final Runnable tick = new Runnable() {
-        @Override
-        public void run() {
-            if (!shown) return;
-            if (!introRunning && !launching && idle.tick()) {
-                view.curtain.to(0.7f, 2000, new LinearInterpolator());
-                view.invalidate();
-            }
-            main.postDelayed(this, 250);
-        }
-    };
-
     /** The startup video, then the dashboard fades up on My Xbox and the gamer signs in. Any key skips it. */
     @Override
     public void playIntro() {
@@ -638,7 +620,7 @@ public final class NxeTheme implements Theme {
                 view.invalidate();
                 main.postDelayed(() -> {
                     introRunning = false;
-                    idle.reset();
+                    curtain.touch();
                 }, 600);
                 main.postDelayed(() -> {
                     if (shown) view.notify(Gamer.tag(), "signed in", true);

@@ -2,8 +2,11 @@ package com.oso.gameconsolehome.themes.blades;
 
 import android.graphics.Bitmap;
 
+import com.oso.gameconsolehome.core.Selection;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 /** One blade of the 2005 dashboard: a coloured page with a tab, a title and a list of rows. */
@@ -41,6 +44,9 @@ final class Blade {
         String trayKey;
 
         Bitmap art() { return art != null ? art : artSource != null ? artSource.get() : null; }
+
+        /** The same row, before and after the blades are built again. */
+        boolean same(Row o) { return title.equals(o.title) && Objects.equals(pkg, o.pkg); }
 
         Row(String title, String icon, String desc) {
             this.title = title;
@@ -81,6 +87,13 @@ final class Blade {
         if (selected < 0) return card;
         if (selected < rows.size()) return rows.get(selected);
         return selected == rows.size() ? tray : null;
+    }
+
+    /** Rest where this blade's old self did. */
+    void keepSelection(Blade old) {
+        boolean onRow = old.selected >= 0 && old.selected < old.rows.size();
+        selected = onRow ? Selection.keep(rows, old.rows.get(old.selected), old.selected, Row::same)
+                : old.selected < 0 ? first() : last();
     }
 
     enum Logo { NONE, LIVE, XBOX360, MARKETPLACE }

@@ -52,7 +52,7 @@ public final class DebugSnapshot extends BroadcastReceiver {
         Context app = c.getApplicationContext();
         Catalog catalog = Catalog.load(app, Collections.emptySet());
         HiddenApps hidden = new HiddenApps(app);
-        WatchNext watchNext = new WatchNext(app);
+        WatchNext watchNext = new WatchNext(app, hidden);
         Theme.Host host = new Theme.Host() {
             @Override public Context context() { return app; }
             @Override public Catalog catalog() { return catalog; }

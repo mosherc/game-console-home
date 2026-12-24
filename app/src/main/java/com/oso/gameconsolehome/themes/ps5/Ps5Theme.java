@@ -9,13 +9,12 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.animation.Interpolator;
 import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.R;
 import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.AppHistory;
-import com.oso.gameconsolehome.core.Idle;
+import com.oso.gameconsolehome.core.Curtain;
 import com.oso.gameconsolehome.core.Music;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
@@ -49,9 +48,9 @@ public final class Ps5Theme implements Theme {
     /** The screen is dark after the power menu: what a key does then (null while awake). */
     private Runnable asleep;
     private final Runnable powerOnLater = this::powerOn, stopBootLater = () -> sfx.stopBoot();
-    private final Idle idle = new Idle(10 * 60_000);
+    private Curtain curtain;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private boolean shown, inIntro, launching;
+    private boolean shown, inIntro;
 
     @Override public String id() { return ID; }
 
@@ -73,6 +72,7 @@ public final class Ps5Theme implements Theme {
         music.setEnabled(prefs.getBoolean(MUSIC_ON, true));
         history = new AppHistory(c);
         view = new Ps5View(c, this::endIntro, homeListener, settingsListener, libraryListener, controlListener, host.watchNext());
+        curtain = new Curtain(host, view, view.curtain, 450, 300, () -> inIntro || asleep != null);
         rebuild();
         return view;
     }
@@ -209,11 +209,11 @@ public final class Ps5Theme implements Theme {
                     break;
                 case ControlCenter.TURN_OFF:
                     asleep = Ps5Theme.this::powerOn;
-                    curtain(1, 500, Tween.EASE);
+                    curtain.to(1, 500, Tween.EASE);
                     break;
                 default:
                     asleep = () -> { };
-                    curtain(1, 500, Tween.EASE);
+                    curtain.to(1, 500, Tween.EASE);
                     main.postDelayed(powerOnLater, RESTART_MS);
             }
         }
@@ -231,9 +231,9 @@ public final class Ps5Theme implements Theme {
     /** Back from rest mode with no screen saver: the home as it was. */
     private void wake() {
         asleep = null;
-        idle.reset();
+        curtain.touch();
         music.resume();
-        curtain(0, 700, new LinearInterpolator());
+        curtain.to(0, 700, new LinearInterpolator());
     }
 
     /** On again after turning off or restarting: the boot, then the home. */
@@ -262,28 +262,14 @@ public final class Ps5Theme implements Theme {
 
     /** The screen goes to black, then it starts. */
     private void launch(Ps5Model.Item it) {
-        if (launching || it.intent == null) return;
+        if (curtain.launching() || it.intent == null) return;
         // the launcher records the apps it opens; inputs and Live TV are this theme's to remember
         if (it.kind == Ps5Model.Kind.INPUT || it.kind == Ps5Model.Kind.LIVE_TV) history.opened(it.key);
         launchIntent(it.intent, it.pkg, it.label);
     }
 
     private void launchIntent(Intent intent, String fallbackPkg, String label) {
-        if (launching || intent == null) return;
-        launching = true;
-        curtain(1, 450, Tween.EASE);
-        main.postDelayed(() -> {
-            launching = false;
-            if (!host.launch(intent, fallbackPkg)) {
-                curtain(0, 300, new LinearInterpolator());
-                say(label + " can't be opened.");
-            }
-        }, 480);
-    }
-
-    private void curtain(float to, long ms, Interpolator i) {
-        view.curtain.to(to, ms, i);
-        view.invalidate();
+        curtain.launch(intent, fallbackPkg, () -> say(label + " can't be opened."));
     }
 
     // ---------------------------------------------------------------- lifecycle
@@ -291,26 +277,20 @@ public final class Ps5Theme implements Theme {
     @Override
     public void onShown(boolean fromApp) {
         shown = true;
-        idle.reset();
         // back from the screen saver, an app or the TV's own standby: awake again
         asleep = null;
         if (fromApp) rebuild();
-        if (fromApp || view.curtain.to > 0) {
-            view.curtain.set(1);
-            curtain(0, 600, new LinearInterpolator());
-        }
+        curtain.shown(fromApp, 600, new LinearInterpolator());
         if (!inIntro) {
             music.play(R.raw.ps5_home);
             music.resume();
         }
-        main.removeCallbacks(tick);
-        main.post(tick);
     }
 
     @Override
     public void onHidden() {
         shown = false;
-        main.removeCallbacks(tick);
+        curtain.hidden();
         main.removeCallbacks(powerOnLater);
         music.pause();
         if (inIntro) {
@@ -321,6 +301,7 @@ public final class Ps5Theme implements Theme {
 
     @Override
     public void onDestroy() {
+        curtain.destroy();
         main.removeCallbacksAndMessages(null);
         if (view != null) view.release();
         music.release();
@@ -342,14 +323,13 @@ public final class Ps5Theme implements Theme {
         // Select User fades on under home's first moments, then Home Menu takes over
         main.postDelayed(stopBootLater, 1500);
         music.play(R.raw.ps5_home);
-        idle.reset();
+        curtain.touch();
     }
 
     @Override
     public void onScreenOn() {
         if (shown && !inIntro && asleep == null) {
-            view.curtain.set(1);
-            curtain(0, 700, new LinearInterpolator());
+            curtain.lift(700, new LinearInterpolator());
         }
     }
 
@@ -360,21 +340,10 @@ public final class Ps5Theme implements Theme {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) asleep.run();
             return true;
         }
-        if (launching) return true;
-        if (idle.consume(e.getAction() == KeyEvent.ACTION_DOWN, () -> curtain(0, 400, new LinearInterpolator()))) return true;
+        if (curtain.takes(e)) return true;
         return view.key(e);
     }
 
     @Override
     public void onCatalogChanged() { rebuild(); }
-
-    /** The screen saver: the picture dims after a while untouched. */
-    private final Runnable tick = new Runnable() {
-        @Override
-        public void run() {
-            if (!shown) return;
-            if (!inIntro && !launching && asleep == null && idle.tick()) curtain(0.7f, 2000, new LinearInterpolator());
-            main.postDelayed(this, 250);
-        }
-    };
 }

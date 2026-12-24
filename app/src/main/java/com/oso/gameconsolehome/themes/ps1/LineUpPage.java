@@ -103,11 +103,11 @@ final class LineUpPage extends GtPage {
 
     /** The version up to its first space ("29.7.18-21 [8] [PR]" is "29.7.18-21"). */
     static String shortVersion(App a) {
-        int sp = a.version.indexOf(' ');
-        return sp > 0 ? a.version.substring(0, sp) : a.version;
+        int sp = a.facts.version.indexOf(' ');
+        return sp > 0 ? a.facts.version.substring(0, sp) : a.facts.version;
     }
 
     static String sizeMb(App a) {
-        return a.sizeKb > 0 ? String.format(Locale.US, "%,d MB", Math.max(1, a.sizeKb / 1024)) : null;
+        return a.facts.sizeKb > 0 ? String.format(Locale.US, "%,d MB", Math.max(1, a.facts.sizeKb / 1024)) : null;
     }
 }

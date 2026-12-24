@@ -4,6 +4,8 @@ import android.graphics.Bitmap;
 
 import com.oso.gameconsolehome.core.WatchNext;
 
+import java.util.Objects;
+
 /** One tile on a Metro tab or page, placed in that tab's own space (left of its content = 0, tile row top = 0). */
 final class Tile {
     enum Kind {
@@ -51,6 +53,12 @@ final class Tile {
     Tile(Kind kind, String title) {
         this.kind = kind;
         this.title = title;
+    }
+
+    /** The same tile, before and after its pivot or page is built again. */
+    boolean same(Tile o) {
+        if (watchNext != null || o.watchNext != null) return WatchNext.same(watchNext, o.watchNext);
+        return kind == o.kind && Objects.equals(title, o.title) && Objects.equals(name, o.name) && Objects.equals(pkg, o.pkg);
     }
 
     boolean focusable() { return kind == Kind.GREEN || kind == Kind.ART || kind == Kind.SEARCH; }

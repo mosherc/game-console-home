@@ -35,7 +35,7 @@ final class InfoPage extends GtPage {
         WatchNext wn = nav.data().watchNext;
         this.appQueue = wn != null ? wn.forPackage(app.pkg) : java.util.Collections.emptyList();
         special = isSpecial;
-        updated = app.updated > 0 ? new SimpleDateFormat("yyyy/MM/dd", Locale.US).format(new Date(app.updated)) : "";
+        updated = app.facts.updated > 0 ? new SimpleDateFormat("yyyy/MM/dd", Locale.US).format(new Date(app.facts.updated)) : "";
         target(1060, 530, () -> {
             nav.sound(BUY);
             nav.launch(app.intent, app.pkg);

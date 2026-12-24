@@ -3,6 +3,7 @@ package com.oso.gameconsolehome.themes.ps1;
 import android.content.Intent;
 import android.graphics.Bitmap;
 
+import com.oso.gameconsolehome.core.PackageFacts;
 import com.oso.gameconsolehome.core.WatchNext;
 
 import java.util.List;
@@ -18,9 +19,8 @@ final class Ps1Model {
         Bitmap banner, icon;
         Intent intent;
         boolean removable, game;
-        long sizeKb, installed, updated;
-        String version = "";
-        int targetSdk;
+        /** Version, size, dates and target Android, for the Information and Spec screens. */
+        PackageFacts facts = PackageFacts.NONE;
         /** Non-null when this Garage tile is a Watch Next shortcut. */
         WatchNext.Item watchNext;
 

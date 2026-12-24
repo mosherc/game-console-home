@@ -61,8 +61,8 @@ final class MachinePage implements Page {
         px.text("Class", 135, 668, 15, 1.2f, Color.rgb(150, 150, 150), Color.rgb(20, 20, 20), Paint.Align.LEFT);
         char cls = nav.data().history.recencyClass(a.pkg, System.currentTimeMillis());
         px.text(String.valueOf(cls), 276, 668, 20, 1.2f, Color.rgb(236, 236, 236), Color.rgb(20, 20, 20), Paint.Align.LEFT);
-        if (!a.version.isEmpty()) {
-            String v = a.version.length() > 9 ? a.version.substring(0, 9) : a.version;
+        if (!a.facts.version.isEmpty()) {
+            String v = a.facts.version.length() > 9 ? a.facts.version.substring(0, 9) : a.facts.version;
             px.text(v, 537, 668, 16, 1.2f, Color.rgb(236, 236, 236), Color.rgb(20, 20, 20), Paint.Align.LEFT);
         }
         // the drivetrain box: its kind

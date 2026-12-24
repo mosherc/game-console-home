@@ -19,7 +19,6 @@ import com.oso.gameconsolehome.BrowserActivity;
 import com.oso.gameconsolehome.R;
 import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.Catalog;
-import com.oso.gameconsolehome.core.Idle;
 import com.oso.gameconsolehome.core.IntroVideo;
 import com.oso.gameconsolehome.core.RecentApps;
 import com.oso.gameconsolehome.core.Sfx;
@@ -28,14 +27,14 @@ import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.avatar.AvatarView;
 import com.oso.gameconsolehome.core.AppHistory;
+import com.oso.gameconsolehome.core.Curtain;
 import com.oso.gameconsolehome.xbox.Gamer;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Xbox 360, the December 2011 dashboard ("Metro"), with the 2012 pivots: bing, home, social, tv, video,
@@ -74,9 +73,12 @@ public final class MetroTheme implements Theme {
     private int pageLeft, pageRight, notifySound, guideOpen, guideClose;
     private MetroGuide guide;
     private AvatarView avatar;
-    private final Idle idle = new Idle(10 * 60_000);
+    private Curtain curtain;
+    private Shelves shelves;
+    /** Builds the page that was opened last. */
+    private Supplier<MetroTab> openPage;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private boolean shown, introRunning, launching;
+    private boolean shown, introRunning;
 
     @Override public String id() { return ID; }
 
@@ -121,29 +123,36 @@ public final class MetroTheme implements Theme {
         guide = new MetroGuide(ctx, guideActions(), view, view.regular());
         root.addView(guide, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         intro = new IntroVideo(ctx, root, BOOT_VIDEO, VIDEO_TIMEOUT_MS, DISSOLVE_MS);
+        curtain = new Curtain(host, view, view.curtain, 320, 250, () -> introRunning);
         rebuild();
         return root;
     }
 
     // ---------------------------------------------------------------- pivots
 
+    /** The apps and inputs by kind, as the tiles that open them. */
+    private static final class Shelves {
+        final List<Tile> video = new ArrayList<>(), games = new ArrayList<>(), music = new ArrayList<>(),
+                apps = new ArrayList<>(), inputs = new ArrayList<>();
+    }
+
     private void rebuild() {
         Catalog cat = host.catalog();
-        List<Tile> video = new ArrayList<>(), games = new ArrayList<>(), music = new ArrayList<>(), apps = new ArrayList<>();
+        Shelves s = new Shelves();
         for (Catalog.App a : cat.apps) {
             if (host.hiddenApps().contains(a.pkg)) continue;
             switch (a.kind) {
-                case GAME: games.add(appTile(a)); break;
-                case VIDEO: video.add(appTile(a)); break;
-                case MUSIC: music.add(appTile(a)); break;
-                default: apps.add(appTile(a)); break;
+                case GAME: s.games.add(appTile(a)); break;
+                case VIDEO: s.video.add(appTile(a)); break;
+                case MUSIC: s.music.add(appTile(a)); break;
+                default: s.apps.add(appTile(a)); break;
             }
         }
-        List<Tile> inputs = new ArrayList<>();
         for (Catalog.Input in : cat.inputs) {
             Tile t = green(in.title, in.game ? "controller" : "video", () -> launch(in.intent, null, null));
-            (in.game ? games : inputs).add(t);
+            (in.game ? s.games : s.inputs).add(t);
         }
+        shelves = s;
         List<MetroTab> tabs = new ArrayList<>();
         tabs.add(bing());
         tabs.add(home(cat));
@@ -152,55 +161,58 @@ public final class MetroTheme implements Theme {
             tabs.add(upNextTab(cat, wn));
         }
         tabs.add(social());
-        tabs.add(tv(cat, inputs));
-        tabs.add(videoTab(cat, video, wn));
-        tabs.add(gamesTab(games));
-        tabs.add(media("music", "My Music Apps", "music", "Music\nMarketplace", music));
-        tabs.add(appsTab(apps));
+        tabs.add(tv(cat, s.inputs));
+        tabs.add(videoTab(cat, s.video, wn));
+        tabs.add(gamesTab(s.games));
+        tabs.add(media("music", "My Music Apps", "music", "Music\nMarketplace", () -> shelves.music));
+        tabs.add(appsTab(s.apps));
         tabs.add(settings(cat));
-        view.setTabs(tabs, "home");
+        MetroTab page = view.onPage() ? openPage.get() : null;
+        view.setTabs(tabs, "home", page == null || page.tiles.isEmpty() ? null : page);
     }
 
     private MetroTab upNextTab(Catalog cat, WatchNext wn) {
         MetroTab t = new MetroTab("upnext", "up next");
-        List<WatchNext.Item> queue = wn.all();
-        List<Tile> allTiles = new ArrayList<>();
-        for (WatchNext.Item item : queue) allTiles.add(watchNextTile(item, cat));
+        List<Tile> allTiles = watchNextTiles(wn.all());
         List<Tile> tiles = new ArrayList<>();
-        tiles.add(green("All Up Next", "video", () -> view.openPage(page("up next", allTiles))));
-        tiles.add(green("By App", "myapps", () -> openWatchNextByApp(cat, wn)));
+        tiles.add(green("All Up Next", "video", () -> open("up next", () -> watchNextTiles(wn.all()))));
+        tiles.add(green("By App", "myapps", this::openWatchNextByApp));
         tiles.addAll(allTiles.subList(0, Math.min(3, allTiles.size())));
         place(t, tiles, MEDIA);
         return t;
     }
 
-    private void openWatchNextByApp(Catalog cat, WatchNext wn) {
-        Map<String, List<WatchNext.Item>> grouped = new LinkedHashMap<>();
-        for (Catalog.App a : cat.apps) {
-            if (host.hiddenApps().contains(a.pkg)) continue;
-            List<WatchNext.Item> q = wn.forPackage(a.pkg);
-            if (!q.isEmpty()) grouped.put(a.pkg, q);
+    private void openWatchNextByApp() {
+        if (watchNextAppTiles().isEmpty()) notice("No per-app queues", "available right now.");
+        else open("up next by app", this::watchNextAppTiles);
+    }
+
+    /** The apps with something to watch; each opens its own shows. */
+    private List<Tile> watchNextAppTiles() {
+        WatchNext wn = host.watchNext();
+        List<Tile> l = new ArrayList<>();
+        for (Catalog.App a : host.catalog().apps) {
+            int shows = wn.forPackage(a.pkg).size();
+            if (shows == 0 || host.hiddenApps().contains(a.pkg)) continue;
+            Tile t = new Tile(Tile.Kind.ART, a.label);
+            t.art = a.banner != null ? a.banner : a.icon;
+            t.badge = shows + " UP NEXT";
+            t.action = () -> open(a.label.toLowerCase(java.util.Locale.ROOT) + " up next", () -> watchNextTiles(wn.forPackage(a.pkg)));
+            l.add(t);
         }
-        List<Tile> appTiles = new ArrayList<>();
-        for (Map.Entry<String, List<WatchNext.Item>> e : grouped.entrySet()) {
-            Catalog.App a = cat.app(e.getKey());
-            String label = a != null ? a.label : e.getKey();
-            List<Tile> showTiles = new ArrayList<>();
-            for (WatchNext.Item item : e.getValue()) showTiles.add(watchNextTile(item, cat));
-            Tile at = new Tile(Tile.Kind.ART, label);
-            if (a != null) at.art = a.banner != null ? a.banner : a.icon;
-            at.badge = showTiles.size() + " UP NEXT";
-            at.action = () -> view.openPage(page(label.toLowerCase(java.util.Locale.ROOT) + " up next", showTiles));
-            appTiles.add(at);
-        }
-        if (appTiles.isEmpty()) notice("No per-app queues", "available right now.");
-        else view.openPage(page("up next by app", appTiles));
+        return l;
+    }
+
+    private List<Tile> watchNextTiles(List<WatchNext.Item> shows) {
+        List<Tile> l = new ArrayList<>();
+        for (WatchNext.Item item : shows) l.add(watchNextTile(item, host.catalog()));
+        return l;
     }
 
     private MetroTab videoTab(Catalog cat, List<Tile> videoApps, WatchNext wn) {
         MetroTab t = new MetroTab("video", "video");
         List<Tile> tiles = new ArrayList<>();
-        tiles.add(green("My Video Apps", "video", () -> view.openPage(page("my video apps", videoApps))));
+        tiles.add(green("My Video Apps", "video", () -> open("my video apps", () -> shelves.video)));
         tiles.add(green("Video\nMarketplace", "bag", this::openStore));
         if (wn != null && !wn.isEmpty()) {
             // a live tile for the first of them
@@ -245,7 +257,7 @@ public final class MetroTheme implements Theme {
                 : () -> notice("There's no disc in the tray.", "Play something to put it here.")));
         tiles.add(green("My Pins", "pin", () -> notice("You haven't pinned", "anything yet.")));
         List<Tile> recent = recentTiles(cat);
-        tiles.add(green("Recent", "recent", () -> view.openPage(page("recent", recent))));
+        tiles.add(green("Recent", "recent", () -> open("recent", () -> recentTiles(host.catalog()))));
         WatchNext wn = host.watchNext();
         if (wn != null && !wn.isEmpty()) {
             // a live tile for the first of them, with the recent apps beside it
@@ -274,17 +286,18 @@ public final class MetroTheme implements Theme {
         MetroTab t = new MetroTab("tv", "tv");
         List<Tile> tiles = new ArrayList<>();
         if (cat.liveTv != null) tiles.add(green("Live TV", "video", () -> launch(cat.liveTv, cat.liveTvFallbackPkg, null)));
-        tiles.add(green("TV Inputs", "myapps", () -> view.openPage(page("tv inputs", inputs))));
+        tiles.add(green("TV Inputs", "myapps", () -> open("tv inputs", () -> shelves.inputs)));
         tiles.addAll(inputs);
         place(t, tiles, MEDIA);
         return t;
     }
 
     /** A pivot of apps: the "My" tile with all of them, the store, then the first three. */
-    private MetroTab media(String id, String mine, String icon, String store, List<Tile> items) {
+    private MetroTab media(String id, String mine, String icon, String store, Supplier<List<Tile>> all) {
+        List<Tile> items = all.get();
         MetroTab t = new MetroTab(id, id);
         List<Tile> tiles = new ArrayList<>();
-        tiles.add(green(mine, icon, () -> view.openPage(page(mine.toLowerCase(java.util.Locale.ROOT), items))));
+        tiles.add(green(mine, icon, () -> open(mine.toLowerCase(java.util.Locale.ROOT), all)));
         tiles.add(green(store, "bag", this::openStore));
         tiles.addAll(items.subList(0, Math.min(3, items.size())));
         place(t, tiles, MEDIA);
@@ -298,7 +311,7 @@ public final class MetroTheme implements Theme {
     private MetroTab gamesTab(List<Tile> games) {
         MetroTab t = new MetroTab("games", "games");
         List<Tile> tiles = new ArrayList<>();
-        tiles.add(green("My Games", "controller", () -> openMyGames(games)));
+        tiles.add(green("My Games", "controller", this::openMyGames));
         tiles.add(green("Game\nMarketplace", "bag", this::openStore));
         List<Tile> recent = gameTiles();
         tiles.addAll((recent.isEmpty() ? games : recent).subList(0, Math.min(3, (recent.isEmpty() ? games : recent).size())));
@@ -307,16 +320,17 @@ public final class MetroTheme implements Theme {
     }
 
     /** My Games: a shelf of cases, the games on this TV first, then the Xbox 360 games played, by title. */
-    private void openMyGames(List<Tile> games) {
-        List<Tile> all = new ArrayList<>(games);
+    private void openMyGames() {
+        if (myGames().isEmpty()) notice("There are no games", "on this TV yet.");
+        else open(() -> shelf("My Games", myGames()));
+    }
+
+    private List<Tile> myGames() {
+        List<Tile> all = new ArrayList<>(shelves.games);
         List<Tile> real = gameTiles();
         real.sort((x, y) -> x.name.compareToIgnoreCase(y.name));
         all.addAll(real);
-        if (all.isEmpty()) {
-            notice("There are no games", "on this TV yet.");
-            return;
-        }
-        view.openPage(shelf("My Games", all));
+        return all;
     }
 
     private static MetroTab shelf(String title, List<Tile> tiles) {
@@ -328,7 +342,7 @@ public final class MetroTheme implements Theme {
     private MetroTab appsTab(List<Tile> items) {
         MetroTab t = new MetroTab("apps", "apps");
         List<Tile> tiles = new ArrayList<>();
-        tiles.add(green("My Apps", "myapps", () -> view.openPage(page("my apps", items))));
+        tiles.add(green("My Apps", "myapps", () -> open("my apps", () -> shelves.apps)));
         tiles.add(green("Apps\nMarketplace", "bag", this::openStore));
         tiles.addAll(items.subList(0, Math.min(5, items.size())));
         place(t, tiles, APPS);
@@ -338,8 +352,8 @@ public final class MetroTheme implements Theme {
     private MetroTab settings(Catalog cat) {
         MetroTab t = new MetroTab("settings", "settings");
         float s = ROW, x = s + G;
-        t.add(green("System", "system", () -> view.openPage(page("system", systemTiles(cat)))).at(0, 0, s, s));
-        t.add(green("Preferences", "preferences", () -> view.openPage(page("preferences", preferenceTiles()))).at(x, 0, s, s));
+        t.add(green("System", "system", () -> open("system", () -> systemTiles(host.catalog()))).at(0, 0, s, s));
+        t.add(green("Preferences", "preferences", () -> open("preferences", this::preferenceTiles)).at(x, 0, s, s));
         t.add(green("Profile", "account", this::noLive).at(2 * x, 0, s, s));
         t.add(green("Kinect", "kinect", () -> notice("No Kinect sensor", "is connected.")).at(3 * x, 0, s, s));
         Tile account = t.add(green("Account", "account", this::noLive).at(0, x, s, s));
@@ -382,7 +396,7 @@ public final class MetroTheme implements Theme {
             l.add(t);
         }
         l.add(green("App Sort\n(" + host.appSort().label + ")", "preferences",
-                () -> view.openPage(page("app sort", sortTiles()))));
+                () -> open("app sort", this::sortTiles)));
         int n = host.hiddenApps().count();
         l.add(green("Hidden Apps\n(" + (n == 0 ? "none" : String.valueOf(n)) + ")", "privacy", () -> {
             if (host.hiddenApps().count() == 0) {
@@ -418,6 +432,14 @@ public final class MetroTheme implements Theme {
             t.add(tiles.get(i).at(s[0], s[1], s[2], s[3]));
         }
     }
+
+    /** Opens a page, keeping how it's built so it can stay open when what it shows changes. */
+    private void open(Supplier<MetroTab> page) {
+        openPage = page;
+        view.openPage(page.get());
+    }
+
+    private void open(String title, Supplier<List<Tile>> tiles) { open(() -> page(title, tiles.get())); }
 
     private static MetroTab page(String title, List<Tile> tiles) {
         MetroTab p = new MetroTab(title, title);
@@ -491,6 +513,11 @@ public final class MetroTheme implements Theme {
 
     /** The real friends, those online first; Xbox LIVE's answer until a profile has been fetched. */
     private void openFriends() {
+        if (Gamer.friends().isEmpty()) noLive();
+        else open("friends", this::friendTiles);
+    }
+
+    private List<Tile> friendTiles() {
         List<Tile> l = new ArrayList<>();
         for (Gamer.Friend f : Gamer.friends()) {
             Tile t = new Tile(Tile.Kind.ART, f.tag);
@@ -498,8 +525,7 @@ public final class MetroTheme implements Theme {
             t.action = () -> notice(f.tag, f.presence);
             l.add(t);
         }
-        if (l.isEmpty()) noLive();
-        else view.openPage(page("friends", l));
+        return l;
     }
 
     /** The Xbox 360 games played, the most recent first, by their box art. */
@@ -522,13 +548,15 @@ public final class MetroTheme implements Theme {
     /** Menu (or holding A) on an app: per-app Up Next tiles + Information, Delete, Hide. */
     private void options(Tile app) {
         String title = app.title != null ? app.title : appLabel(app.pkg);
+        sfx.select();
+        open(title.toLowerCase(java.util.Locale.ROOT), () -> optionTiles(app, title));
+    }
+
+    /** Empty once the app is hidden or gone. */
+    private List<Tile> optionTiles(Tile app, String title) {
         List<Tile> l = new ArrayList<>();
-        WatchNext wn = host.watchNext();
-        if (wn != null && app.pkg != null) {
-            for (WatchNext.Item item : wn.forPackage(app.pkg)) {
-                l.add(watchNextTile(item, host.catalog()));
-            }
-        }
+        if (host.catalog().app(app.pkg) == null || host.hiddenApps().contains(app.pkg)) return l;
+        l.addAll(watchNextTiles(host.watchNext().forPackage(app.pkg)));
         for (String choice : AppActions.choices(app.removable)) {
             l.add(green(choice, null, () -> {
                 view.closePage(false);
@@ -539,8 +567,7 @@ public final class MetroTheme implements Theme {
                 });
             }));
         }
-        sfx.select();
-        view.openPage(page(title.toLowerCase(java.util.Locale.ROOT), l));
+        return l;
     }
 
     private String appLabel(String pkg) {
@@ -550,21 +577,9 @@ public final class MetroTheme implements Theme {
 
     /** Fade to black, then start it; apps go to Recent and the tray. */
     private void launch(Intent i, String fallbackPkg, String pkg) {
-        if (launching || i == null) return;
-        launching = true;
+        if (curtain.launching()) return;
         if (pkg != null) recent.remember(pkg);
-        view.curtain.to(1, 320, Tween.EASE);
-        view.invalidate();
-        main.postDelayed(() -> {
-            launching = false;
-            if (!host.launch(i, fallbackPkg)) {
-                view.curtain.to(0, 250, new LinearInterpolator());
-                view.invalidate();
-                notice("This can't be opened.", null);
-            } else if (pkg != null) {
-                view.post(this::rebuild);
-            }
-        }, 340);
+        curtain.launch(i, fallbackPkg, () -> notice("This can't be opened.", null));
     }
 
     // ---------------------------------------------------------------- lifecycle
@@ -572,21 +587,15 @@ public final class MetroTheme implements Theme {
     @Override
     public void onShown(boolean fromApp) {
         shown = true;
-        idle.reset();
-        if (fromApp || view.curtain.to > 0) {
-            view.curtain.set(1);
-            view.curtain.to(0, 450, Tween.EASE);
-        }
+        curtain.shown(fromApp, 450, Tween.EASE);
         if (!fromApp) view.closePage(false);
         view.invalidate();
-        main.removeCallbacks(tick);
-        main.post(tick);
     }
 
     @Override
     public void onHidden() {
         shown = false;
-        main.removeCallbacks(tick);
+        curtain.hidden();
         if (introRunning) {
             intro.stop();
             introRunning = false;
@@ -596,6 +605,7 @@ public final class MetroTheme implements Theme {
 
     @Override
     public void onDestroy() {
+        curtain.destroy();
         main.removeCallbacksAndMessages(null);
         intro.stop();
         sfx.release();
@@ -604,9 +614,7 @@ public final class MetroTheme implements Theme {
     @Override
     public void onScreenOn() {
         if (shown && !introRunning) {
-            view.curtain.set(1);
-            view.curtain.to(0, 700, new LinearInterpolator());
-            view.invalidate();
+            curtain.lift(700, new LinearInterpolator());
         }
     }
 
@@ -616,17 +624,14 @@ public final class MetroTheme implements Theme {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) intro.skip();
             return true;
         }
-        if (launching) return true;
+        if (curtain.launching()) return true;
         if (guide.isOpen()) return guide.key(e);
         int k = e.getKeyCode();
         if (k == KeyEvent.KEYCODE_BUTTON_MODE || k == KeyEvent.KEYCODE_GUIDE || k == KeyEvent.KEYCODE_PROG_YELLOW) {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) openGuide();
             return true;
         }
-        if (idle.consume(e.getAction() == KeyEvent.ACTION_DOWN, () -> {
-            view.curtain.to(0, 400, new LinearInterpolator());
-            view.invalidate();
-        })) return true;
+        if (curtain.takes(e)) return true;
         return view.key(e);
     }
 
@@ -636,8 +641,8 @@ public final class MetroTheme implements Theme {
     // ---------------------------------------------------------------- the guide
 
     private void openGuide() {
-        idle.reset();
-        view.curtain.to(0, 200, new LinearInterpolator());
+        curtain.touch();
+        curtain.to(0, 200, new LinearInterpolator());
         sfx.play(guideOpen);
         guide.open();
     }
@@ -662,14 +667,13 @@ public final class MetroTheme implements Theme {
         Catalog cat = host.catalog();
         switch (row) {
             case "Achievements": {
-                List<Tile> games = gameTiles();
-                if (games.isEmpty()) {
+                if (gameTiles().isEmpty()) {
                     noLive();
                     break;
                 }
                 guide.close();
                 view.showTab("games");
-                view.openPage(shelf("Achievements", games));
+                open(() -> shelf("Achievements", gameTiles()));
                 break;
             }
             case "Xbox Home":
@@ -686,7 +690,7 @@ public final class MetroTheme implements Theme {
             case "Recently Played":
                 guide.close();
                 view.showTab("home");
-                view.openPage(page("recent", recentTiles(cat)));
+                open("recent", () -> recentTiles(host.catalog()));
                 break;
             case "My Games & Apps":
                 guide.close();
@@ -703,12 +707,12 @@ public final class MetroTheme implements Theme {
             case "Preferences":
                 guide.close();
                 view.showTab("settings");
-                view.openPage(page("preferences", preferenceTiles()));
+                open("preferences", this::preferenceTiles);
                 break;
             case "System Settings":
                 guide.close();
                 view.showTab("settings");
-                view.openPage(page("system", systemTiles(cat)));
+                open("system", () -> systemTiles(host.catalog()));
                 break;
             case "Picture Viewer": case "Windows Media Center":
                 notice(row + " isn't", "available on this TV.");
@@ -735,19 +739,6 @@ public final class MetroTheme implements Theme {
         notice(line1, line2);
     }
 
-    /** The screen saver. */
-    private final Runnable tick = new Runnable() {
-        @Override
-        public void run() {
-            if (!shown) return;
-            if (!introRunning && !launching && idle.tick()) {
-                view.curtain.to(0.7f, 2000, new LinearInterpolator());
-                view.invalidate();
-            }
-            main.postDelayed(this, 250);
-        }
-    };
-
     /** The startup video, then the dashboard fades up on home and the gamer signs in. Any key skips it. */
     @Override
     public void playIntro() {
@@ -764,7 +755,7 @@ public final class MetroTheme implements Theme {
                 view.invalidate();
                 main.postDelayed(() -> {
                     introRunning = false;
-                    idle.reset();
+                    curtain.touch();
                 }, 600);
                 main.postDelayed(() -> {
                     if (shown) view.notify(Gamer.tag(), "signed in", true);

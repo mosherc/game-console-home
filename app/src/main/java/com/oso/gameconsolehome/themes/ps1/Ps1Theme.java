@@ -2,12 +2,8 @@ package com.oso.gameconsolehome.themes.ps1;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Environment;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.StatFs;
 import android.view.KeyEvent;
 import android.view.View;
@@ -18,17 +14,16 @@ import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.AppHistory;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.Crt;
-import com.oso.gameconsolehome.core.Idle;
+import com.oso.gameconsolehome.core.Curtain;
 import com.oso.gameconsolehome.core.Music;
+import com.oso.gameconsolehome.core.PackageFacts;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
-import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.themes.ps1.Ps1Model.App;
 
 import android.provider.Settings;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -50,9 +45,8 @@ public final class Ps1Theme implements Theme {
     private LaunchHistory history;
     private final Ps1Data data = new Ps1Data();
     private final int[] sounds = new int[7];
-    private final Idle idle = new Idle(10 * 60_000);
-    private final Handler main = new Handler(Looper.getMainLooper());
-    private boolean shown, inIntro, launching;
+    private Curtain curtain;
+    private boolean shown, inIntro;
 
     @Override public String id() { return ID; }
 
@@ -88,6 +82,7 @@ public final class Ps1Theme implements Theme {
             @Override public void act(String verb, App app) { AppActions.run(verb, app.pkg, app.label, host, feedback); }
         }, data);
         view.setRoot(new TitlePage(view, this::chose));
+        curtain = new Curtain(host, view, view.curtain, 450, 300, () -> inIntro);
         rebuild();
         crt = new Crt(c, view, Ps1View.GAME_ROWS);
         crt.setScanlines(options.scanlines());
@@ -309,7 +304,7 @@ public final class Ps1Theme implements Theme {
             app.icon = a.icon;
             app.intent = a.intent;
             app.removable = a.removable;
-            details(pm, app);
+            app.facts = PackageFacts.of(pm, a.pkg);
             data.apps.add(app);
         }
         data.makers.clear();
@@ -330,25 +325,6 @@ public final class Ps1Theme implements Theme {
             case VIDEO: return "VIDEO";
             case MUSIC: return "MUSIC";
             default: return "APP";
-        }
-    }
-
-    /** Version, size, dates and target Android, for the Information and Spec screens. */
-    private static void details(PackageManager pm, App app) {
-        try {
-            PackageInfo info = pm.getPackageInfo(Catalog.realPackage(app.pkg), 0);
-            app.version = info.versionName != null ? info.versionName : "";
-            app.installed = info.firstInstallTime;
-            app.updated = info.lastUpdateTime;
-            ApplicationInfo ai = info.applicationInfo;
-            if (ai != null) {
-                app.targetSdk = ai.targetSdkVersion;
-                long bytes = ai.sourceDir != null ? new File(ai.sourceDir).length() : 0;
-                if (ai.splitSourceDirs != null) for (String split : ai.splitSourceDirs) bytes += new File(split).length();
-                app.sizeKb = bytes / 1024;
-            }
-        } catch (PackageManager.NameNotFoundException e) {
-            app.version = "";
         }
     }
 
@@ -374,16 +350,7 @@ public final class Ps1Theme implements Theme {
 
     /** The screen goes to black, then it starts. */
     private void launch(Intent i, String pkg) {
-        if (launching || i == null) return;
-        launching = true;
-        view.curtain.to(1, 450, Tween.EASE);
-        main.postDelayed(() -> {
-            launching = false;
-            if (!host.launch(i, pkg)) {
-                view.curtain.to(0, 300, new LinearInterpolator());
-                host.toast("This can't be opened.");
-            }
-        }, 480);
+        curtain.launch(i, pkg, () -> host.toast("This can't be opened."));
     }
 
     // ---------------------------------------------------------------- lifecycle
@@ -391,21 +358,15 @@ public final class Ps1Theme implements Theme {
     @Override
     public void onShown(boolean fromApp) {
         shown = true;
-        idle.reset();
-        if (fromApp || view.curtain.to > 0) {
-            view.curtain.set(1);
-            view.curtain.to(0, 600, new LinearInterpolator());
-        }
+        curtain.shown(fromApp, 600, new LinearInterpolator());
         if (fromApp) rebuild();
         if (!inIntro) music.resume();
-        main.removeCallbacks(tick);
-        main.post(tick);
     }
 
     @Override
     public void onHidden() {
         shown = false;
-        main.removeCallbacks(tick);
+        curtain.hidden();
         music.pause();
         if (inIntro) {
             sfx.stopBoot();
@@ -415,7 +376,7 @@ public final class Ps1Theme implements Theme {
 
     @Override
     public void onDestroy() {
-        main.removeCallbacksAndMessages(null);
+        curtain.destroy();
         music.release();
         sfx.release();
     }
@@ -431,35 +392,23 @@ public final class Ps1Theme implements Theme {
     private void endIntro() {
         inIntro = false;
         sfx.stopBoot();
-        idle.reset();
+        curtain.touch();
     }
 
     @Override
     public void onScreenOn() {
         if (shown && !inIntro) {
-            view.curtain.set(1);
-            view.curtain.to(0, 700, new LinearInterpolator());
+            curtain.lift(700, new LinearInterpolator());
         }
     }
 
     @Override
     public boolean dispatchKey(KeyEvent e) {
         if (inIntro) return view.key(e);
-        if (launching) return true;
-        if (idle.consume(e.getAction() == KeyEvent.ACTION_DOWN, () -> view.curtain.to(0, 400, new LinearInterpolator()))) return true;
+        if (curtain.takes(e)) return true;
         return view.key(e);
     }
 
     @Override
     public void onCatalogChanged() { rebuild(); }
-
-    /** The screen saver: the picture dims after a while untouched. */
-    private final Runnable tick = new Runnable() {
-        @Override
-        public void run() {
-            if (!shown) return;
-            if (!inIntro && !launching && idle.tick()) view.curtain.to(0.7f, 2000, new LinearInterpolator());
-            main.postDelayed(this, 250);
-        }
-    };
 }

@@ -143,24 +143,29 @@ final class MetroView extends View {
 
     // ---------------------------------------------------------------- model
 
-    void setTabs(List<MetroTab> list, String startId) {
+    /** Replaces the pivots, and the open page with itself built again (null closes it). */
+    void setTabs(List<MetroTab> list, String startId, MetroTab newPage) {
         String was = tabs.isEmpty() ? null : tabs.get(current).id;
-        Map<String, Integer> focus = new HashMap<>();
-        for (MetroTab t : tabs) focus.put(t.id, t.focus);
-        for (MetroTab t : list) {
-            Integer f = focus.get(t.id);
-            if (f != null && f < t.tiles.size() && t.tiles.get(f).focusable()) t.focus = f;
-        }
+        for (MetroTab t : list) for (MetroTab old : tabs) if (old.id.equals(t.id)) t.keepFocus(old);
         tabs = list;
         String want = was != null ? was : startId;
         current = 0;
         for (int i = 0; i < list.size(); i++) if (list.get(i).id.equals(want)) current = i;
         layoutStrip();
         camera.set(cameraFor(current));
-        page = null;
-        deep.set(0);
+        if (page != null && newPage != null) {
+            newPage.keepFocus(page);
+            newPage.scroll = page.scroll;
+            layOut(newPage);
+            page = newPage;
+        } else {
+            page = null;
+            deep.set(0);
+        }
         invalidate();
     }
+
+    boolean onPage() { return page != null; }
 
     private void layoutStrip() {
         float x = 0;
@@ -189,6 +194,16 @@ final class MetroView extends View {
     }
 
     void openPage(MetroTab p) {
+        layOut(p);
+        if (p.focus < 0) p.focus = 0;
+        p.scroll = 0;
+        pageScroll.set(0);
+        page = p;
+        deep.to(1, 320, Tween.EASE);
+        invalidate();
+    }
+
+    private static void layOut(MetroTab p) {
         if (p.shelf) {
             // one row of cases, side by side
             for (int i = 0; i < p.tiles.size(); i++) p.tiles.get(i).at(i * (CASE_W + CASE_GAP), 0, CASE_W, CASE_H);
@@ -201,14 +216,7 @@ final class MetroView extends View {
             t.at(left + col * (PAGE_W + GAP), row * (ROW + GAP), PAGE_W, ROW);
             n++;
         }
-        if (p.focus < 0) p.focus = 0;
-        p.scroll = 0;
-        pageScroll.set(0);
-        page = p;
-        deep.to(1, 320, Tween.EASE);
-        invalidate();
     }
-
 
     void closePage(boolean sound) {
         if (page == null) return;

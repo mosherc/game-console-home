@@ -22,8 +22,8 @@ import com.oso.gameconsolehome.R;
 import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.AppHistory;
 import com.oso.gameconsolehome.core.Catalog;
+import com.oso.gameconsolehome.core.Curtain;
 import com.oso.gameconsolehome.core.HoverMusic;
-import com.oso.gameconsolehome.core.Idle;
 import com.oso.gameconsolehome.core.IntroVideo;
 import com.oso.gameconsolehome.core.Sfx;
 import com.oso.gameconsolehome.core.Theme;
@@ -88,12 +88,12 @@ public final class BladesTheme implements Theme {
     private BladesView view;
     private Sfx sfx;
     private HoverMusic music;
-    private final Idle idle = new Idle(10 * 60_000);
+    private Curtain curtain;
     private final Handler main = new Handler(Looper.getMainLooper());
     private int[] switchSounds;
     private int land, openSound, closeSound, notifySound, guideOpen, guideClose;
     private BladesGuide guide;
-    private boolean shown, introRunning, launching;
+    private boolean shown, introRunning;
 
     private IntroVideo intro;
 
@@ -142,10 +142,11 @@ public final class BladesTheme implements Theme {
             @Override public Blade.Row onOptions(Blade.Row row) { return optionsFor(row); }
         });
         root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        guide = new BladesGuide(ctx, guideActions(), view.typeface);
+        guide = new BladesGuide(ctx, guideActions(), view.typeface, view.notices);
         root.addView(guide, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         guideOpen = sfx.load(R.raw.blades_guide_open);
         guideClose = sfx.load(R.raw.blades_guide_close);
+        curtain = new Curtain(host, view, view.curtain, 320, 250, () -> introRunning);
         rebuild();
         return root;
     }
@@ -486,7 +487,10 @@ public final class BladesTheme implements Theme {
     private void noLive() { notice("Xbox LIVE isn't", "available on this TV."); }
 
     /** An Xbox 360-style notification at the bottom of the screen. */
-    private void notice(String line1, String line2) { view.notify(line1, line2, false); }
+    private void notice(String line1, String line2) {
+        view.notify(line1, line2, false);
+        guide.invalidate();
+    }
 
     /** X (Menu on a remote, or holding A) on an app: Resume queued shows, Information, Delete, Hide. */
     private Blade.Row optionsFor(Blade.Row r) {
@@ -518,19 +522,9 @@ public final class BladesTheme implements Theme {
 
     /** Fade to black, then start it. */
     private void launch(Intent i, String fallbackPkg) {
-        if (launching) return;
-        launching = true;
+        if (curtain.launching()) return;
         music.stop(false);
-        view.curtain.to(1, 320, Tween.EASE);
-        view.invalidate();
-        main.postDelayed(() -> {
-            launching = false;
-            if (!host.launch(i, fallbackPkg)) {
-                view.curtain.to(0, 250, new LinearInterpolator());
-                view.invalidate();
-                notice("This can't be opened.", null);
-            }
-        }, 340);
+        curtain.launch(i, fallbackPkg, () -> notice("This can't be opened.", null));
     }
 
     // ---------------------------------------------------------------- lifecycle
@@ -538,11 +532,7 @@ public final class BladesTheme implements Theme {
     @Override
     public void onShown(boolean fromApp) {
         shown = true;
-        idle.reset();
-        if (fromApp || view.curtain.to > 0) {
-            view.curtain.set(1);
-            view.curtain.to(0, 450, Tween.EASE);
-        }
+        curtain.shown(fromApp, 450, Tween.EASE);
         if (!fromApp) view.reset();
         view.invalidate();
         main.removeCallbacks(tick);
@@ -552,6 +542,7 @@ public final class BladesTheme implements Theme {
     @Override
     public void onHidden() {
         shown = false;
+        curtain.hidden();
         main.removeCallbacks(tick);
         music.stop(true);
         if (introRunning) {
@@ -565,6 +556,7 @@ public final class BladesTheme implements Theme {
 
     @Override
     public void onDestroy() {
+        curtain.destroy();
         main.removeCallbacksAndMessages(null);
         intro.stop();
         sfx.release();
@@ -574,9 +566,7 @@ public final class BladesTheme implements Theme {
     @Override
     public void onScreenOn() {
         if (shown && !introRunning) {
-            view.curtain.set(1);
-            view.curtain.to(0, 700, new LinearInterpolator());
-            view.invalidate();
+            curtain.lift(700, new LinearInterpolator());
         }
     }
 
@@ -586,17 +576,14 @@ public final class BladesTheme implements Theme {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) intro.skip();
             return true;
         }
-        if (launching) return true;
+        if (curtain.launching()) return true;
         if (guide.isOpen()) return guide.key(e);
         int k = e.getKeyCode();
         if (k == KeyEvent.KEYCODE_BUTTON_MODE || k == KeyEvent.KEYCODE_GUIDE || k == KeyEvent.KEYCODE_PROG_YELLOW) {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) openGuide();
             return true;
         }
-        if (idle.consume(e.getAction() == KeyEvent.ACTION_DOWN, () -> {
-            view.curtain.to(0, 400, new LinearInterpolator());
-            view.invalidate();
-        })) return true;
+        if (curtain.takes(e)) return true;
         return view.key(e);
     }
 
@@ -606,8 +593,8 @@ public final class BladesTheme implements Theme {
     // ---------------------------------------------------------------- the guide
 
     private void openGuide() {
-        idle.reset();
-        view.curtain.to(0, 200, new LinearInterpolator());
+        curtain.touch();
+        curtain.to(0, 200, new LinearInterpolator());
         music.stop(false);
         sfx.play(guideOpen);
         guide.open();
@@ -753,6 +740,11 @@ public final class BladesTheme implements Theme {
                 }
             }
 
+            @Override public void switchProfile() {
+                sfx.select();
+                notice("There's only one profile", "on this TV.");
+            }
+
             @Override public void selectMusic() {
                 sfx.select();
                 for (Catalog.App a : host.catalog().apps) {
@@ -780,12 +772,8 @@ public final class BladesTheme implements Theme {
         @Override
         public void run() {
             if (!shown) return;
-            Blade.Row f = introRunning || launching || idle.dimmed() || guide.isOpen() ? null : view.focused();
+            Blade.Row f = introRunning || curtain.launching() || curtain.dimmed() || guide.isOpen() ? null : view.focused();
             music.follow(f, f != null ? f.music : null);
-            if (!introRunning && !launching && idle.tick()) {
-                view.curtain.to(0.7f, 2000, new LinearInterpolator());
-                view.invalidate();
-            }
             main.postDelayed(this, 100);
         }
     };
@@ -819,7 +807,7 @@ public final class BladesTheme implements Theme {
                 sfx.play(closeSound);
                 main.postDelayed(() -> {
                     introRunning = false;
-                    idle.reset();
+                    curtain.touch();
                 }, BladesView.OPEN_MS);
                 main.postDelayed(() -> {
                     if (!shown) return;

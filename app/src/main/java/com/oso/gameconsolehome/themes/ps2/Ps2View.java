@@ -22,6 +22,7 @@ import android.view.View;
 
 import com.oso.gameconsolehome.core.Idle;
 import com.oso.gameconsolehome.core.IntroTime;
+import com.oso.gameconsolehome.core.Selection;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.themes.ps2.Ps2Model.Device;
@@ -34,7 +35,6 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.BiPredicate;
 
 /**
  * The PlayStation 2's system menu (OSDSYS): the startup's towers, the main menu's ring of lights, the
@@ -212,20 +212,14 @@ final class Ps2View extends View {
         Device wasDevice = currentDevice();
         Save wasSave = currentSave();
         devices = d;
-        device = keep(d, wasDevice, device, (a, b) -> a.kind == b.kind && a.name.equals(b.name));
+        device = Selection.keep(d, wasDevice, device, (a, b) -> a.kind == b.kind && a.name.equals(b.name));
         Device now = currentDevice();
-        if (now != null) save = keep(now.saves, wasSave, save, (a, b) -> a.pkg.equals(b.pkg) && a.label.equals(b.label));
+        if (now != null) save = Selection.keep(now.saves, wasSave, save, (a, b) -> a.pkg.equals(b.pkg) && a.label.equals(b.label));
         clampSave();
         Save nowSave = currentSave();
         boolean same = wasSave != null && nowSave != null && wasSave.pkg.equals(nowSave.pkg) && wasSave.label.equals(nowSave.label);
         if (screen == Screen.SAVE && !same) screen = Screen.CARD;
         invalidate();
-    }
-
-    /** Where was is in the new list, or the old index held to the list's end. */
-    private static <T> int keep(List<T> list, T was, int index, BiPredicate<T, T> same) {
-        if (was != null) for (int i = 0; i < list.size(); i++) if (same.test(list.get(i), was)) return i;
-        return Math.max(0, Math.min(index, list.size() - 1));
     }
 
     void setSettings(List<Setting> c, List<Setting> o) {
