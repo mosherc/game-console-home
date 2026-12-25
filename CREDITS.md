@@ -148,6 +148,23 @@ licence.
 - **TeX Gyre Adventor** by the GUST e-foundry (GUST Font License), after URW Gothic L: Gran Turismo's lettering.
 - **Source Sans Pro** by Adobe (SIL Open Font License 1.1): Quick Arcade's lettering.
 
+## PlayStation 4 theme
+
+Private, non-commercial fan recreation. PlayStation is a trademark of Sony Interactive Entertainment; this
+project isn't affiliated with or endorsed by Sony. Sony's typeface, music and sounds, and the app icons and
+logos below, are used for private use only and aren't covered by this project's licence.
+
+- **Reference footage**: a full pass through the console's interface
+  ([kqbkfi2wK3g](https://www.youtube.com/watch?v=kqbkfi2wK3g)), which the layout, colours, timings and motion
+  are measured from. None of its picture or sound is used.
+- **Kodi PS4 Soundtheme** ([DAK404/Kodi-PS4-Soundtheme](https://github.com/DAK404/Kodi-PS4-Soundtheme),
+  originally by Toyota12303): the console's menu sounds, its startup chord and the welcome screen's music
+  (`res/raw/ps4_*.wav`, `res/raw/ps4_login.m4a`).
+- **PlayStation 4 System Music, Home Menu**
+  ([Internet Archive](https://archive.org/details/play-station-4-system-music-official-home-menu-high-quality-1)):
+  the home screen's music (`res/raw/ps4_home.m4a`).
+- **PlayStation mark**, **SST** and the **art pack**: shared with the PlayStation 3 and PlayStation 5 themes.
+
 ## PlayStation 5 theme
 
 Private, non-commercial fan recreation. PlayStation is a trademark of Sony Interactive Entertainment; this

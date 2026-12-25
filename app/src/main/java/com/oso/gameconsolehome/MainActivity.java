@@ -36,6 +36,7 @@ import com.oso.gameconsolehome.themes.gbc.GbcTheme;
 import com.oso.gameconsolehome.themes.metro.MetroTheme;
 import com.oso.gameconsolehome.themes.nxe.NxeTheme;
 import com.oso.gameconsolehome.themes.ps1.Ps1Theme;
+import com.oso.gameconsolehome.themes.ps4.Ps4Theme;
 import com.oso.gameconsolehome.themes.ps5.Ps5Theme;
 import com.oso.gameconsolehome.themes.ps2.Ps2Theme;
 import com.oso.gameconsolehome.themes.xmb.XmbTheme;
@@ -67,6 +68,7 @@ public class MainActivity extends Activity implements Theme.Host {
     /** Every theme, in rotation order. */
     private static final List<Entry> REGISTRY = Arrays.asList(
             new Entry(Ps5Theme.ID, Ps5Theme.TITLE, Ps5Theme::new),
+            new Entry(Ps4Theme.ID, Ps4Theme.TITLE, Ps4Theme::new),
             new Entry(XmbTheme.ID, XmbTheme.TITLE, XmbTheme::new),
             new Entry(Ps2Theme.ID, Ps2Theme.TITLE, Ps2Theme::new),
             new Entry(Ps1Theme.ID, Ps1Theme.TITLE, Ps1Theme::new),

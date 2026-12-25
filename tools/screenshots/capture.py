@@ -36,6 +36,13 @@ SHOTS = {
         "media": ("BUTTON_R1", 4, None),
         "control-center": ("GUIDE", 4, None),
     }),
+    "ps4": ("ps4", False, {
+        "home": ("RIGHT", 4, None),
+        "welcome": ("", 3, 9.8),
+        "function-area": ("UP", 3, None),
+        "library": ("BUTTON_R1,ENTER,RIGHT", 3, None),
+        "quick-menu": ("GUIDE", 3, None),
+    }),
     "ps3": ("xmb", True, {
         "home": (XMB_GAME, 3, None),
         "video": (XMB_GAME + ",LEFT,LEFT,DOWN", 3, None),
@@ -83,7 +90,7 @@ SHOTS = {
     }),
 }
 # drawn on the GPU, for blurs and recorded layers software drawing leaves out
-GPU = {"ps5", "ps2", "ps1", "gba", "gbc"}
+GPU = {"ps5", "ps4", "ps2", "ps1", "gba", "gbc"}
 # without the CRT glass, whose scanlines only make a small picture dark
 BARE = {"ps2", "ps1"}
 

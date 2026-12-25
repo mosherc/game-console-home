@@ -1,8 +1,8 @@
 # Game Console Home
 
-[![Nine console home screens side by side, cut by slashes](docs/splash.webp)](#the-themes)
+[![Ten console home screens side by side, cut by slashes](docs/splash.webp)](#the-themes)
 
-An Android TV home screen that becomes a different games console every time the TV turns on. Nine themes, from
+An Android TV home screen that becomes a different games console every time the TV turns on. Ten themes, from
 the Game Boy Color to the PlayStation 5, each with its console's own startup, menus and sounds, and each
 filled with what's really on your TV: its apps, HDMI inputs, live TV, Watch Next and settings.
 
@@ -13,6 +13,7 @@ Each theme has its own page with screenshots, what's where, and its controls.
 | Theme | Its home screen |
 | --- | --- |
 | [PlayStation 5](app/src/main/java/com/oso/gameconsolehome/themes/ps5/README.md) | The Games and Media home, with a Control Center and Explore |
+| [PlayStation 4](app/src/main/java/com/oso/gameconsolehome/themes/ps4/README.md) | One row of tiles over drifting blue, with the function area above |
 | [PlayStation 3](app/src/main/java/com/oso/gameconsolehome/themes/xmb/README.md) | The XMB: the cross of icons over the wave |
 | [PlayStation 2](app/src/main/java/com/oso/gameconsolehome/themes/ps2/README.md) | The system menu, with apps as saves on memory cards |
 | [PlayStation](app/src/main/java/com/oso/gameconsolehome/themes/ps1/README.md) | Gran Turismo's menus, with app makers as car dealers |

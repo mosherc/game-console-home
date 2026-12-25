@@ -17,6 +17,7 @@ SCALE = 2           # drawn larger, then reduced, for smooth edges
 # folder, screenshot, and the part of it to show: its centre across (0 to 1), and how far to zoom in
 SLICES = [
     ("ps5", "home", 0.20, 1.0),
+    ("ps4", "home", 0.24, 1.0),
     ("xmb", "home", 0.30, 1.0),
     ("ps2", "configuration", 0.36, 1.0),
     ("ps1", "title", 0.50, 1.0),
