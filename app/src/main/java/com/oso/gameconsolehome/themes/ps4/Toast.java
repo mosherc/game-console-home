@@ -4,7 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 
-import com.oso.gameconsolehome.core.SstType;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.xbox.Gamer;
 
 /** What drops in at the left edge: who has signed in, with their controller's charge, or a message. */
@@ -21,9 +21,9 @@ final class Toast {
 
     Toast(Ps4Ui ui) {
         this.ui = ui;
-        name = SstType.style(ui.type.light, 29, Ps4Ui.TEXT);
+        name = Lettering.style(ui.type.light, 29, Ps4Ui.TEXT);
         name.setTextAlign(Paint.Align.RIGHT);
-        message = SstType.style(ui.type.light, 29, Ps4Ui.INK);
+        message = Lettering.style(ui.type.light, 29, Ps4Ui.INK);
     }
 
     void say(String text, long now) {
@@ -45,12 +45,12 @@ final class Toast {
     private static float fade(float t, float from, float to) { return Math.min(Ps4Ui.clamp((t - from) / FADE), Ps4Ui.clamp((to - t) / FADE)); }
 
     private void message(Canvas c, float a) {
-        String s = SstType.fit(text, message, MESSAGE_W);
+        String s = Lettering.fit(text, message, MESSAGE_W);
         float right = 134 + message.measureText(s) + 36;
         ui.box(c, 0, TOP, right, MESSAGE_B, WHITE, a);
         ui.box(c, 0, TOP, right, TOP + 3, BLUE, a);
         ui.glyph(c, Glyph.INFO, 88, 177, 40, BLUE, a);
-        SstType.text(c, s, 134, 187, message, a);
+        Lettering.text(c, s, 134, 187, message, a);
     }
 
     private void signIn(Canvas c, float a) {
@@ -58,9 +58,9 @@ final class Toast {
         ui.box(c, 0, TOP, RIGHT, SPLIT - 2, GREY, a);
         ui.box(c, 0, SPLIT - 2, RIGHT, SPLIT, BLUE, a);
         ui.box(c, 0, SPLIT, RIGHT, BOTTOM, WHITE, a);
-        String s = SstType.fit(Gamer.tag(), name, 190);
+        String s = Lettering.fit(Gamer.tag(), name, 190);
         float x = 292 - name.measureText(s);
-        SstType.text(c, s, 292, 173, name, a);
+        Lettering.text(c, s, 292, 173, name, a);
         ui.picture(c, Gamer.picture(), x - 52, 147, x - 20, 179, a);
         ui.glyph(c, Glyph.CONTROLLER, 173, 228, 38, Ps4Ui.INK, a);
         ui.outline(c, 201, 215, 241, 239, 3, Ps4Ui.INK, a);

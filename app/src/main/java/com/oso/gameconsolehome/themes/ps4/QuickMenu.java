@@ -7,7 +7,8 @@ import android.view.KeyEvent;
 
 import com.oso.gameconsolehome.core.Keys;
 import com.oso.gameconsolehome.core.LauncherSettings;
-import com.oso.gameconsolehome.core.SstType;
+import com.oso.gameconsolehome.core.Lettering;
+import com.oso.gameconsolehome.core.Trail;
 import com.oso.gameconsolehome.core.Tween;
 
 /** The Quick Menu, on the PS button: a deep blue panel in from the left over whatever was on screen. */
@@ -37,16 +38,16 @@ final class QuickMenu {
     private final Pages pages;
     private final Paint title, text, value;
     private final Tween shown = new Tween();
-    private final Trail trail = new Trail();
+    private final Trail trail = Ps4Ui.trail();
     private boolean open;
 
     QuickMenu(Ps4Ui ui, Nav nav, Pages pages) {
         this.ui = ui;
         this.nav = nav;
         this.pages = pages;
-        title = SstType.style(ui.type.light, 60, Ps4Ui.TEXT);
-        text = SstType.style(ui.type.light, 34, Ps4Ui.TEXT);
-        value = SstType.style(ui.type.light, 28, Ps4Ui.SOFT);
+        title = Lettering.style(ui.type.light, 60, Ps4Ui.TEXT);
+        text = Lettering.style(ui.type.light, 34, Ps4Ui.TEXT);
+        value = Lettering.style(ui.type.light, 28, Ps4Ui.SOFT);
         value.setTextAlign(Paint.Align.RIGHT);
     }
 
@@ -77,14 +78,14 @@ final class QuickMenu {
         c.save();
         c.translate(-SLIDE * (1 - a), 0);
         ui.box(c, -SLIDE, 0, RIGHT, Ps4View.H, PANEL, a);
-        SstType.text(c, "Quick Menu", TITLE_X, TITLE_BASELINE, title, a);
+        Lettering.text(c, "Quick Menu", TITLE_X, TITLE_BASELINE, title, a);
         ui.hairline(c, 0, RIGHT - 28, TOP_LINE, a);
         for (int i = 0; i < ENTRIES.length; i++) {
             float t = TOP + i * PITCH + (i >= SECOND_GROUP ? GAP : 0), mid = t + PITCH / 2;
             if (i == SECOND_GROUP) ui.hairline(c, L + 12, R - 12, t - GAP / 2, a);
             ui.glyph(c, ENTRIES[i].glyph, ICON_X, mid, 48, Ps4Ui.TEXT, a);
-            SstType.text(c, ENTRIES[i].label, TEXT_X, mid + 11, text, a);
-            if (ENTRIES[i] == Entry.MUSIC) SstType.text(c, nav.musicOn() ? "On" : "Off", R - 24, mid + 10, value, a);
+            Lettering.text(c, ENTRIES[i].label, TEXT_X, mid + 11, text, a);
+            if (ENTRIES[i] == Entry.MUSIC) Lettering.text(c, nav.musicOn() ? "On" : "Off", R - 24, mid + 10, value, a);
             ui.frame(c, L - 2, t, R + 2, t + PITCH + 2, a * trail.at(i, now, true));
         }
         ui.hairline(c, 0, RIGHT - 28, FOOT_LINE, a);

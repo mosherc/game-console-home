@@ -11,6 +11,7 @@ import android.view.animation.LinearInterpolator;
 import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.HomeItem;
 import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
@@ -97,13 +98,13 @@ final class Home {
         tiles = new Tiles(ui, c.getAssets(), worker, redraw, watchNext);
         row = new TileRow(ui, tiles, redraw);
         bar = new TopBar(c, type, ui);
-        label = SstType.style(type.light, 30, Color.WHITE);
-        badge = SstType.style(type.medium, 18, BADGE_INK);
-        buttonText = SstType.style(type.medium, 29, Color.WHITE);
+        label = Lettering.style(type.light, 30, Color.WHITE);
+        badge = Lettering.style(type.medium, 18, BADGE_INK);
+        buttonText = Lettering.style(type.medium, 29, Color.WHITE);
         buttonText.setTextAlign(Paint.Align.CENTER);
         buttonFocused = new Paint(buttonText);
         buttonFocused.setColor(Color.BLACK);
-        chip = SstType.style(type.medium, 20, Color.WHITE);
+        chip = Lettering.style(type.medium, 20, Color.WHITE);
         menu = new Panel(type, ui);
         explore = new Explore(c, type, ui, tiles, listener);
         cards = new Cards(c, type, ui, tiles, watchNext);
@@ -234,7 +235,7 @@ final class Home {
         boolean main = on && button == 0;
         float h = BUTTON_B - BUTTON_T;
         ui.box(c, BUTTON_L, BUTTON_T, BUTTON_L + BUTTON_W, BUTTON_B, h / 2, main ? Ps5Ui.GLASS_FOCUS : Ps5Ui.GLASS, a);
-        SstType.text(c, mainLabel(it), BUTTON_L + BUTTON_W / 2, BUTTON_BASELINE, main ? buttonFocused : buttonText, a);
+        Lettering.text(c, mainLabel(it), BUTTON_L + BUTTON_W / 2, BUTTON_BASELINE, main ? buttonFocused : buttonText, a);
         if (!Options.has(it)) return;
         boolean dots = on && button == 1;
         float l = BUTTON_L + BUTTON_W + BUTTON_GAP;
@@ -264,7 +265,7 @@ final class Home {
         float cx = left + CHIP_PAD + CHIP_ICON / 2, cy = (CHIP_T + CHIP_B) / 2;
         if (clock) ui.clock(c, cx, cy, CHIP_ICON, Color.WHITE, a);
         else ui.play(c, cx, cy, CHIP_ICON, Color.WHITE, a);
-        SstType.text(c, text, left + CHIP_PAD + CHIP_ICON + CHIP_ICON_GAP, CHIP_BASELINE, chip, a);
+        Lettering.text(c, text, left + CHIP_PAD + CHIP_ICON + CHIP_ICON_GAP, CHIP_BASELINE, chip, a);
         return left;
     }
 
@@ -284,10 +285,10 @@ final class Home {
         if (it.badge != null) {
             float w = badge.measureText(it.badge) + BADGE_PAD * 2;
             ui.box(c, x, BADGE_T, x + w, BADGE_B, 4, Color.WHITE, a);
-            SstType.text(c, it.badge, x + BADGE_PAD, BADGE_BASELINE, badge, a);
+            Lettering.text(c, it.badge, x + BADGE_PAD, BADGE_BASELINE, badge, a);
             x += w + BADGE_GAP;
         }
-        SstType.text(c, SstType.fit(it.label, label, LABEL_MAX), x, LABEL_BASELINE, label, a);
+        Lettering.text(c, Lettering.fit(it.label, label, LABEL_MAX), x, LABEL_BASELINE, label, a);
     }
 
     /** The clock alone, for pages that dim the home but keep the time bright (the Control Center). */

@@ -11,6 +11,7 @@ import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.core.IntroTime;
 import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
 
@@ -89,7 +90,7 @@ final class Ps4View extends View {
         boot = new Boot(c, ui);
         toast = new Toast(ui);
         rest = new Rest(ui);
-        title = SstType.style(ui.type.light, 60, Ps4Ui.TEXT);
+        title = Lettering.style(ui.type.light, 60, Ps4Ui.TEXT);
         change.set(1);
         setFocusable(true);
     }
@@ -300,7 +301,7 @@ final class Ps4View extends View {
         if (page == null) home.draw(c, now, in, alpha);
         else {
             float a = alpha * Ps4Ui.lerp(1, Ps4Ui.DIMMED, menu.shown());
-            SstType.text(c, page.title, 108, 114, title, a);
+            Lettering.text(c, page.title, 108, 114, title, a);
             ui.hairline(c, 0, W, 136, a);
             page.draw(c, now, alpha);
             if (page.hasFooter()) ui.footer(c, a);

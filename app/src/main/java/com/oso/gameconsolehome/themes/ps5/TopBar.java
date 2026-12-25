@@ -10,6 +10,7 @@ import android.graphics.Paint;
 import android.graphics.Shader;
 import android.text.format.DateFormat;
 
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.xbox.Gamer;
 
@@ -40,11 +41,11 @@ final class TopBar {
     TopBar(Context context, SstType type, Ps5Ui ui) {
         this.context = context;
         this.ui = ui;
-        on = SstType.style(type.medium, 34.5f, Color.WHITE);
-        off = SstType.style(type.light, 34.5f, Ps5Ui.DIM);
-        clock = SstType.style(type.light, 36, Color.WHITE);
+        on = Lettering.style(type.medium, 34.5f, Color.WHITE);
+        off = Lettering.style(type.light, 34.5f, Ps5Ui.DIM);
+        clock = Lettering.style(type.light, 36, Color.WHITE);
         clock.setTextAlign(Paint.Align.RIGHT);
-        toast = SstType.style(type.light, 29.5f, Color.WHITE);
+        toast = Lettering.style(type.light, 29.5f, Color.WHITE);
     }
 
     /**
@@ -62,7 +63,7 @@ final class TopBar {
     }
 
     void clock(Canvas c, float alpha) {
-        SstType.text(c, DateFormat.getTimeFormat(context).format(new Date()), CLOCK_RIGHT, BASELINE, clock, alpha);
+        Lettering.text(c, DateFormat.getTimeFormat(context).format(new Date()), CLOCK_RIGHT, BASELINE, clock, alpha);
     }
 
     private void tab(Canvas c, String name, float x, boolean open, boolean focused, float alpha) {
@@ -71,7 +72,7 @@ final class TopBar {
             float w = p.measureText(name);
             ui.box(c, x - 18, BASELINE - 44, x + w + 18, BASELINE + 16, 30, Ps5Ui.GLASS_FOCUS, alpha * 0.18f);
         }
-        SstType.text(c, name, x, BASELINE, p, alpha);
+        Lettering.text(c, name, x, BASELINE, p, alpha);
     }
 
     private void icon(Canvas c, int which, float x, int focus, float alpha) {
@@ -105,6 +106,6 @@ final class TopBar {
     void toast(Canvas c, String text, float alpha) {
         if (alpha <= 0) return;
         ui.box(c, TOAST_L, TOAST_T, TOAST_R, TOAST_B, 14, TOAST_FILL, alpha);
-        SstType.text(c, SstType.fit(text, toast, TOAST_R - TOAST_X - 24), TOAST_X, TOAST_BASELINE, toast, alpha);
+        Lettering.text(c, Lettering.fit(text, toast, TOAST_R - TOAST_X - 24), TOAST_X, TOAST_BASELINE, toast, alpha);
     }
 }

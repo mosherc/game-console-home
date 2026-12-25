@@ -19,6 +19,7 @@ import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.core.ArtPack;
 import com.oso.gameconsolehome.core.HomeItem;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
@@ -84,8 +85,8 @@ final class Hero {
         this.worker = worker;
         this.ui = ui;
         this.redraw = redraw;
-        name = SstType.style(type.medium, 76, Color.WHITE);
-        desc = SstType.style(type.light, 30, Color.WHITE);
+        name = Lettering.style(type.medium, 76, Color.WHITE);
+        desc = Lettering.style(type.light, 30, Color.WHITE);
         // the PS5's shading over the art, so the row, the text and the buttons read on any picture
         left = new LinearGradient(0, 0, 1250, 0, Color.argb(150, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP);
         top = new LinearGradient(0, 0, 0, 330, Color.argb(120, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP);
@@ -197,8 +198,8 @@ final class Hero {
         }
         float logoBottom = LOGO_ALONE;
         if (a.desc != null) {
-            if (a.descLines == null) a.descLines = SstType.wrap(a.desc, desc, DESC_W, DESC_LINES);
-            SstType.lines(c, a.descLines, LOGO_X, DESC_BASELINE, DESC_LEADING, desc, alpha, true);
+            if (a.descLines == null) a.descLines = Lettering.wrap(a.desc, desc, DESC_W, DESC_LINES);
+            Lettering.lines(c, a.descLines, LOGO_X, DESC_BASELINE, DESC_LEADING, desc, alpha, true);
             logoBottom = DESC_BASELINE - (a.descLines.size() - 1) * DESC_LEADING - LOGO_GAP;
         }
         if (a.logo != null) {
@@ -209,8 +210,8 @@ final class Hero {
             c.drawBitmap(a.logo, null, dst, image);
             image.setAlpha(255);
         } else if (a.name != null) {
-            if (a.nameLines == null) a.nameLines = SstType.wrap(a.name, name, LOGO_W, 2);
-            SstType.lines(c, a.nameLines, LOGO_X, logoBottom - 14, NAME_LEADING, name, alpha, true);
+            if (a.nameLines == null) a.nameLines = Lettering.wrap(a.name, name, LOGO_W, 2);
+            Lettering.lines(c, a.nameLines, LOGO_X, logoBottom - 14, NAME_LEADING, name, alpha, true);
         }
     }
 

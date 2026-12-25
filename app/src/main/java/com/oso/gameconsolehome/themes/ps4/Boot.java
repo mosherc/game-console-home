@@ -8,7 +8,7 @@ import android.graphics.Path;
 import android.graphics.drawable.Drawable;
 
 import com.oso.gameconsolehome.R;
-import com.oso.gameconsolehome.core.SstType;
+import com.oso.gameconsolehome.core.Lettering;
 
 /**
  * The PS4 starting: the PlayStation mark on black, the health notice as the blue comes up, then the welcome screen,
@@ -61,7 +61,7 @@ final class Boot {
     }
 
     private static Paint centred(Ps4Ui ui, float size) {
-        Paint p = SstType.style(ui.type.light, size, Ps4Ui.TEXT);
+        Paint p = Lettering.style(ui.type.light, size, Ps4Ui.TEXT);
         p.setTextAlign(Paint.Align.CENTER);
         return p;
     }
@@ -80,7 +80,7 @@ final class Boot {
         float a = Math.min(Ps4Ui.clamp(t / MARK_IN), 1 - Ps4Ui.clamp((t - MARK_OUT) / MARK_FADE));
         if (a > 0) mark(c, Ps4View.W / 2 - MARK_W / 2, 435, MARK_W, a);
         a = Math.min(Ps4Ui.clamp((t - NOTICE_IN) / NOTICE_FADE), 1 - Ps4Ui.clamp((t - NOTICE_OUT) / NOTICE_FADE));
-        SstType.text(c, "See important health and safety warnings in the Settings menu.", Ps4View.W / 2, 554, notice, a);
+        Lettering.text(c, "See important health and safety warnings in the Settings menu.", Ps4View.W / 2, 554, notice, a);
         float in = Ps4Ui.clamp((t - WELCOME) / 0.25f), out = entered < 0 ? 0 : Ps4Ui.clamp(entered / LEAVE);
         a = in * (1 - out);
         if (a <= 0) return;
@@ -90,8 +90,8 @@ final class Boot {
         mark(c, 112, 58, 133, a);
         stroke.setAlpha(Ps4Ui.alpha(a));
         c.drawPath(ps4, stroke);
-        SstType.text(c, "Welcome Back to PlayStation", Ps4View.W / 2, 509, welcome, a);
-        SstType.text(c, "Press the PS button to use the controller.", Ps4View.W / 2, 591, press, a);
+        Lettering.text(c, "Welcome Back to PlayStation", Ps4View.W / 2, 509, welcome, a);
+        Lettering.text(c, "Press the PS button to use the controller.", Ps4View.W / 2, 591, press, a);
         c.restore();
     }
 

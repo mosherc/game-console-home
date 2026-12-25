@@ -16,6 +16,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.SstType;
 
 import java.io.IOException;
@@ -103,7 +104,7 @@ final class Boot {
         Bitmap soft = Dust.soft(64);
         disc = Dust.disc(256, 0.18f);
         add.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
-        text = SstType.style(type.light, 24, Color.WHITE);
+        text = Lettering.style(type.light, 24, Color.WHITE);
         measureLight();
         // As measured at 8.15 s: fine dim white dust heaviest on the left, out-of-focus mauve motes and a few
         // bright peach ones in a column on the right
@@ -166,7 +167,7 @@ final class Boot {
         }
         if (t > WARN_IN && t < WARN_GONE) {
             float a = t < WARN_FULL ? (t - WARN_IN) / (WARN_FULL - WARN_IN) : t > WARN_OUT ? 1 - (t - WARN_OUT) / (WARN_GONE - WARN_OUT) : 1;
-            for (int i = 0; i < WARNING.length; i++) SstType.text(c, WARNING[i], WARN_X, WARN_BASELINE + i * WARN_LEADING, text, a);
+            for (int i = 0; i < WARNING.length; i++) Lettering.text(c, WARNING[i], WARN_X, WARN_BASELINE + i * WARN_LEADING, text, a);
         }
     }
 

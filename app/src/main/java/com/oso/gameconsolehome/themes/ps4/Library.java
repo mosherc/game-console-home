@@ -6,8 +6,9 @@ import android.view.KeyEvent;
 
 import com.oso.gameconsolehome.core.HomeItem;
 import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.Spring;
-import com.oso.gameconsolehome.core.SstType;
+import com.oso.gameconsolehome.core.Trail;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.xbox.Gamer;
 
@@ -51,7 +52,7 @@ final class Library extends Page {
     private final OptionsMenu menu;
     private final Paint entry, entryOn, count, heading, sort, name, centre;
     private final Tween large = new Tween(), change = new Tween();
-    private final Trail list = new Trail(), grid = new Trail();
+    private final Trail list = Ps4Ui.trail(), grid = Ps4Ui.trail();
     /** The grid's scroll, in rows. */
     private final Spring scroll = new Spring(16);
     private final List<List<HomeItem>> kinds = new ArrayList<>();
@@ -64,14 +65,14 @@ final class Library extends Page {
         this.tiles = tiles;
         this.nav = nav;
         this.menu = menu;
-        entry = SstType.style(ui.type.light, 27, Ps4Ui.SOFT);
-        entryOn = SstType.style(ui.type.roman, 32, Ps4Ui.TEXT);
-        count = SstType.style(ui.type.medium, 23, Ps4Ui.TEXT);
+        entry = Lettering.style(ui.type.light, 27, Ps4Ui.SOFT);
+        entryOn = Lettering.style(ui.type.roman, 32, Ps4Ui.TEXT);
+        count = Lettering.style(ui.type.medium, 23, Ps4Ui.TEXT);
         count.setTextAlign(Paint.Align.RIGHT);
-        heading = SstType.style(ui.type.light, 27, Ps4Ui.SOFT);
-        sort = SstType.style(ui.type.light, 31, Ps4Ui.TEXT);
-        name = SstType.style(ui.type.light, 30, Ps4Ui.TEXT);
-        centre = SstType.style(ui.type.light, 32, Ps4Ui.TEXT);
+        heading = Lettering.style(ui.type.light, 27, Ps4Ui.SOFT);
+        sort = Lettering.style(ui.type.light, 31, Ps4Ui.TEXT);
+        name = Lettering.style(ui.type.light, 30, Ps4Ui.TEXT);
+        centre = Lettering.style(ui.type.light, 32, Ps4Ui.TEXT);
         centre.setTextAlign(Paint.Align.CENTER);
         change.set(1);
     }
@@ -124,28 +125,28 @@ final class Library extends Page {
         float words = a * (1 - large.value);
         heading(c, "This PS4", HEADING_X, FIRST_HEADING, a, words);
         ui.picture(c, Gamer.picture(), HEADING_X, SECOND_HEADING - 24, HEADING_X + 28, SECOND_HEADING + 4, words);
-        heading(c, SstType.fit(Gamer.tag(), heading, 250), HEADING_X + 42, SECOND_HEADING, a, words);
+        heading(c, Lettering.fit(Gamer.tag(), heading, 250), HEADING_X + 42, SECOND_HEADING, a, words);
         for (int i = 0; i < KINDS.length; i++) {
             Kind k = KINDS[i];
             boolean on = i == list.index();
             float strength = on ? a : a * Ps4Ui.RESTING;
             ui.glyph(c, k.glyph, LIST_ICON_X, k.y, on ? 62 : 48, Ps4Ui.TEXT, strength);
-            SstType.text(c, k.label, LIST_TEXT_X, k.y + 10, on ? entryOn : entry, words);
-            SstType.text(c, String.valueOf(kinds.get(i).size()), LIST_COUNT_R, k.y + 8, count, words);
+            Lettering.text(c, k.label, LIST_TEXT_X, k.y + 10, on ? entryOn : entry, words);
+            Lettering.text(c, String.valueOf(kinds.get(i).size()), LIST_COUNT_R, k.y + 8, count, words);
             ui.frame(c, LIST_L, k.y - LIST_HALF, LIST_R, k.y + LIST_HALF, words * list.at(i, now, focus == Focus.LIST));
         }
     }
 
     /** A heading and the line under it, which shortens as the list becomes icons. */
     private void heading(Canvas c, String text, float x, float baseline, float a, float words) {
-        SstType.text(c, text, x, baseline, heading, words);
+        Lettering.text(c, text, x, baseline, heading, words);
         ui.hairline(c, HEADING_X, Ps4Ui.lerp(HEADING_R, HEADING_X + 48, large.value), baseline + HEADING_LINE, a);
     }
 
     private void sort(Canvas c, float a) {
         ui.box(c, SORT_L, SORT_T, SORT_R, SORT_B, 0x66000A60, a);
         ui.outline(c, SORT_L, SORT_T, SORT_R, SORT_B, 2, Ps4Ui.SOFT, a);
-        SstType.text(c, sortLabel, SORT_L + 20, SORT_T + 41, sort, a);
+        Lettering.text(c, sortLabel, SORT_L + 20, SORT_T + 41, sort, a);
         ui.glyph(c, Glyph.CHEVRON, SORT_R - 32, (SORT_T + SORT_B) / 2, 24, Ps4Ui.TEXT, a);
         if (focus == Focus.SORT) ui.frame(c, SORT_L - FRAME_OUT, SORT_T - FRAME_OUT, SORT_R + FRAME_OUT, SORT_B + FRAME_OUT, a);
     }
@@ -156,7 +157,7 @@ final class Library extends Page {
         List<HomeItem> items = items();
         float left = at(0), across = at(1), down = at(2), art = at(3), panel = at(4), shown = change.value;
         if (items.isEmpty()) {
-            SstType.text(c, "There are no items.", (left + SORT_R) / 2, 553, centre, others * shown);
+            Lettering.text(c, "There are no items.", (left + SORT_R) / 2, 553, centre, others * shown);
             return;
         }
         float size = Ps4Ui.lerp(25, 30, large.value), leading = size * 1.2f, pad = 10;
@@ -169,7 +170,7 @@ final class Library extends Page {
             float a = (on ? alpha : others) * shown * Ps4Ui.clamp((t + art - GRID_TOP + FADE) / down);
             ui.box(c, l + art, t, l + art + panel, t + art, Ps4Ui.PANEL, a);
             tiles.draw(c, items.get(i), l, t, art, a);
-            SstType.lines(c, SstType.wrap(items.get(i).label, name, panel - 2 * pad, 3), l + art + pad, t + size * 1.35f, leading, name, a, false);
+            Lettering.lines(c, Lettering.wrap(items.get(i).label, name, panel - 2 * pad, 3), l + art + pad, t + size * 1.35f, leading, name, a, false);
             ui.frame(c, l - FRAME_OUT, t - FRAME_OUT, l + art + panel + FRAME_OUT, t + art + FRAME_OUT,
                     a * grid.at(i, now, focus == Focus.GRID && menu.shown() == 0));
         }

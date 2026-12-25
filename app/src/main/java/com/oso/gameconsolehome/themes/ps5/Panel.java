@@ -11,6 +11,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
 
@@ -81,9 +82,9 @@ final class Panel {
 
     Panel(SstType type, Ps5Ui ui) {
         this.ui = ui;
-        title = SstType.style(type.light, 27, Color.argb(180, 255, 255, 255));
-        label = SstType.style(type.light, 30, Color.WHITE);
-        desc = SstType.style(type.light, 24, Color.argb(100, 255, 255, 255));
+        title = Lettering.style(type.light, 27, Color.argb(180, 255, 255, 255));
+        label = Lettering.style(type.light, 30, Color.WHITE);
+        desc = Lettering.style(type.light, 24, Color.argb(100, 255, 255, 255));
     }
 
     boolean isOpen() { return open; }
@@ -107,7 +108,7 @@ final class Panel {
         rowH = glyphs ? ROW : ROW_PLAIN;
         labelX = glyphs ? LABEL_X : LABEL_X_PLAIN;
         wrapped = new ArrayList<>();
-        for (Row r : rows) wrapped.add(r.desc == null ? null : SstType.wrap(r.desc, desc, width - labelX - DESC_RIGHT, DESC_LINES));
+        for (Row r : rows) wrapped.add(r.desc == null ? null : Lettering.wrap(r.desc, desc, width - labelX - DESC_RIGHT, DESC_LINES));
         open = true;
         fade.to(1, 180, new DecelerateInterpolator());
     }
@@ -149,7 +150,7 @@ final class Panel {
         c.drawRoundRect(box, RADIUS, RADIUS, fill);
         float y = y0;
         if (heading != null) {
-            SstType.text(c, heading, left + TITLE_X, y + TITLE_BASELINE, title, a);
+            Lettering.text(c, heading, left + TITLE_X, y + TITLE_BASELINE, title, a);
             y += TITLE_TO_ROWS;
             rule(c, left + INSET, right - INSET, y - 14, a);
         } else {
@@ -165,9 +166,9 @@ final class Panel {
             if (f) ui.outline(c, left + INSET, y, right - INSET, y + rh, 6, 2, OUTLINE, a);
             float baseline = y + rowH / 2 + CAP / 2;
             if (r.glyph != null) r.glyph.draw(c, left + GLYPH_X, y + rowH / 2, Color.WHITE, a);
-            SstType.text(c, SstType.fit(r.label, label, width - labelX - 25), left + labelX, baseline, label, a);
+            Lettering.text(c, Lettering.fit(r.label, label, width - labelX - 25), left + labelX, baseline, label, a);
             List<String> d = wrapped.get(i);
-            if (f && d != null) SstType.lines(c, d, left + labelX, baseline + DESC_GAP, DESC_LEADING, desc, a, false);
+            if (f && d != null) Lettering.lines(c, d, left + labelX, baseline + DESC_GAP, DESC_LEADING, desc, a, false);
             y += rh;
         }
     }

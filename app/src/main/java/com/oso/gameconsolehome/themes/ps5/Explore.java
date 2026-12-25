@@ -20,6 +20,7 @@ import android.view.KeyEvent;
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.HomeItem;
 import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.Spring;
 import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.xbox.Gamer;
@@ -103,18 +104,18 @@ final class Explore {
         this.ui = ui;
         this.tiles = tiles;
         this.listener = listener;
-        welcome = SstType.style(type.light, 34, Color.WHITE);
-        stat = SstType.style(type.medium, 24, Color.WHITE);
-        body = SstType.style(type.light, 24, Color.WHITE);
-        bodyDim = SstType.style(type.light, 21, Color.argb(215, 255, 255, 255));
-        title = SstType.style(type.medium, 25, Color.WHITE);
-        titleBig = SstType.style(type.medium, 28, Color.WHITE);
-        small = SstType.style(type.light, 22, Color.WHITE);
-        centre = SstType.style(type.medium, 21, Color.WHITE);
+        welcome = Lettering.style(type.light, 34, Color.WHITE);
+        stat = Lettering.style(type.medium, 24, Color.WHITE);
+        body = Lettering.style(type.light, 24, Color.WHITE);
+        bodyDim = Lettering.style(type.light, 21, Color.argb(215, 255, 255, 255));
+        title = Lettering.style(type.medium, 25, Color.WHITE);
+        titleBig = Lettering.style(type.medium, 28, Color.WHITE);
+        small = Lettering.style(type.light, 22, Color.WHITE);
+        centre = Lettering.style(type.medium, 21, Color.WHITE);
         centre.setTextAlign(Paint.Align.CENTER);
-        centreSmall = SstType.style(type.medium, 17, Color.WHITE);
+        centreSmall = Lettering.style(type.medium, 17, Color.WHITE);
         centreSmall.setTextAlign(Paint.Align.CENTER);
-        onWhite = SstType.style(type.medium, 17, Color.rgb(24, 24, 27));
+        onWhite = Lettering.style(type.medium, 17, Color.rgb(24, 24, 27));
         ringPaint.setStyle(Paint.Style.STROKE);
         ringPaint.setStrokeCap(Paint.Cap.BUTT);
     }
@@ -194,7 +195,7 @@ final class Explore {
     void draw(Canvas c, long now, float a) {
         if (a <= 0) return;
         scroll.step(now);
-        SstType.text(c, "Welcome back, " + Gamer.tag(), LEFT, WELCOME_BASELINE, welcome, a);
+        Lettering.text(c, "Welcome back, " + Gamer.tag(), LEFT, WELCOME_BASELINE, welcome, a);
         float dx = -scroll.value * COL_PITCH;
         for (int i = 0; i < GRID.length; i++) {
             Widget w = GRID[i];
@@ -231,22 +232,22 @@ final class Explore {
     private void trophies(Canvas c, float l, float t, float rr, float b, float a) {
         panel(c, l, t, rr, b, a);
         ui.trophy(c, l + 36, t + 43, 26, Ps5Ui.GOLD, a);
-        SstType.text(c, String.valueOf(Gamer.achievements()), l + 60, t + 52, stat, a);
+        Lettering.text(c, String.valueOf(Gamer.achievements()), l + 60, t + 52, stat, a);
         float x = l + 60 + stat.measureText(String.valueOf(Gamer.achievements())) + 44;
         ui.box(c, x - 12, t + 31, x + 12, t + 55, 12, Color.WHITE, a);
-        SstType.text(c, "G", x - 7, t + 49, onWhite, a);
-        SstType.text(c, Gamer.score(), x + 22, t + 52, stat, a);
+        Lettering.text(c, "G", x - 7, t + 49, onWhite, a);
+        Lettering.text(c, Gamer.score(), x + 22, t + 52, stat, a);
         // the games are this TV's own: the latest played where the console has its next trophy level
         ui.star(c, l + 30, t + 96, 24, Ps5Ui.GOLD, a);
-        SstType.text(c, played.size() + (played.size() == 1 ? " game played" : " games played"), l + 50, t + 104, stat, a);
+        Lettering.text(c, played.size() + (played.size() == 1 ? " game played" : " games played"), l + 50, t + 104, stat, a);
         if (played.isEmpty()) {
-            SstType.text(c, "Nothing played on this TV yet", l + 16, t + 133, body, a);
+            Lettering.text(c, "Nothing played on this TV yet", l + 16, t + 133, body, a);
             return;
         }
         HomeItem g = played.get(0);
         String ago = Home.ago(System.currentTimeMillis() - g.lastOpened);
-        SstType.text(c, ago, rr - 16 - bodyDim.measureText(ago), t + 133, bodyDim, a);
-        SstType.text(c, SstType.fit(g.label, body, rr - l - 48 - bodyDim.measureText(ago)), l + 16, t + 133, body, a);
+        Lettering.text(c, ago, rr - 16 - bodyDim.measureText(ago), t + 133, bodyDim, a);
+        Lettering.text(c, Lettering.fit(g.label, body, rr - l - 48 - bodyDim.measureText(ago)), l + 16, t + 133, body, a);
     }
 
     private void controller(Canvas c, float l, float t, float rr, float b, float a) {
@@ -258,20 +259,20 @@ final class Explore {
         c.drawCircle(cx, cy, 51, ringPaint);
         ui.box(c, cx - 46, cy - 46, cx + 46, cy + 46, 46, Color.rgb(40, 44, 52), a);
         if (controller) {
-            SstType.text(c, "1", cx, t + 66, centre, a);
+            Lettering.text(c, "1", cx, t + 66, centre, a);
             ui.controller(c, cx, cy + 12, 40, Color.WHITE, a);
         } else {
             ui.tv(c, cx, cy + 2, 44, Color.WHITE, a);
         }
-        SstType.text(c, SstType.fit(controllerName, small, rr - l - 160), l + 144, t + 68, small, a);
+        Lettering.text(c, Lettering.fit(controllerName, small, rr - l - 160), l + 144, t + 68, small, a);
         if (controller) ui.battery(c, l + 158, t + 90, 22, battery, Color.WHITE, a);
-        else SstType.text(c, "No controller connected", l + 144, t + 100, bodyDim, a);
+        else Lettering.text(c, "No controller connected", l + 144, t + 100, bodyDim, a);
     }
 
     private void storage(Canvas c, float l, float t, float rr, float b, float a) {
         panel(c, l, t, rr, b, a);
         ui.drive(c, l + 36, t + 36, 26, Color.WHITE, a);
-        SstType.text(c, "Console Storage", l + 60, t + 44, title, a);
+        Lettering.text(c, "Console Storage", l + 60, t + 44, title, a);
         legend(c, l, t + 80, USED, "Used  " + storageUsed, a);
         legend(c, l, t + 110, TRACK, "Total  " + storageTotal, a);
         float cx = l + 428, cy = t + 77, rad = 56;
@@ -283,13 +284,13 @@ final class Explore {
         ringPaint.setColor(USED);
         ringPaint.setAlpha(Math.round(255 * a));
         c.drawArc(r, -90, 360 * storageShare, false, ringPaint);
-        SstType.text(c, storageFree, cx, t + 74, centre, a);
-        SstType.text(c, "Free", cx, t + 98, centreSmall, a);
+        Lettering.text(c, storageFree, cx, t + 74, centre, a);
+        Lettering.text(c, "Free", cx, t + 98, centreSmall, a);
     }
 
     private void legend(Canvas c, float l, float baseline, int colour, String text, float a) {
         ui.box(c, l + 38, baseline - 13, l + 48, baseline - 3, 5, colour, a);
-        SstType.text(c, text, l + 58, baseline, bodyDim, a);
+        Lettering.text(c, text, l + 58, baseline, bodyDim, a);
     }
 
     /**
@@ -311,13 +312,13 @@ final class Explore {
         if (header != null) {
             shade(c, head, l, t, 1, 110);
             ui.plus(c, l + 34, t + 36, 26, PLUS, a);
-            SstType.text(c, header, l + 60, t + 44, title, a);
+            Lettering.text(c, header, l + 60, t + 44, title, a);
         }
         if (sub != null) {
-            SstType.text(c, SstType.fit(name, titleBig, rr - l - 32), l + 16, b - 55, titleBig, a);
-            SstType.text(c, sub, l + 16, b - 23, body, a);
+            Lettering.text(c, Lettering.fit(name, titleBig, rr - l - 32), l + 16, b - 55, titleBig, a);
+            Lettering.text(c, sub, l + 16, b - 23, body, a);
         } else {
-            SstType.text(c, SstType.fit(name, titleBig, rr - l - 32), l + 16, b - 28, titleBig, a);
+            Lettering.text(c, Lettering.fit(name, titleBig, rr - l - 32), l + 16, b - 28, titleBig, a);
         }
     }
 
@@ -334,16 +335,16 @@ final class Explore {
     private void favourite(Canvas c, float l, float t, float rr, float b, float a) {
         panel(c, l, t, rr, b, a);
         ui.heart(c, l + 36, t + 36, 26, Color.WHITE, a);
-        SstType.text(c, "Your Favourite", l + 60, t + 44, title, a);
+        Lettering.text(c, "Your Favourite", l + 60, t + 44, title, a);
         if (favourite == null) {
-            SstType.text(c, "Open something a few times", l + 16, t + 96, body, a);
+            Lettering.text(c, "Open something a few times", l + 16, t + 96, body, a);
             return;
         }
         float thumb = 120;
         tiles.draw(c, favourite, rr - 16 - thumb, t + 16, thumb, a);
-        SstType.text(c, SstType.fit(favourite.label, body, rr - l - thumb - 48), l + 16, t + 96, body, a);
+        Lettering.text(c, Lettering.fit(favourite.label, body, rr - l - thumb - 48), l + 16, t + 96, body, a);
         ui.play(c, l + 28, t + 123, 18, PLUS, a);
-        SstType.text(c, "Opened " + favourite.opens + (favourite.opens == 1 ? " time" : " times"), l + 46, t + 130, stat, a);
+        Lettering.text(c, "Opened " + favourite.opens + (favourite.opens == 1 ? " time" : " times"), l + 46, t + 130, stat, a);
     }
 
     private void news(Canvas c, float l, float t, float rr, float b, float a) {
@@ -354,8 +355,8 @@ final class Explore {
         blue.setLocalMatrix(place);
         news.setShader(blue);
         c.drawRoundRect(r, RADIUS, RADIUS, news);
-        SstType.text(c, "What's New", l + 16, t + 98, titleBig, a);
-        SstType.text(c, "Switch themes in Settings", l + 16, t + 130, body, a);
+        Lettering.text(c, "What's New", l + 16, t + 98, titleBig, a);
+        Lettering.text(c, "Switch themes in Settings", l + 16, t + 130, body, a);
     }
 
     private void friends(Canvas c, float l, float t, float rr, float b, float a) {
@@ -366,12 +367,12 @@ final class Explore {
             tiles.circle(c, all.get(i).picture(), x, t + 36, 21, a);
         }
         if (all.isEmpty()) ui.people(c, l + 36, t + 36, 30, Color.WHITE, a);
-        SstType.text(c, "Friends", l + 16, t + 98, title, a);
+        Lettering.text(c, "Friends", l + 16, t + 98, title, a);
         int online = Gamer.friendsOnline();
         String who = online == 0 ? "No friends online"
                 : firstOnline(all) + (online > 1 ? " + " + (online - 1) + " others online" : " is online");
         if (online > 0) ui.box(c, l + 18, t + 119, l + 28, t + 129, 5, Ps5Ui.ONLINE, a);
-        SstType.text(c, SstType.fit(who, small, rr - l - 60), l + (online > 0 ? 36 : 16), t + 130, small, a);
+        Lettering.text(c, Lettering.fit(who, small, rr - l - 60), l + (online > 0 ? 36 : 16), t + 130, small, a);
     }
 
     private static String firstOnline(List<Gamer.Friend> all) {
@@ -382,17 +383,17 @@ final class Explore {
     private void activity(Canvas c, float l, float t, float rr, float b, float a) {
         panel(c, l, t, rr, b, a);
         ui.people(c, l + 36, t + 36, 26, Color.WHITE, a);
-        SstType.text(c, "Friends Activity", l + 60, t + 44, title, a);
+        Lettering.text(c, "Friends Activity", l + 60, t + 44, title, a);
         Gamer.Friend f = Gamer.friends().isEmpty() ? null : Gamer.friends().get(0);
         if (f == null) {
-            SstType.text(c, "Nothing to show yet", l + 16, b - 28, body, a);
+            Lettering.text(c, "Nothing to show yet", l + 16, b - 28, body, a);
             return;
         }
         tiles.circle(c, f.picture(), l + 76, t + 160, 56, a);
         if (f.online) ui.box(c, l + 112, t + 196, l + 132, t + 216, 10, Ps5Ui.ONLINE, a);
-        SstType.text(c, f.tag, l + 16, b - 78, titleBig, a);
-        SstType.text(c, f.online ? "Online" : "Offline", l + 16, b - 52, bodyDim, a);
-        SstType.text(c, SstType.fit(f.presence, body, rr - l - 32), l + 16, b - 22, body, a);
+        Lettering.text(c, f.tag, l + 16, b - 78, titleBig, a);
+        Lettering.text(c, f.online ? "Online" : "Offline", l + 16, b - 52, bodyDim, a);
+        Lettering.text(c, Lettering.fit(f.presence, body, rr - l - 32), l + 16, b - 22, body, a);
     }
 
     // ---------------------------------------------------------------- keys

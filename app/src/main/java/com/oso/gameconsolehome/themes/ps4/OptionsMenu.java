@@ -8,7 +8,8 @@ import android.view.KeyEvent;
 import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.HomeItem;
 import com.oso.gameconsolehome.core.Keys;
-import com.oso.gameconsolehome.core.SstType;
+import com.oso.gameconsolehome.core.Lettering;
+import com.oso.gameconsolehome.core.Trail;
 import com.oso.gameconsolehome.core.Tween;
 
 import java.util.ArrayList;
@@ -23,7 +24,7 @@ final class OptionsMenu {
     private final Nav nav;
     private final Paint text;
     private final Tween shown = new Tween();
-    private final Trail trail = new Trail();
+    private final Trail trail = Ps4Ui.trail();
     private List<String> choices = new ArrayList<>();
     private HomeItem item;
     private boolean open;
@@ -31,7 +32,7 @@ final class OptionsMenu {
     OptionsMenu(Ps4Ui ui, Nav nav) {
         this.ui = ui;
         this.nav = nav;
-        text = SstType.style(ui.type.light, 32, Ps4Ui.TEXT);
+        text = Lettering.style(ui.type.light, 32, Ps4Ui.TEXT);
     }
 
     /** Only apps have options; the inputs, Live TV and the theme's own pages don't. */
@@ -73,7 +74,7 @@ final class OptionsMenu {
         ui.box(c, LEFT + dx, 0, LEFT + 2 + dx, Ps4View.H, Color.rgb(170, 175, 190), a);
         for (int i = 0; i < choices.size(); i++) {
             float y = FIRST_Y + i * PITCH;
-            SstType.text(c, choices.get(i), TEXT_X + dx, y + 11, text, a);
+            Lettering.text(c, choices.get(i), TEXT_X + dx, y + 11, text, a);
             ui.frame(c, FRAME_L + dx, y - HALF, FRAME_R + dx, y + HALF, a * trail.at(i, now, true));
         }
     }

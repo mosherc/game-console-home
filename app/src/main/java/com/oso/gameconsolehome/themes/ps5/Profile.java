@@ -12,6 +12,7 @@ import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.core.HomeItem;
 import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.Spring;
 import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
@@ -61,14 +62,14 @@ final class Profile {
         this.ui = ui;
         this.tiles = tiles;
         this.listener = listener;
-        name = SstType.style(type.medium, 56, Color.WHITE);
-        sub = SstType.style(type.light, 28, Ps5Ui.DIM);
-        stat = SstType.style(type.medium, 28, Color.WHITE);
-        bio = SstType.style(type.light, 28, Color.WHITE);
-        heading = SstType.style(type.medium, 30, Color.WHITE);
-        label = SstType.style(type.light, 25, Color.WHITE);
-        labelDim = SstType.style(type.light, 22, Ps5Ui.DIM);
-        onWhite = SstType.style(type.medium, 20, Color.rgb(24, 24, 27));
+        name = Lettering.style(type.medium, 56, Color.WHITE);
+        sub = Lettering.style(type.light, 28, Ps5Ui.DIM);
+        stat = Lettering.style(type.medium, 28, Color.WHITE);
+        bio = Lettering.style(type.light, 28, Color.WHITE);
+        heading = Lettering.style(type.medium, 30, Color.WHITE);
+        label = Lettering.style(type.light, 25, Color.WHITE);
+        labelDim = Lettering.style(type.light, 22, Ps5Ui.DIM);
+        onWhite = Lettering.style(type.medium, 20, Color.rgb(24, 24, 27));
         centreLabel = new Paint(label);
         centreLabel.setTextAlign(Paint.Align.CENTER);
         centreDim = new Paint(labelDim);
@@ -135,40 +136,40 @@ final class Profile {
         ui.box(c, AVATAR_CX - AVATAR_R - 6, AVATAR_CY - AVATAR_R - 6, AVATAR_CX + AVATAR_R + 6, AVATAR_CY + AVATAR_R + 6,
                 AVATAR_R + 6, BACKDROP, a);
         tiles.circle(c, Gamer.picture(), AVATAR_CX, AVATAR_CY, AVATAR_R, a);
-        SstType.text(c, Gamer.tag(), NAME_X, NAME_BASELINE, name, a);
+        Lettering.text(c, Gamer.tag(), NAME_X, NAME_BASELINE, name, a);
         String tier = Gamer.tier(), where = Gamer.location();
         String line = tier.isEmpty() ? where : where.isEmpty() ? tier + " member" : tier + " member  ·  " + where;
-        if (!line.isEmpty()) SstType.text(c, line, NAME_X, SUB_BASELINE, sub, a);
+        if (!line.isEmpty()) Lettering.text(c, line, NAME_X, SUB_BASELINE, sub, a);
 
         float x = NAME_X + 14;
         ui.trophy(c, x, STATS_BASELINE - 10, 30, Ps5Ui.GOLD, a);
         x = statText(c, String.valueOf(Gamer.achievements()), x + 24, a) + 48;
         ui.box(c, x - 14, STATS_BASELINE - 24, x + 14, STATS_BASELINE + 4, 14, Color.WHITE, a);
-        SstType.text(c, "G", x - 7, STATS_BASELINE - 3, onWhite, a);
+        Lettering.text(c, "G", x - 7, STATS_BASELINE - 3, onWhite, a);
         x = statText(c, Gamer.score(), x + 26, a) + 52;
         ui.people(c, x, STATS_BASELINE - 12, 32, Color.WHITE, a);
         int online = Gamer.friendsOnline();
         x = statText(c, Gamer.friends().size() + (Gamer.friends().size() == 1 ? " friend" : " friends"), x + 28, a);
         if (online > 0) {
             ui.box(c, x + 28, STATS_BASELINE - 16, x + 40, STATS_BASELINE - 4, 6, Ps5Ui.ONLINE, a);
-            SstType.text(c, online + " online", x + 50, STATS_BASELINE, sub, a);
+            Lettering.text(c, online + " online", x + 50, STATS_BASELINE, sub, a);
         }
 
         String about = Gamer.bio().trim();
-        List<String> lines = SstType.wrap(about.isEmpty() ? "No About me yet." : about, bio, BIO_W, 3);
-        SstType.lines(c, lines, LEFT, BIO_BASELINE + BIO_LEADING, BIO_LEADING, bio, about.isEmpty() ? a * 0.6f : a, false);
+        List<String> lines = Lettering.wrap(about.isEmpty() ? "No About me yet." : about, bio, BIO_W, 3);
+        Lettering.lines(c, lines, LEFT, BIO_BASELINE + BIO_LEADING, BIO_LEADING, bio, about.isEmpty() ? a * 0.6f : a, false);
     }
 
     /** A stat's text after its icon; returns where it ends. */
     private float statText(Canvas c, String s, float x, float a) {
-        SstType.text(c, s, x, STATS_BASELINE, stat, a);
+        Lettering.text(c, s, x, STATS_BASELINE, stat, a);
         return x + stat.measureText(s);
     }
 
     private void games(Canvas c, float a) {
-        SstType.text(c, "Games", LEFT, GAMES_HEADING, heading, a);
+        Lettering.text(c, "Games", LEFT, GAMES_HEADING, heading, a);
         if (games.isEmpty()) {
-            SstType.text(c, "Games you play on this TV show here.", LEFT, GAME_T + 40, labelDim, a);
+            Lettering.text(c, "Games you play on this TV show here.", LEFT, GAME_T + 40, labelDim, a);
             return;
         }
         long now = System.currentTimeMillis();
@@ -183,20 +184,20 @@ final class Profile {
             boolean focused = row == GAMES && i == game;
             if (focused) {
                 ui.ring(c, l, GAME_T, l + GAME, GAME_T + GAME, GAME * Tiles.RADIUS, a);
-                SstType.text(c, SstType.fit(g.label, label, GAME_PITCH * 2.4f), l, base, label, a);
-                SstType.text(c, "Last played " + ago.toLowerCase(Locale.ROOT), l, base + 32, labelDim, a);
+                Lettering.text(c, Lettering.fit(g.label, label, GAME_PITCH * 2.4f), l, base, label, a);
+                Lettering.text(c, "Last played " + ago.toLowerCase(Locale.ROOT), l, base + 32, labelDim, a);
             } else if (row != GAMES || i != game + 1 && i != game + 2) {
                 // the focused game's name runs on under its neighbours, so theirs give way
-                SstType.text(c, ago, l, base, labelDim, a);
+                Lettering.text(c, ago, l, base, labelDim, a);
             }
         }
     }
 
     private void friends(Canvas c, float a) {
         List<Gamer.Friend> friends = Gamer.friends();
-        SstType.text(c, "Friends", LEFT, FRIENDS_HEADING, heading, a);
+        Lettering.text(c, "Friends", LEFT, FRIENDS_HEADING, heading, a);
         if (friends.isEmpty()) {
-            SstType.text(c, "No friends to show yet.", LEFT, FRIENDS_HEADING + 60, labelDim, a);
+            Lettering.text(c, "No friends to show yet.", LEFT, FRIENDS_HEADING + 60, labelDim, a);
             return;
         }
         float dx = -friendScroll.value * FRIEND_PITCH;
@@ -214,8 +215,8 @@ final class Profile {
             boolean focused = row == FRIENDS && i == friend;
             if (focused) ui.ring(c, cx - FRIEND_R, FRIEND_CY - FRIEND_R, cx + FRIEND_R, FRIEND_CY + FRIEND_R, FRIEND_R, a);
             float base = FRIEND_CY + FRIEND_R + 44;
-            SstType.text(c, SstType.fit(f.tag, centreLabel, FRIEND_PITCH - 16), cx, base, centreLabel, a);
-            if (focused) SstType.text(c, SstType.fit(f.presence, centreDim, FRIEND_PITCH * 1.6f), cx, base + 32, centreDim, a);
+            Lettering.text(c, Lettering.fit(f.tag, centreLabel, FRIEND_PITCH - 16), cx, base, centreLabel, a);
+            if (focused) Lettering.text(c, Lettering.fit(f.presence, centreDim, FRIEND_PITCH * 1.6f), cx, base + 32, centreDim, a);
         }
     }
 

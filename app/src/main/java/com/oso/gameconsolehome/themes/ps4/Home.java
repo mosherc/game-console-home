@@ -11,8 +11,8 @@ import android.view.animation.PathInterpolator;
 
 import com.oso.gameconsolehome.core.HomeItem;
 import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.Spring;
-import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
 
 import java.util.Date;
@@ -71,9 +71,9 @@ final class Home {
         row = new TileRow(ui, tiles);
         functions = new FunctionArea(ui, nav.watchNext());
         feed = new Feed(ui, tiles, nav);
-        clock = SstType.style(ui.type.light, 36, Ps4Ui.TEXT);
+        clock = Lettering.style(ui.type.light, 36, Ps4Ui.TEXT);
         clock.setTextAlign(Paint.Align.RIGHT);
-        name = SstType.style(ui.type.light, 62, Ps4Ui.TEXT);
+        name = Lettering.style(ui.type.light, 62, Ps4Ui.TEXT);
     }
 
     /** New contents (start, or the apps changed): the same tile stays selected where it can. */
@@ -145,7 +145,7 @@ final class Home {
     }
 
     void clock(Canvas c, float alpha) {
-        SstType.text(c, DateFormat.getTimeFormat(context).format(new Date()), CLOCK_RIGHT, CLOCK_BASELINE, clock, alpha);
+        Lettering.text(c, DateFormat.getTimeFormat(context).format(new Date()), CLOCK_RIGHT, CLOCK_BASELINE, clock, alpha);
     }
 
     /** How far what belongs to the selected tile has come in since the last move. */
@@ -153,13 +153,13 @@ final class Home {
 
     private void name(Canvas c, long now, float alpha) {
         if (now < movedAt + NAME_LEAVES) {
-            SstType.text(c, lastName, NAME_X, NAME_BASELINE, name, alpha);
+            Lettering.text(c, lastName, NAME_X, NAME_BASELINE, name, alpha);
             return;
         }
         float in = settled(now);
         // it sinks with the tile as the function area opens
         float y = NAME_BASELINE + NAME_RISE * (1 - in) + (1100 - NAME_BASELINE) * open.value;
-        SstType.text(c, SstType.fit(item().label, name, NAME_W), NAME_X, y, name, alpha * in);
+        Lettering.text(c, Lettering.fit(item().label, name, NAME_W), NAME_X, y, name, alpha * in);
     }
 
     private void hints(Canvas c, float alpha) {
@@ -239,7 +239,7 @@ final class Home {
 
     private void select(int i, long now) {
         // held down, the name that was last readable stays until the row rests
-        if (now >= movedAt + NAME_LEAVES) lastName = SstType.fit(item().label, name, NAME_W);
+        if (now >= movedAt + NAME_LEAVES) lastName = Lettering.fit(item().label, name, NAME_W);
         selected = i;
         selectedKey = item().key;
         movedAt = now;

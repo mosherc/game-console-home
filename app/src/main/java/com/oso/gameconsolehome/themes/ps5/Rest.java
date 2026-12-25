@@ -10,6 +10,7 @@ import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
 
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.SstType;
 
 import java.io.IOException;
@@ -41,8 +42,8 @@ final class Rest {
     Rest(AssetManager assets, SstType type, Executor worker) {
         this.assets = assets;
         this.worker = worker;
-        title = SstType.style(type.light, 54, Color.WHITE);
-        sub = SstType.style(type.light, 30, Color.argb(214, 255, 255, 255));
+        title = Lettering.style(type.light, 54, Color.WHITE);
+        sub = Lettering.style(type.light, 30, Color.argb(214, 255, 255, 255));
         Bitmap soft = Dust.soft(64);
         // fine pale dust everywhere, and gold motes round the console on the right
         dust = new Dust(11)
@@ -93,8 +94,8 @@ final class Rest {
         }
         dust.draw(c, t, 1, a, null, 0);
         float text = a * Boot.clamp((t - CUT) / TEXT_IN, 0, 1);
-        for (int i = 0; i < TITLE.length; i++) SstType.text(c, TITLE[i], X, TITLE_BASELINE + i * TITLE_LEADING, title, text);
-        for (int i = 0; i < SUB.length; i++) SstType.text(c, SUB[i], X, SUB_BASELINE + i * SUB_LEADING, sub, text);
+        for (int i = 0; i < TITLE.length; i++) Lettering.text(c, TITLE[i], X, TITLE_BASELINE + i * TITLE_LEADING, title, text);
+        for (int i = 0; i < SUB.length; i++) Lettering.text(c, SUB[i], X, SUB_BASELINE + i * SUB_LEADING, sub, text);
     }
 
     private void finish() {

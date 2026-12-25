@@ -6,7 +6,7 @@ import android.graphics.Paint;
 import android.os.Handler;
 import android.os.Looper;
 
-import com.oso.gameconsolehome.core.SstType;
+import com.oso.gameconsolehome.core.Lettering;
 
 /** Going into rest mode: the console's notice over the background, then black. */
 final class Rest {
@@ -20,9 +20,9 @@ final class Rest {
 
     Rest(Ps4Ui ui) {
         this.ui = ui;
-        title = SstType.style(ui.type.light, 42, Ps4Ui.TEXT);
+        title = Lettering.style(ui.type.light, 42, Ps4Ui.TEXT);
         title.setTextAlign(Paint.Align.CENTER);
-        notice = SstType.style(ui.type.light, 34, Ps4Ui.SOFT);
+        notice = Lettering.style(ui.type.light, 34, Ps4Ui.SOFT);
         notice.setTextAlign(Paint.Align.CENTER);
     }
 
@@ -37,8 +37,8 @@ final class Rest {
     void draw(Canvas c, long now) {
         if (!active()) return;
         float t = (now - startedAt) / 1000f, a = Ps4Ui.clamp(t / FADE);
-        SstType.text(c, TITLE, Ps4View.W / 2, 520, title, a);
-        SstType.text(c, NOTICE, Ps4View.W / 2, 590, notice, a);
+        Lettering.text(c, TITLE, Ps4View.W / 2, 520, title, a);
+        Lettering.text(c, NOTICE, Ps4View.W / 2, 590, notice, a);
         ui.box(c, 0, 0, Ps4View.W, Ps4View.H, Color.BLACK, (t - FADE_FROM) / (END - FADE_FROM));
         if (t < END) return;
         startedAt = -1;

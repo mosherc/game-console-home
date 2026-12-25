@@ -10,7 +10,7 @@ import android.graphics.Shader;
 
 import com.oso.gameconsolehome.core.ArtPack;
 import com.oso.gameconsolehome.core.HomeItem;
-import com.oso.gameconsolehome.core.SstType;
+import com.oso.gameconsolehome.core.Lettering;
 
 import java.util.concurrent.Executor;
 
@@ -31,7 +31,7 @@ final class Tiles {
     Tiles(Ps4Ui ui, AssetManager assets, Executor worker, Runnable redraw) {
         this.ui = ui;
         art = new ArtPack(assets, worker, redraw);
-        label = SstType.style(ui.type.medium, 20, Ps4Ui.TEXT);
+        label = Lettering.style(ui.type.medium, 20, Ps4Ui.TEXT);
         label.setTextAlign(Paint.Align.CENTER);
         // in a unit square, scaled to the tile
         system.setShader(new LinearGradient(0, 0, 0, 1, new int[] {Color.rgb(0, 28, 150), Color.rgb(0, 28, 150), Color.rgb(0, 13, 99)},
@@ -81,7 +81,7 @@ final class Tiles {
                 ui.glyph(c, Glyph.INPUT, x, y - s * 0.06f, s * 0.44f, Ps4Ui.TEXT, alpha);
                 if (it.badge != null) {
                     label.setTextSize(s * LABEL_SIZE);
-                    SstType.text(c, it.badge, x, t + s * 0.82f, label, alpha);
+                    Lettering.text(c, it.badge, x, t + s * 0.82f, label, alpha);
                 }
                 break;
             default: {

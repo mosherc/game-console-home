@@ -9,7 +9,8 @@ import android.view.KeyEvent;
 
 import com.oso.gameconsolehome.core.HomeItem;
 import com.oso.gameconsolehome.core.Keys;
-import com.oso.gameconsolehome.core.SstType;
+import com.oso.gameconsolehome.core.Lettering;
+import com.oso.gameconsolehome.core.Trail;
 import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.xbox.Gamer;
 
@@ -46,7 +47,7 @@ final class Feed {
     private final Tiles tiles;
     private final Nav nav;
     private final Paint who, when, title, sub, presence;
-    private final Trail trail = new Trail();
+    private final Trail trail = Ps4Ui.trail();
     private final List<Card> cards = new ArrayList<>();
     private List<HomeItem> all = new ArrayList<>();
     private boolean hub;
@@ -55,12 +56,12 @@ final class Feed {
         this.ui = ui;
         this.tiles = tiles;
         this.nav = nav;
-        who = SstType.style(ui.type.light, 31, Ps4Ui.TEXT);
-        when = SstType.style(ui.type.light, 25, Ps4Ui.SOFT);
+        who = Lettering.style(ui.type.light, 31, Ps4Ui.TEXT);
+        when = Lettering.style(ui.type.light, 25, Ps4Ui.SOFT);
         when.setTextAlign(Paint.Align.RIGHT);
-        title = SstType.style(ui.type.light, 38, Ps4Ui.TEXT);
-        presence = SstType.style(ui.type.light, 25, Ps4Ui.SOFT);
-        sub = SstType.style(ui.type.light, 28, Ps4Ui.SOFT);
+        title = Lettering.style(ui.type.light, 38, Ps4Ui.TEXT);
+        presence = Lettering.style(ui.type.light, 25, Ps4Ui.SOFT);
+        sub = Lettering.style(ui.type.light, 28, Ps4Ui.SOFT);
     }
 
     void show(HomeItem of, Ps4Model model) {
@@ -104,10 +105,10 @@ final class Feed {
             if (!f.online || n == FRIENDS) continue;
             float t = SIDE_TOP + n++ * SIDE_PITCH, x = SIDE_X + SIDE_PICTURE + 18;
             ui.picture(c, f.picture(), SIDE_X, t, SIDE_X + SIDE_PICTURE, t + SIDE_PICTURE, a);
-            SstType.text(c, SstType.fit(f.tag, who, SIDE_R - x), x, t + 38, who, a);
-            SstType.text(c, SstType.fit(f.presence, presence, SIDE_R - x), x, t + 76, presence, a);
+            Lettering.text(c, Lettering.fit(f.tag, who, SIDE_R - x), x, t + 38, who, a);
+            Lettering.text(c, Lettering.fit(f.presence, presence, SIDE_R - x), x, t + 76, presence, a);
         }
-        if (n > 0) SstType.text(c, "Online Friends", SIDE_X, SIDE_BASELINE, sub, a);
+        if (n > 0) Lettering.text(c, "Online Friends", SIDE_X, SIDE_BASELINE, sub, a);
     }
 
     private void card(Canvas c, Card card, float t, float a) {
@@ -144,12 +145,12 @@ final class Feed {
             name = it.label;
             about = it.opens == 1 ? "Opened once" : "Opened " + it.opens + " times";
         }
-        SstType.text(c, right, RIGHT - PAD, t + 58, when, a);
-        SstType.text(c, SstType.fit(line, who, RIGHT - PAD * 2 - x - when.measureText(right)), x, t + 59, who, a);
+        Lettering.text(c, right, RIGHT - PAD, t + 58, when, a);
+        Lettering.text(c, Lettering.fit(line, who, RIGHT - PAD * 2 - x - when.measureText(right)), x, t + 59, who, a);
         float tx = LEFT + wide + PAD, room = RIGHT - PAD - tx;
-        List<String> names = SstType.wrap(name, title, room, 2);
-        SstType.lines(c, names, tx, body + 50, TITLE_LEADING, title, a, false);
-        SstType.text(c, SstType.fit(about, sub, room), tx, body + 50 + names.size() * TITLE_LEADING, sub, a);
+        List<String> names = Lettering.wrap(name, title, room, 2);
+        Lettering.lines(c, names, tx, body + 50, TITLE_LEADING, title, a, false);
+        Lettering.text(c, Lettering.fit(about, sub, room), tx, body + 50 + names.size() * TITLE_LEADING, sub, a);
     }
 
     private static String sentence(String caps) { return caps.charAt(0) + caps.substring(1).toLowerCase(Locale.US); }

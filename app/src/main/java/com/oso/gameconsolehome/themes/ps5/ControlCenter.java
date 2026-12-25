@@ -13,6 +13,7 @@ import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.core.HomeItem;
 import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.Music;
 import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
@@ -84,10 +85,10 @@ final class ControlCenter {
         this.tiles = tiles;
         this.listener = listener;
         power = new Panel(type, ui);
-        label = SstType.style(type.light, 22, Color.WHITE);
+        label = Lettering.style(type.light, 22, Color.WHITE);
         label.setTextAlign(Paint.Align.CENTER);
-        sub = SstType.style(type.light, 24, Color.argb(200, 255, 255, 255));
-        title = SstType.style(type.medium, 28.5f, Color.WHITE);
+        sub = Lettering.style(type.light, 24, Color.argb(200, 255, 255, 255));
+        title = Lettering.style(type.medium, 28.5f, Color.WHITE);
         // the home behind dims most at the top and foot, least over the middle (measured against the home)
         dim.setShader(new LinearGradient(0, 0, 0, Ps5View.H,
                 new int[] {black(0.82f), black(0.84f), black(0.7f), black(0.56f), black(0.55f), black(0.66f), black(0.93f), black(1)},
@@ -190,8 +191,8 @@ final class ControlCenter {
         float bx = l + BADGE_IN + BADGE / 2, by = t + BADGE_IN + BADGE / 2;
         if (it.game) ui.controller(c, bx, by + 1, 30, INK, a);
         else ui.play(c, bx + 2, by, 22, INK, a);
-        SstType.text(c, "Recently played", l + TEXT_X, b - SUB_UP, sub, a);
-        SstType.text(c, SstType.fit(it.label, title, w - 2 * TEXT_X), l + TEXT_X, b - TITLE_UP, title, a);
+        Lettering.text(c, "Recently played", l + TEXT_X, b - SUB_UP, sub, a);
+        Lettering.text(c, Lettering.fit(it.label, title, w - 2 * TEXT_X), l + TEXT_X, b - TITLE_UP, title, a);
         if (focused) ui.ring(c, l, t, rr, b, CARD_RADIUS, a);
     }
 
@@ -205,7 +206,7 @@ final class ControlCenter {
             if (disc > 0) {
                 ui.box(c, x - DISC_R, STRIP_Y - DISC_R, x + DISC_R, STRIP_Y + DISC_R, DISC_R, Color.WHITE, a * disc);
                 ui.outline(c, x - HALO_R, STRIP_Y - HALO_R, x + HALO_R, STRIP_Y + HALO_R, HALO_R, HALO_W, HALO, a * disc);
-                SstType.text(c, LABELS[i], x, LABEL_BASELINE, label, a * disc);
+                Lettering.text(c, LABELS[i], x, LABEL_BASELINE, label, a * disc);
             }
             int ink = disc > 0.5f ? INK : Color.WHITE;
             glyph(c, i, x, ink, ia);

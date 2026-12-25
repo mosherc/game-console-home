@@ -6,7 +6,9 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.SstType;
+import com.oso.gameconsolehome.core.Trail;
 import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.xbox.Gamer;
 
@@ -33,10 +35,13 @@ final class Ps4Ui {
     Ps4Ui(SstType type) {
         this.type = type;
         stroke.setStyle(Paint.Style.STROKE);
-        hint = SstType.style(type.light, 31, TEXT);
-        hintKey = SstType.style(type.medium, 17, TEXT);
+        hint = Lettering.style(type.light, 31, TEXT);
+        hintKey = Lettering.style(type.medium, 17, TEXT);
         hintKey.setTextAlign(Paint.Align.CENTER);
     }
+
+    /** The focus frame drops at once to over half, then is gone within the half second (from the console's lists). */
+    static Trail trail() { return new Trail(0.62f, 400); }
 
     static float clamp(float v) { return Math.max(0, Math.min(1, v)); }
 
@@ -100,7 +105,7 @@ final class Ps4Ui {
     /** The player's picture and name, as at the foot of every page. */
     void player(Canvas c, float x, float alpha) {
         picture(c, Gamer.picture(), x, FOOT_Y - 24, x + 48, FOOT_Y + 24, alpha);
-        SstType.text(c, SstType.fit(Gamer.tag(), hint, 300), x + 60, FOOT_BASELINE, hint, alpha);
+        Lettering.text(c, Lettering.fit(Gamer.tag(), hint, 300), x + 60, FOOT_BASELINE, hint, alpha);
     }
 
     /** A page's foot: its line, what the buttons do, and the player. */
@@ -114,7 +119,7 @@ final class Ps4Ui {
         c.drawLine(127 - s, FOOT_Y - s, 127 + s, FOOT_Y + s, stroke);
         c.drawLine(127 - s, FOOT_Y + s, 127 + s, FOOT_Y - s, stroke);
         c.drawCircle(127, FOOT_Y, 15, stroke);
-        SstType.text(c, "Enter", 150, FOOT_BASELINE, hint, alpha);
+        Lettering.text(c, "Enter", 150, FOOT_BASELINE, hint, alpha);
         dot(c, 281, FOOT_Y, 16, Color.rgb(28, 40, 84), alpha);
         stroke.setColor(Color.rgb(170, 200, 255));
         stroke.setAlpha(alpha(alpha));
@@ -122,7 +127,7 @@ final class Ps4Ui {
         stroke.setColor(Color.rgb(255, 96, 72));
         stroke.setAlpha(alpha(alpha));
         c.drawCircle(281, FOOT_Y, 8, stroke);
-        SstType.text(c, "Back", 304, FOOT_BASELINE, hint, alpha);
+        Lettering.text(c, "Back", 304, FOOT_BASELINE, hint, alpha);
         player(c, 1420, alpha);
     }
 
@@ -133,8 +138,8 @@ final class Ps4Ui {
         shape.setColor(Color.rgb(62, 70, 98));
         shape.setAlpha(alpha(alpha));
         c.drawRoundRect(r, 6, 6, shape);
-        SstType.text(c, key, x + w / 2, FOOT_Y + 6, hintKey, alpha);
-        SstType.text(c, text, x + w + 10, FOOT_BASELINE, hint, alpha);
+        Lettering.text(c, key, x + w / 2, FOOT_Y + 6, hintKey, alpha);
+        Lettering.text(c, text, x + w + 10, FOOT_BASELINE, hint, alpha);
         return x + w + 10 + hint.measureText(text) + 48;
     }
 }

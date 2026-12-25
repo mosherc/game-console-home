@@ -10,6 +10,7 @@ import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.core.HomeItem;
 import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.Spring;
 import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
@@ -58,15 +59,15 @@ final class Search {
         this.ui = ui;
         this.tiles = tiles;
         this.listener = listener;
-        field = SstType.style(type.light, 36, Color.WHITE);
-        placeholder = SstType.style(type.light, 36, Ps5Ui.DIM);
-        heading = SstType.style(type.medium, 28, Color.WHITE);
-        name = SstType.style(type.light, 26, Color.WHITE);
-        key = SstType.style(type.light, 34, Color.WHITE);
+        field = Lettering.style(type.light, 36, Color.WHITE);
+        placeholder = Lettering.style(type.light, 36, Ps5Ui.DIM);
+        heading = Lettering.style(type.medium, 28, Color.WHITE);
+        name = Lettering.style(type.light, 26, Color.WHITE);
+        key = Lettering.style(type.light, 34, Color.WHITE);
         key.setTextAlign(Paint.Align.CENTER);
         keyFocused = new Paint(key);
         keyFocused.setColor(INK);
-        small = SstType.style(type.light, 27, Color.WHITE);
+        small = Lettering.style(type.light, 27, Color.WHITE);
         small.setTextAlign(Paint.Align.CENTER);
         smallFocused = new Paint(small);
         smallFocused.setColor(INK);
@@ -139,10 +140,10 @@ final class Search {
         ui.box(c, LEFT, FIELD_T, RIGHT, FIELD_B, h / 2, FIELD, a);
         ui.search(c, LEFT + 42, (FIELD_T + FIELD_B) / 2 + 2, Color.WHITE, a);
         if (query.length() == 0) {
-            SstType.text(c, "Search for games and apps", FIELD_TEXT_X, FIELD_BASELINE, placeholder, a);
+            Lettering.text(c, "Search for games and apps", FIELD_TEXT_X, FIELD_BASELINE, placeholder, a);
         } else {
             String q = query.toString();
-            SstType.text(c, q, FIELD_TEXT_X, FIELD_BASELINE, field, a);
+            Lettering.text(c, q, FIELD_TEXT_X, FIELD_BASELINE, field, a);
             // the caret, while the keyboard has focus
             if (!inResults) {
                 float x = FIELD_TEXT_X + field.measureText(q) + 4;
@@ -153,7 +154,7 @@ final class Search {
 
     private void results(Canvas c, float a) {
         String title = recent ? "Recently opened" : results.isEmpty() ? "No results" : "Games and Apps";
-        SstType.text(c, title, LEFT, HEADING_BASELINE, heading, a);
+        Lettering.text(c, title, LEFT, HEADING_BASELINE, heading, a);
         c.save();
         c.translate(-scroll.value * TILE_PITCH, 0);
         for (int i = 0; i < results.size(); i++) {
@@ -163,7 +164,7 @@ final class Search {
             tiles.draw(c, it, l, TILE_T, TILE, a);
             if (inResults && i == result) {
                 ui.ring(c, l, TILE_T, l + TILE, TILE_T + TILE, TILE * Tiles.RADIUS, a);
-                SstType.text(c, SstType.fit(it.label, name, TILE_PITCH * 2), l, TILE_T + TILE + NAME_GAP, name, a);
+                Lettering.text(c, Lettering.fit(it.label, name, TILE_PITCH * 2), l, TILE_T + TILE + NAME_GAP, name, a);
             }
         }
         c.restore();
@@ -183,9 +184,9 @@ final class Search {
                 ui.box(c, l, t, rr, t + KEY_H, KEY_RADIUS, f ? Color.WHITE : KEY, a);
                 float cx = (l + rr) / 2;
                 if (r < ROWS.length) {
-                    SstType.text(c, String.valueOf(ROWS[r].charAt(k)), cx, t + KEY_H / 2 + 12, f ? keyFocused : key, a);
+                    Lettering.text(c, String.valueOf(ROWS[r].charAt(k)), cx, t + KEY_H / 2 + 12, f ? keyFocused : key, a);
                 } else {
-                    SstType.text(c, BOTTOM[k], cx, t + KEY_H / 2 + 10, f ? smallFocused : small, a);
+                    Lettering.text(c, BOTTOM[k], cx, t + KEY_H / 2 + 10, f ? smallFocused : small, a);
                 }
                 column += span;
             }

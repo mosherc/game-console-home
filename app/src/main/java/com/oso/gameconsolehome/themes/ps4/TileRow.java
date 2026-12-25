@@ -4,8 +4,9 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 
 import com.oso.gameconsolehome.core.HomeItem;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.Spring;
-import com.oso.gameconsolehome.core.SstType;
+import com.oso.gameconsolehome.core.Trail;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +39,7 @@ final class TileRow {
     private final Tiles tiles;
     private final Paint button;
     private final Spring place = new Spring(QUICK);
-    private final Trail trail = new Trail();
+    private final Trail trail = Ps4Ui.trail();
     private List<HomeItem> items = new ArrayList<>();
     /** The last tile laid out: its left, top and side. */
     private float left, top, side;
@@ -46,7 +47,7 @@ final class TileRow {
     TileRow(Ps4Ui ui, Tiles tiles) {
         this.ui = ui;
         this.tiles = tiles;
-        button = SstType.style(ui.type.light, 31, Ps4Ui.TEXT);
+        button = Lettering.style(ui.type.light, 31, Ps4Ui.TEXT);
         button.setTextAlign(Paint.Align.CENTER);
     }
 
@@ -98,7 +99,7 @@ final class TileRow {
             ui.box(c, l, t + s, l + s, t + s + foot, Ps4Ui.START, a);
             float ink = a * Ps4Ui.clamp(near * 3 - 2);
             if (it.kind == HomeItem.Kind.HUB) ui.glyph(c, Glyph.DOWN, l + s / 2, t + s + foot / 2, 30, Ps4Ui.TEXT, ink);
-            else SstType.text(c, "Start", l + s / 2, t + s + BUTTON_BASELINE, button, ink);
+            else Lettering.text(c, "Start", l + s / 2, t + s + BUTTON_BASELINE, button, ink);
         }
         ui.frame(c, l - FRAME_OUT, t - FRAME_OUT, l + s + FRAME_OUT, t + s + foot + FRAME_OUT,
                 a * trail.at(i, now, focused) * (1 - p.sunk) * p.grown);

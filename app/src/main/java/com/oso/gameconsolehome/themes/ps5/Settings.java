@@ -8,6 +8,7 @@ import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.core.Keys;
 import com.oso.gameconsolehome.core.LauncherSettings;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Theme;
 import com.oso.gameconsolehome.core.Tween;
@@ -42,14 +43,14 @@ final class Settings {
         this.ui = ui;
         this.launcher = launcher;
         this.listener = listener;
-        title = SstType.style(type.light, 48, Color.WHITE);
-        item = SstType.style(type.light, 32, Color.WHITE);
-        itemFocused = SstType.style(type.roman, 32, Color.BLACK);
-        value = SstType.style(type.light, 28, Ps5Ui.DIM);
+        title = Lettering.style(type.light, 48, Color.WHITE);
+        item = Lettering.style(type.light, 32, Color.WHITE);
+        itemFocused = Lettering.style(type.roman, 32, Color.BLACK);
+        value = Lettering.style(type.light, 28, Ps5Ui.DIM);
         value.setTextAlign(Paint.Align.RIGHT);
         valueFocused = new Paint(value);
         valueFocused.setColor(Color.argb(170, 0, 0, 0));
-        hint = SstType.style(type.light, 24, Ps5Ui.DIM);
+        hint = Lettering.style(type.light, 24, Ps5Ui.DIM);
     }
 
     boolean isOpen() { return open; }
@@ -80,7 +81,7 @@ final class Settings {
         float a = fade.value;
         if (a <= 0) return;
         ui.box(c, 0, 0, Ps5View.W, Ps5View.H, 0, BACKDROP, a);
-        SstType.text(c, themes ? "Switch Theme" : "Settings", LEFT, TITLE_BASELINE, title, a);
+        Lettering.text(c, themes ? "Switch Theme" : "Settings", LEFT, TITLE_BASELINE, title, a);
         if (themes) {
             List<String[]> all = launcher.themes();
             int active = launcher.activeTheme();
@@ -93,7 +94,7 @@ final class Settings {
             row(c, HIDDEN, HIDDEN, "Hidden Apps", launcher.hiddenLabel(), a);
             row(c, TV, TV, "TV Settings", null, a);
         }
-        SstType.text(c, themes ? "OK: Switch    Back: Settings" : "OK: Select    Back: Close", LEFT, HINT_BASELINE, hint, a);
+        Lettering.text(c, themes ? "OK: Switch    Back: Settings" : "OK: Select    Back: Close", LEFT, HINT_BASELINE, hint, a);
     }
 
     /** One line of the list at a slot, for entry i. */
@@ -101,8 +102,8 @@ final class Settings {
         float top = ROW_TOP + slot * ROW_H;
         boolean f = i == index;
         if (f) ui.box(c, LEFT, top, LEFT + ROW_W, top + ROW_H - 8, ROW_RADIUS, Ps5Ui.GLASS_FOCUS, a);
-        SstType.text(c, label, LEFT + TEXT_PAD, top + ROW_BASELINE, f ? itemFocused : item, a);
-        if (v != null) SstType.text(c, v, LEFT + ROW_W - TEXT_PAD, top + ROW_BASELINE, f ? valueFocused : value, a);
+        Lettering.text(c, label, LEFT + TEXT_PAD, top + ROW_BASELINE, f ? itemFocused : item, a);
+        if (v != null) Lettering.text(c, v, LEFT + ROW_W - TEXT_PAD, top + ROW_BASELINE, f ? valueFocused : value, a);
     }
 
     boolean key(KeyEvent e) {

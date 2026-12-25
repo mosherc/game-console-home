@@ -13,6 +13,7 @@ import android.graphics.Shader;
 
 import com.oso.gameconsolehome.core.Catalog;
 import com.oso.gameconsolehome.core.HomeItem;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.WatchNext;
 
@@ -53,12 +54,12 @@ final class Cards {
         this.ui = ui;
         this.tiles = tiles;
         this.watchNext = watchNext;
-        title = SstType.style(type.medium, 25, Color.WHITE);
-        name = SstType.style(type.medium, 30, Color.WHITE);
-        body = SstType.style(type.light, 25, Color.WHITE);
-        dim = SstType.style(type.light, 22, Ps5Ui.DIM);
-        pill = SstType.style(type.medium, 17, Color.WHITE);
-        glyph = SstType.style(type.medium, 22, Color.WHITE);
+        title = Lettering.style(type.medium, 25, Color.WHITE);
+        name = Lettering.style(type.medium, 30, Color.WHITE);
+        body = Lettering.style(type.light, 25, Color.WHITE);
+        dim = Lettering.style(type.light, 22, Ps5Ui.DIM);
+        pill = Lettering.style(type.medium, 17, Color.WHITE);
+        glyph = Lettering.style(type.medium, 22, Color.WHITE);
         glyph.setTextAlign(Paint.Align.CENTER);
         // the cards never move on the page, so the shading under the picture's text is built once
         foot.setShader(new LinearGradient(0, TOP + H - 190, 0, TOP + H, Color.TRANSPARENT, Color.argb(215, 0, 0, 0),
@@ -149,14 +150,14 @@ final class Cards {
         String header = showApp && !item.appLabel.isEmpty()
                 ? (item.typeLabel() + " · " + item.appLabel)
                 : item.typeLabel();
-        SstType.text(c, SstType.fit(header, pill, W - TEXT_X - PAD), l + TEXT_X, TOP + HEADER_BASELINE - 2, pill, a);
+        Lettering.text(c, Lettering.fit(header, pill, W - TEXT_X - PAD), l + TEXT_X, TOP + HEADER_BASELINE - 2, pill, a);
         float progress = item.progress();
         float titleY = progress > 0f ? (TOP + H - 72) : (TOP + H - 62);
         float subY = progress > 0f ? (TOP + H - 38) : (TOP + H - 26);
-        SstType.text(c, SstType.fit(item.title, name, W - PAD * 2), l + PAD, titleY, name, a);
+        Lettering.text(c, Lettering.fit(item.title, name, W - PAD * 2), l + PAD, titleY, name, a);
         String sub = item.subtitle();
         if (sub.isEmpty()) sub = item.appLabel;
-        SstType.text(c, SstType.fit(sub, dim, W - PAD * 2), l + PAD, subY, dim, a);
+        Lettering.text(c, Lettering.fit(sub, dim, W - PAD * 2), l + PAD, subY, dim, a);
         if (progress > 0f) {
             float barL = l + PAD, barR = l + W - PAD, barT = TOP + H - 18, barB = TOP + H - 12;
             ui.box(c, barL, barT, barR, barB, 3, Color.argb(90, 255, 255, 255), a);
@@ -173,33 +174,33 @@ final class Cards {
         foot.setAlpha(Math.round(255 * a));
         c.drawRoundRect(r, RADIUS, RADIUS, foot);
         ui.play(c, l + ICON_X, TOP + ICON_Y, 24, Color.WHITE, a);
-        SstType.text(c, it.game ? "Jump Back In" : "Open", l + TEXT_X, TOP + HEADER_BASELINE, title, a);
-        SstType.text(c, SstType.fit(it.label, name, W - PAD * 2), l + PAD, TOP + H - 62, name, a);
+        Lettering.text(c, it.game ? "Jump Back In" : "Open", l + TEXT_X, TOP + HEADER_BASELINE, title, a);
+        Lettering.text(c, Lettering.fit(it.label, name, W - PAD * 2), l + PAD, TOP + H - 62, name, a);
         String when = it.lastOpened > 0 ? "Last opened " + Home.ago(System.currentTimeMillis() - it.lastOpened).toLowerCase(Locale.ROOT)
                 : "Not opened yet";
-        SstType.text(c, when, l + PAD, TOP + H - 26, dim, a);
+        Lettering.text(c, when, l + PAD, TOP + H - 26, dim, a);
     }
 
     private void activity(Canvas c, HomeItem it, float l, float a) {
         ui.box(c, l, TOP, l + W, TOP + H, RADIUS, PANEL, a);
         ui.clock(c, l + ICON_X, TOP + ICON_Y, 24, Color.WHITE, a);
-        SstType.text(c, "Your Activity", l + TEXT_X, TOP + HEADER_BASELINE, title, a);
+        Lettering.text(c, "Your Activity", l + TEXT_X, TOP + HEADER_BASELINE, title, a);
         String opens = it.opens == 0 ? "Not opened yet" : "Opened " + it.opens + (it.opens == 1 ? " time" : " times");
         line(c, l, TOP + 118, opens, it.lastOpened > 0 ? "Last on " + date(it.lastOpened) : "It counts here once you do", a);
         String[] d = details(it);
         if (d[0] != null) line(c, l, TOP + 224, "On your TV since", d[0], a);
-        else SstType.text(c, it.game ? "Press to play" : "Press to open", l + PAD, TOP + H - 26, dim, a);
+        else Lettering.text(c, it.game ? "Press to play" : "Press to open", l + PAD, TOP + H - 26, dim, a);
     }
 
     private void info(Canvas c, HomeItem it, float l, float a) {
         ui.box(c, l, TOP, l + W, TOP + H, RADIUS, PANEL, a);
         ui.outline(c, l + ICON_X - 12, TOP + ICON_Y - 12, l + ICON_X + 12, TOP + ICON_Y + 12, 12, 2.2f, Color.WHITE, a);
-        SstType.text(c, "i", l + ICON_X, TOP + ICON_Y + 8, glyph, a);
-        SstType.text(c, "Information", l + TEXT_X, TOP + HEADER_BASELINE, title, a);
+        Lettering.text(c, "i", l + ICON_X, TOP + ICON_Y + 8, glyph, a);
+        Lettering.text(c, "Information", l + TEXT_X, TOP + HEADER_BASELINE, title, a);
         String[] d = details(it);
         if (installed(it)) {
             line(c, l, TOP + 118, d[1] != null ? "Version " + d[1] : "Installed app", it.pkg, a);
-            SstType.text(c, "Press to see storage, permissions and more", l + PAD, TOP + H - 26, dim, a);
+            Lettering.text(c, "Press to see storage, permissions and more", l + PAD, TOP + H - 26, dim, a);
         } else if (it.kind == HomeItem.Kind.APP) {
             line(c, l, TOP + 118, it.game ? "Game" : "App", "Runs inside this launcher", a);
         } else {
@@ -209,8 +210,8 @@ final class Cards {
 
     /** A line of text over a dimmer one under it. */
     private void line(Canvas c, float l, float baseline, String main, String under, float a) {
-        SstType.text(c, SstType.fit(main, body, W - PAD * 2), l + PAD, baseline, body, a);
-        if (under != null) SstType.text(c, SstType.fit(under, dim, W - PAD * 2), l + PAD, baseline + 34, dim, a);
+        Lettering.text(c, Lettering.fit(main, body, W - PAD * 2), l + PAD, baseline, body, a);
+        if (under != null) Lettering.text(c, Lettering.fit(under, dim, W - PAD * 2), l + PAD, baseline + 34, dim, a);
     }
 
     private static String date(long at) { return DateFormat.getDateInstance(DateFormat.MEDIUM).format(new Date(at)); }

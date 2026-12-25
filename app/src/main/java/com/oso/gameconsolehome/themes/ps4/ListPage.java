@@ -7,8 +7,9 @@ import android.graphics.Paint;
 import android.view.KeyEvent;
 
 import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.Spring;
-import com.oso.gameconsolehome.core.SstType;
+import com.oso.gameconsolehome.core.Trail;
 
 import java.util.List;
 import java.util.function.Supplier;
@@ -69,7 +70,7 @@ final class ListPage extends Page {
     private final Supplier<List<Row>> source;
     private final String empty;
     private final Paint label, value, about, centre;
-    private final Trail trail = new Trail();
+    private final Trail trail = Ps4Ui.trail();
     private final Spring scroll = new Spring(20);
     private List<Row> rows;
 
@@ -80,11 +81,11 @@ final class ListPage extends Page {
         this.nav = nav;
         this.empty = empty;
         this.source = source;
-        label = SstType.style(ui.type.light, 35, Ps4Ui.TEXT);
-        value = SstType.style(ui.type.light, 31, Ps4Ui.SOFT);
+        label = Lettering.style(ui.type.light, 35, Ps4Ui.TEXT);
+        value = Lettering.style(ui.type.light, 31, Ps4Ui.SOFT);
         value.setTextAlign(Paint.Align.RIGHT);
-        about = SstType.style(ui.type.light, 27, Color.rgb(190, 210, 255));
-        centre = SstType.style(ui.type.light, 34, Ps4Ui.TEXT);
+        about = Lettering.style(ui.type.light, 27, Color.rgb(190, 210, 255));
+        centre = Lettering.style(ui.type.light, 34, Ps4Ui.TEXT);
         centre.setTextAlign(Paint.Align.CENTER);
         rows = source.get();
     }
@@ -103,7 +104,7 @@ final class ListPage extends Page {
         scroll.to(target());
     }
 
-    private List<String> about(Row r) { return SstType.wrap(r.about, about, R - TEXT_X - 30, 4); }
+    private List<String> about(Row r) { return Lettering.wrap(r.about, about, R - TEXT_X - 30, 4); }
 
     private float height(Row r) { return r.about == null ? ROW : ABOUT_FIRST + about(r).size() * ABOUT_LEADING - 11 + ABOUT_FOOT; }
 
@@ -132,7 +133,7 @@ final class ListPage extends Page {
     @Override
     void draw(Canvas c, long now, float alpha) {
         if (rows.isEmpty()) {
-            SstType.text(c, empty, Ps4View.W / 2, CENTRE_BASELINE, centre, alpha);
+            Lettering.text(c, empty, Ps4View.W / 2, CENTRE_BASELINE, centre, alpha);
             return;
         }
         scroll.step(now);
@@ -161,11 +162,11 @@ final class ListPage extends Page {
         else if (r.glyph != null) ui.glyph(c, r.glyph, ICON_X, mid, ICON, Ps4Ui.TEXT, a);
         float right = VALUE_R;
         if (r.value != null) {
-            SstType.text(c, r.value, right, y + BASELINE, value, a);
+            Lettering.text(c, r.value, right, y + BASELINE, value, a);
             right -= value.measureText(r.value) + 30;
         }
-        SstType.text(c, SstType.fit(r.label, label, right - TEXT_X), TEXT_X, y + BASELINE, label, a);
-        if (r.about != null) SstType.lines(c, about(r), TEXT_X, y + ABOUT_FIRST, ABOUT_LEADING, about, a, false);
+        Lettering.text(c, Lettering.fit(r.label, label, right - TEXT_X), TEXT_X, y + BASELINE, label, a);
+        if (r.about != null) Lettering.lines(c, about(r), TEXT_X, y + ABOUT_FIRST, ABOUT_LEADING, about, a, false);
         if (!last) ui.hairline(c, LINE_L, R - 2, y + h + 1, a * (1 - focus));
         ui.frame(c, L - 3, y - 3, R + 3, y + h + 5, a * focus);
     }

@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.WatchNext;
 import com.oso.gameconsolehome.xbox.Gamer;
@@ -59,18 +60,18 @@ final class FunctionArea {
         this.ui = ui;
         this.watchNext = watchNext;
         SstType type = ui.type;
-        name = SstType.style(type.light, 29, Ps4Ui.TEXT);
-        level = SstType.style(type.light, 27, Ps4Ui.TEXT);
-        badge = SstType.style(type.roman, 23, Ps4Ui.TEXT);
-        label = SstType.style(type.light, 28, Ps4Ui.TEXT);
+        name = Lettering.style(type.light, 29, Ps4Ui.TEXT);
+        level = Lettering.style(type.light, 27, Ps4Ui.TEXT);
+        badge = Lettering.style(type.roman, 23, Ps4Ui.TEXT);
+        label = Lettering.style(type.light, 28, Ps4Ui.TEXT);
         label.setTextAlign(Paint.Align.CENTER);
         label.setShadowLayer(12, 0, 0, Color.rgb(90, 170, 255));
-        heading = SstType.style(type.light, 31, Color.rgb(200, 216, 255));
-        centre = SstType.style(type.light, 34, Ps4Ui.TEXT);
+        heading = Lettering.style(type.light, 31, Color.rgb(200, 216, 255));
+        centre = Lettering.style(type.light, 34, Ps4Ui.TEXT);
         centre.setTextAlign(Paint.Align.CENTER);
-        card = SstType.style(type.light, 32, Ps4Ui.TEXT);
-        cardSub = SstType.style(type.light, 25, Ps4Ui.SOFT);
-        big = SstType.style(type.light, 48, Ps4Ui.TEXT);
+        card = Lettering.style(type.light, 32, Ps4Ui.TEXT);
+        cardSub = Lettering.style(type.light, 25, Ps4Ui.SOFT);
+        big = Lettering.style(type.light, 48, Ps4Ui.TEXT);
     }
 
     Item item() { return ITEMS[index]; }
@@ -108,11 +109,11 @@ final class FunctionArea {
                 a = Ps4Ui.lerp(Ps4Ui.RESTING, a, zoom);
             }
             icon(c, it, x, y, size, a * alpha);
-            if (on) SstType.text(c, it.label, x, y + LABEL_BASELINE - OPEN_Y, label, alpha * Ps4Ui.clamp(open * 2 - 1));
+            if (on) Lettering.text(c, it.label, x, y + LABEL_BASELINE - OPEN_Y, label, alpha * Ps4Ui.clamp(open * 2 - 1));
         }
-        SstType.text(c, SstType.fit(Gamer.tag(), name, 330), NAME_X, LINE_BASELINE, name, line);
+        Lettering.text(c, Lettering.fit(Gamer.tag(), name, 330), NAME_X, LINE_BASELINE, name, line);
         ui.glyph(c, Glyph.STAR, 1359, LINE_Y - 1, 25, Ps4Ui.GOLD, line);
-        SstType.text(c, Gamer.score(), LEVEL_X, LINE_BASELINE, level, line);
+        Lettering.text(c, Gamer.score(), LEVEL_X, LINE_BASELINE, level, line);
         preview(c, now, alpha * open * open);
     }
 
@@ -127,7 +128,7 @@ final class FunctionArea {
         if (count > 0) {
             float up = y - size / 2 - 18;
             ui.dot(c, x - 13, up, 8, Ps4Ui.ONLINE, a);
-            SstType.text(c, String.valueOf(count), x + 5, up + 8, badge, a);
+            Lettering.text(c, String.valueOf(count), x + 5, up + 8, badge, a);
         }
     }
 
@@ -140,7 +141,7 @@ final class FunctionArea {
             case NOTIFICATIONS: {
                 heading(c, "New Notifications", a);
                 List<WatchNext.Item> all = watchNext == null ? new ArrayList<>() : watchNext.all();
-                if (all.isEmpty()) SstType.text(c, "There are no notifications.", Ps4View.W / 2, CENTRE_BASELINE, centre, a);
+                if (all.isEmpty()) Lettering.text(c, "There are no notifications.", Ps4View.W / 2, CENTRE_BASELINE, centre, a);
                 for (int i = 0; i < Math.min(CARDS, all.size()); i++) {
                     WatchNext.Item it = all.get(i);
                     card(c, i, watchNext.art(it), it.title, it.appAndMeta(), a);
@@ -151,13 +152,13 @@ final class FunctionArea {
                 heading(c, "Online Friends", a);
                 int n = 0;
                 for (Gamer.Friend f : Gamer.friends()) if (f.online && n < CARDS) card(c, n++, f.picture(), f.tag, f.presence, a);
-                if (n == 0) SstType.text(c, "There are no friends online.", Ps4View.W / 2, CENTRE_BASELINE, centre, a);
+                if (n == 0) Lettering.text(c, "There are no friends online.", Ps4View.W / 2, CENTRE_BASELINE, centre, a);
                 break;
             }
             case PROFILE:
                 heading(c, "Your Profile", a);
                 ui.picture(c, Gamer.picture(), 770, 325, 900, 455, a);
-                SstType.text(c, SstType.fit(Gamer.tag(), big, 800), 922, 407, big, a);
+                Lettering.text(c, Lettering.fit(Gamer.tag(), big, 800), 922, 407, big, a);
                 break;
             case TROPHIES: {
                 heading(c, "Recently Earned", a);
@@ -166,14 +167,14 @@ final class FunctionArea {
                     Gamer.Game g = games.get(i);
                     card(c, i, g.art(), g.name, Pages.earned(g), a);
                 }
-                if (games.isEmpty()) SstType.text(c, "There are no trophies.", Ps4View.W / 2, CENTRE_BASELINE, centre, a);
+                if (games.isEmpty()) Lettering.text(c, "There are no trophies.", Ps4View.W / 2, CENTRE_BASELINE, centre, a);
                 break;
             }
             default:
         }
     }
 
-    private void heading(Canvas c, String text, float a) { SstType.text(c, text, HEADING_X, HEADING_BASELINE, heading, a); }
+    private void heading(Canvas c, String text, float a) { Lettering.text(c, text, HEADING_X, HEADING_BASELINE, heading, a); }
 
     private void card(Canvas c, int slot, Bitmap picture, String title, String sub, float a) {
         float t = CARD_T + slot * CARD_PITCH, x = CARD_L + CARD_H + 22;
@@ -181,7 +182,7 @@ final class FunctionArea {
         if (picture != null) ui.picture(c, picture, CARD_L, t, CARD_L + CARD_H, t + CARD_H, a);
         else ui.glyph(c, item().glyph, CARD_L + CARD_H / 2, t + CARD_H / 2, 56, Ps4Ui.SOFT, a);
         ui.outline(c, CARD_L, t, CARD_R, t + CARD_H, 2, Ps4Ui.HAIRLINE, a);
-        SstType.text(c, SstType.fit(title, card, CARD_R - x - 20), x, t + 50, card, a);
-        SstType.text(c, SstType.fit(sub, cardSub, CARD_R - x - 20), x, t + 98, cardSub, a);
+        Lettering.text(c, Lettering.fit(title, card, CARD_R - x - 20), x, t + 50, card, a);
+        Lettering.text(c, Lettering.fit(sub, cardSub, CARD_R - x - 20), x, t + 98, cardSub, a);
     }
 }

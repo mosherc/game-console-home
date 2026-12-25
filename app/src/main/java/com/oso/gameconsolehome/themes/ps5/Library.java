@@ -12,6 +12,7 @@ import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.core.HomeItem;
 import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.Lettering;
 import com.oso.gameconsolehome.core.Spring;
 import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
@@ -63,11 +64,11 @@ final class Library {
         this.tiles = tiles;
         this.listener = listener;
         menu = new Panel(type, ui);
-        title = SstType.style(type.medium, 36, Color.WHITE);
-        tab = SstType.style(type.medium, 33, Color.WHITE);
-        count = SstType.style(type.medium, 24, Color.WHITE);
-        name = SstType.style(type.medium, 25, Color.WHITE);
-        state = SstType.style(type.medium, 20, Color.WHITE);
+        title = Lettering.style(type.medium, 36, Color.WHITE);
+        tab = Lettering.style(type.medium, 33, Color.WHITE);
+        count = Lettering.style(type.medium, 24, Color.WHITE);
+        name = Lettering.style(type.medium, 25, Color.WHITE);
+        state = Lettering.style(type.medium, 20, Color.WHITE);
         state.setShadowLayer(4, 0, 1, Color.argb(160, 0, 0, 0));
         glow.setShader(new RadialGradient(1500, 120, 1000, Color.argb(46, 120, 132, 165), Color.TRANSPARENT, Shader.TileMode.CLAMP));
     }
@@ -132,11 +133,11 @@ final class Library {
     private void header(Canvas c, float a) {
         ui.box(c, ICON_L, ICON_T, ICON_L + ICON_SIZE, ICON_T + ICON_SIZE, ICON_RADIUS, BUTTON, a);
         ui.library(c, ICON_L + ICON_SIZE / 2, ICON_T + ICON_SIZE / 2, 0.82f, Color.WHITE, a);
-        SstType.text(c, heading, TITLE_X, TITLE_BASELINE, title, a);
-        SstType.text(c, INSTALLED, TITLE_X + 3, TAB_BASELINE, tab, a);
-        SstType.text(c, "All: " + items.size(), TITLE_X + 5, COUNT_BASELINE, count, a);
+        Lettering.text(c, heading, TITLE_X, TITLE_BASELINE, title, a);
+        Lettering.text(c, INSTALLED, TITLE_X + 3, TAB_BASELINE, tab, a);
+        Lettering.text(c, "All: " + items.size(), TITLE_X + 5, COUNT_BASELINE, count, a);
         String sort = "Sort by: " + sortLabel;
-        SstType.text(c, sort, RIGHT - count.measureText(sort), COUNT_BASELINE, count, a);
+        Lettering.text(c, sort, RIGHT - count.measureText(sort), COUNT_BASELINE, count, a);
         for (int i = 0; i < SIDE; i++) {
             float y = SIDE_Y + i * SIDE_PITCH;
             boolean f = side && sideIndex == i;
@@ -163,10 +164,10 @@ final class Library {
             shade.setAlpha(Math.round(255 * a));
             r.set(left, top, left + s, bottom);
             c.drawRoundRect(r, s * Tiles.RADIUS, s * Tiles.RADIUS, shade);
-            SstType.text(c, SstType.fit(it.label, name, s - 2 * NAME_INSET), left + NAME_INSET, bottom - NAME_UP, name, a);
+            Lettering.text(c, Lettering.fit(it.label, name, s - 2 * NAME_INSET), left + NAME_INSET, bottom - NAME_UP, name, a);
             ui.ring(c, left, top, left + s, bottom, s * Tiles.RADIUS, a);
         }
-        if (what != null) SstType.text(c, what, left + NAME_INSET, bottom - STATE_UP, state, a);
+        if (what != null) Lettering.text(c, what, left + NAME_INSET, bottom - STATE_UP, state, a);
     }
 
     boolean key(KeyEvent e) {

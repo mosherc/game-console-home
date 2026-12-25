@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** One tile on a PlayStation home: an app, an HDMI input, Live TV, or a page of the theme's own. */
+/** One tile on a console's home: an app, an HDMI input, Live TV, or a page of the theme's own. */
 public final class HomeItem {
     /** HUB is the console's own page of news (the PS5's Explore, the PS4's What's New); LIBRARY lists everything. */
     public enum Kind { HUB, WATCH_NEXT, APP, INPUT, LIVE_TV, LIBRARY }
