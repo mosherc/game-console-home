@@ -73,7 +73,9 @@ public final class Session {
     }
 
     private void begin() {
-        int i = prefs.getInt("rotIndex", -1);
+        // by the theme it's on, which keeps its place when the order changes
+        int i = rotation.indexOf(prefs.getString("rotTheme", ""));
+        if (i < 0) i = prefs.getInt("rotIndex", -1);
         i = rotation.isEmpty() ? 0 : (i + 1) % rotation.size();
         prefs.edit()
                 .putInt("rotIndex", i)

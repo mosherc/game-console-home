@@ -3,26 +3,27 @@
 [![Eleven console home screens side by side, cut by slashes](docs/splash.webp)](#the-themes)
 
 An Android TV home screen that becomes a different games console every time the TV turns on. Eleven themes, from
-the Game Boy Color to the PlayStation 5, each with its console's own startup, menus and sounds, and each
+the first PlayStation to the Switch 2, each with its console's own startup, menus and sounds, and each
 filled with what's really on your TV: its apps, HDMI inputs, live TV, Watch Next and settings.
 
 ## The themes
 
-Each theme has its own page with screenshots, what's where, and its controls.
+By system, in the order they were released. Each theme has its own page with screenshots, what's
+where, and its controls.
 
 | Theme | Its home screen |
 | --- | --- |
-| [PlayStation 5](app/src/main/java/com/oso/gameconsolehome/themes/ps5/README.md) | The Games and Media home, with a Control Center and Explore |
-| [PlayStation 4](app/src/main/java/com/oso/gameconsolehome/themes/ps4/README.md) | One row of tiles over drifting blue, with the function area above |
-| [Nintendo Switch 2](app/src/main/java/com/oso/gameconsolehome/themes/switch2/README.md) | The HOME Menu's row of software over its dock, in Basic Black or Basic White |
-| [PlayStation 3](app/src/main/java/com/oso/gameconsolehome/themes/xmb/README.md) | The XMB: the cross of icons over the wave |
-| [PlayStation 2](app/src/main/java/com/oso/gameconsolehome/themes/ps2/README.md) | The system menu, with apps as saves on memory cards |
 | [PlayStation](app/src/main/java/com/oso/gameconsolehome/themes/ps1/README.md) | Gran Turismo's menus, with app makers as car dealers |
+| [PlayStation 2](app/src/main/java/com/oso/gameconsolehome/themes/ps2/README.md) | The system menu, with apps as saves on memory cards |
+| [PlayStation 3](app/src/main/java/com/oso/gameconsolehome/themes/xmb/README.md) | The XMB: the cross of icons over the wave |
+| [PlayStation 4](app/src/main/java/com/oso/gameconsolehome/themes/ps4/README.md) | One row of tiles over drifting blue, with the function area above |
+| [PlayStation 5](app/src/main/java/com/oso/gameconsolehome/themes/ps5/README.md) | The Games and Media home, with a Control Center and Explore |
 | [Xbox 360 (Blades)](app/src/main/java/com/oso/gameconsolehome/themes/blades/README.md) | The 2005 dashboard's five blades |
 | [Xbox 360 (NXE)](app/src/main/java/com/oso/gameconsolehome/themes/nxe/README.md) | The 2008 New Xbox Experience: channels of receding panes |
 | [Xbox 360 (Metro)](app/src/main/java/com/oso/gameconsolehome/themes/metro/README.md) | The 2011 dashboard's pages of tiles |
-| [Game Boy Advance](app/src/main/java/com/oso/gameconsolehome/themes/gba/README.md) | Pokemon Emerald's Slateport City, to walk around |
 | [Game Boy Color](app/src/main/java/com/oso/gameconsolehome/themes/gbc/README.md) | Pokemon Crystal's Goldenrod City, to walk around |
+| [Game Boy Advance](app/src/main/java/com/oso/gameconsolehome/themes/gba/README.md) | Pokemon Emerald's Slateport City, to walk around |
+| [Nintendo Switch 2](app/src/main/java/com/oso/gameconsolehome/themes/switch2/README.md) | The HOME Menu's row of software over its dock, in Basic Black or Basic White |
 
 ## How it works
 

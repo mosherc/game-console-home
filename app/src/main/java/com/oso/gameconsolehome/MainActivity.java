@@ -66,19 +66,19 @@ public class MainActivity extends Activity implements Theme.Host {
         }
     }
 
-    /** Every theme, in rotation order. */
+    /** Every theme, in rotation order: by system, then by release. */
     private static final List<Entry> REGISTRY = Arrays.asList(
-            new Entry(Ps5Theme.ID, Ps5Theme.TITLE, Ps5Theme::new),
-            new Entry(Ps4Theme.ID, Ps4Theme.TITLE, Ps4Theme::new),
-            new Entry(Switch2Theme.ID, Switch2Theme.TITLE, Switch2Theme::new),
-            new Entry(XmbTheme.ID, XmbTheme.TITLE, XmbTheme::new),
-            new Entry(Ps2Theme.ID, Ps2Theme.TITLE, Ps2Theme::new),
             new Entry(Ps1Theme.ID, Ps1Theme.TITLE, Ps1Theme::new),
+            new Entry(Ps2Theme.ID, Ps2Theme.TITLE, Ps2Theme::new),
+            new Entry(XmbTheme.ID, XmbTheme.TITLE, XmbTheme::new),
+            new Entry(Ps4Theme.ID, Ps4Theme.TITLE, Ps4Theme::new),
+            new Entry(Ps5Theme.ID, Ps5Theme.TITLE, Ps5Theme::new),
             new Entry(BladesTheme.ID, BladesTheme.TITLE, BladesTheme::new),
             new Entry(NxeTheme.ID, NxeTheme.TITLE, NxeTheme::new),
             new Entry(MetroTheme.ID, MetroTheme.TITLE, MetroTheme::new),
+            new Entry(GbcTheme.ID, GbcTheme.TITLE, GbcTheme::new),
             new Entry(GbaTheme.ID, GbaTheme.TITLE, GbaTheme::new),
-            new Entry(GbcTheme.ID, GbcTheme.TITLE, GbcTheme::new));
+            new Entry(Switch2Theme.ID, Switch2Theme.TITLE, Switch2Theme::new));
     private static final List<String[]> THEMES = new ArrayList<>();
     static {
         for (Entry e : REGISTRY) THEMES.add(new String[] {e.id, e.title});

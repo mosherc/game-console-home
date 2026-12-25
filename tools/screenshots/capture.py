@@ -30,31 +30,12 @@ XMB_GAME = ",".join(["RIGHT"] * 9 + ["LEFT"] * 3)
 # theme id -> (folder, captured from the running app?, {name: (keys, seconds to settle, moment of the intro)})
 # Keys go a second apart; UNKNOWN does nothing, to wait out a transition that takes longer.
 SHOTS = {
-    "ps5": ("ps5", False, {
-        "home": ("RIGHT", 4, None),
-        "boot": ("", 3, 3.0),
-        "media": ("BUTTON_R1", 4, None),
-        "control-center": ("GUIDE", 4, None),
-    }),
-    "ps4": ("ps4", False, {
-        "home": ("RIGHT", 4, None),
-        "welcome": ("", 3, 9.8),
-        "function-area": ("UP", 3, None),
-        "library": ("BUTTON_R1,ENTER,RIGHT", 3, None),
-        "quick-menu": ("GUIDE", 3, None),
-    }),
-    # Basic Black, the theme's own default; the last shot leaves it in Basic White
-    "switch2": ("switch2", False, {
-        "home": ("RIGHT", 3, None),
-        "startup": ("", 1, 1.234),
-        "settings": ("SETTINGS,RIGHT,DOWN", 3, None),
-        "sleep-mode": ("DOWN" + ",RIGHT" * 9 + ",ENTER", 3, None),
-        "news": ("SETTINGS,RIGHT,ENTER,BACK,BACK,DOWN,RIGHT,RIGHT,ENTER,RIGHT", 3, None),
-    }),
-    "ps3": ("xmb", True, {
-        "home": (XMB_GAME, 3, None),
-        "video": (XMB_GAME + ",LEFT,LEFT,DOWN", 3, None),
-        "options": (XMB_GAME + ",LEFT,LEFT,DOWN,MENU", 3, None),
+    "ps1": ("ps1", False, {
+        "title": ("", 3, None),
+        "boot": ("", 3, 7.0),
+        "quick-arcade": ("ENTER", 3, None),
+        "map": ("DPAD_DOWN,ENTER", 3, None),
+        "dealer": ("DPAD_DOWN,ENTER,UNKNOWN,UNKNOWN,DPAD_UP,ENTER", 3, None),
     }),
     "ps2": ("ps2", False, {
         "menu": ("", 3, None),
@@ -63,12 +44,23 @@ SHOTS = {
         "memory-card": ("ENTER,UNKNOWN,UNKNOWN,UNKNOWN,ENTER", 5, None),
         "configuration": ("DPAD_DOWN,ENTER", 3, None),
     }),
-    "ps1": ("ps1", False, {
-        "title": ("", 3, None),
-        "boot": ("", 3, 7.0),
-        "quick-arcade": ("ENTER", 3, None),
-        "map": ("DPAD_DOWN,ENTER", 3, None),
-        "dealer": ("DPAD_DOWN,ENTER,UNKNOWN,UNKNOWN,DPAD_UP,ENTER", 3, None),
+    "ps3": ("xmb", True, {
+        "home": (XMB_GAME, 3, None),
+        "video": (XMB_GAME + ",LEFT,LEFT,DOWN", 3, None),
+        "options": (XMB_GAME + ",LEFT,LEFT,DOWN,MENU", 3, None),
+    }),
+    "ps4": ("ps4", False, {
+        "home": ("RIGHT", 4, None),
+        "welcome": ("", 3, 9.8),
+        "function-area": ("UP", 3, None),
+        "library": ("BUTTON_R1,ENTER,RIGHT", 3, None),
+        "quick-menu": ("GUIDE", 3, None),
+    }),
+    "ps5": ("ps5", False, {
+        "home": ("RIGHT", 4, None),
+        "boot": ("", 3, 3.0),
+        "media": ("BUTTON_R1", 4, None),
+        "control-center": ("GUIDE", 4, None),
     }),
     "x360blades": ("blades", False, {
         "games": ("", 3, None),
@@ -86,15 +78,23 @@ SHOTS = {
         "social": ("BUTTON_R1,BUTTON_R1", 3, None),
         "guide": ("BUTTON_MODE", 3, None),
     }),
+    "gbc": ("gbc", False, {
+        "world": ("", 5, None),
+        "start-menu": ("MENU", 3, None),
+        "apps": ("MENU,DPAD_DOWN,DPAD_DOWN,ENTER", 3, None),
+    }),
     "gba": ("gba", False, {
         "world": ("", 5, None),
         "start-menu": ("MENU", 3, None),
         "apps": ("MENU,DPAD_DOWN,DPAD_DOWN,ENTER", 3, None),
     }),
-    "gbc": ("gbc", False, {
-        "world": ("", 5, None),
-        "start-menu": ("MENU", 3, None),
-        "apps": ("MENU,DPAD_DOWN,DPAD_DOWN,ENTER", 3, None),
+    # Basic Black, the theme's own default; the last shot leaves it in Basic White
+    "switch2": ("switch2", False, {
+        "home": ("RIGHT", 3, None),
+        "startup": ("", 1, 1.234),
+        "settings": ("SETTINGS,RIGHT,DOWN", 3, None),
+        "sleep-mode": ("DOWN" + ",RIGHT" * 9 + ",ENTER", 3, None),
+        "news": ("SETTINGS,RIGHT,ENTER,BACK,BACK,DOWN,RIGHT,RIGHT,ENTER,RIGHT", 3, None),
     }),
 }
 # drawn on the GPU, for blurs and recorded layers software drawing leaves out
