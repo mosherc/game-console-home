@@ -10,6 +10,8 @@ import android.view.KeyEvent;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 
+import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
 
 import java.util.ArrayList;
@@ -77,11 +79,11 @@ final class Panel {
     /** Where the fill's gradient was last made for, so it's only made again when the panel moves or grows. */
     private float shadedTop = Float.NaN, shadedHeight;
 
-    Panel(Ps5Type type, Ps5Ui ui) {
+    Panel(SstType type, Ps5Ui ui) {
         this.ui = ui;
-        title = Ps5Type.style(type.light, 27, Color.argb(180, 255, 255, 255));
-        label = Ps5Type.style(type.light, 30, Color.WHITE);
-        desc = Ps5Type.style(type.light, 24, Color.argb(100, 255, 255, 255));
+        title = SstType.style(type.light, 27, Color.argb(180, 255, 255, 255));
+        label = SstType.style(type.light, 30, Color.WHITE);
+        desc = SstType.style(type.light, 24, Color.argb(100, 255, 255, 255));
     }
 
     boolean isOpen() { return open; }
@@ -105,7 +107,7 @@ final class Panel {
         rowH = glyphs ? ROW : ROW_PLAIN;
         labelX = glyphs ? LABEL_X : LABEL_X_PLAIN;
         wrapped = new ArrayList<>();
-        for (Row r : rows) wrapped.add(r.desc == null ? null : Ps5Type.wrap(r.desc, desc, width - labelX - DESC_RIGHT, DESC_LINES));
+        for (Row r : rows) wrapped.add(r.desc == null ? null : SstType.wrap(r.desc, desc, width - labelX - DESC_RIGHT, DESC_LINES));
         open = true;
         fade.to(1, 180, new DecelerateInterpolator());
     }
@@ -147,7 +149,7 @@ final class Panel {
         c.drawRoundRect(box, RADIUS, RADIUS, fill);
         float y = y0;
         if (heading != null) {
-            Ps5Type.text(c, heading, left + TITLE_X, y + TITLE_BASELINE, title, a);
+            SstType.text(c, heading, left + TITLE_X, y + TITLE_BASELINE, title, a);
             y += TITLE_TO_ROWS;
             rule(c, left + INSET, right - INSET, y - 14, a);
         } else {
@@ -163,9 +165,9 @@ final class Panel {
             if (f) ui.outline(c, left + INSET, y, right - INSET, y + rh, 6, 2, OUTLINE, a);
             float baseline = y + rowH / 2 + CAP / 2;
             if (r.glyph != null) r.glyph.draw(c, left + GLYPH_X, y + rowH / 2, Color.WHITE, a);
-            Ps5Type.text(c, Ps5Type.fit(r.label, label, width - labelX - 25), left + labelX, baseline, label, a);
+            SstType.text(c, SstType.fit(r.label, label, width - labelX - 25), left + labelX, baseline, label, a);
             List<String> d = wrapped.get(i);
-            if (f && d != null) Ps5Type.lines(c, d, left + labelX, baseline + DESC_GAP, DESC_LEADING, desc, a, false);
+            if (f && d != null) SstType.lines(c, d, left + labelX, baseline + DESC_GAP, DESC_LEADING, desc, a, false);
             y += rh;
         }
     }
@@ -183,10 +185,10 @@ final class Panel {
         } else if (k == KeyEvent.KEYCODE_DPAD_DOWN && focus < rows.size() - 1) {
             focus++;
             listener.sound(Home.Sound.MOVE);
-        } else if (Home.ok(k) && e.getRepeatCount() == 0) {
+        } else if (Keys.ok(k) && e.getRepeatCount() == 0) {
             close();
             listener.chosen(focus);
-        } else if (Home.back(k) || Home.options(k)) {
+        } else if (Keys.back(k) || Keys.options(k)) {
             close();
             listener.dismissed();
         }

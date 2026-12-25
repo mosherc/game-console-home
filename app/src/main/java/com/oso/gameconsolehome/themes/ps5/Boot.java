@@ -16,6 +16,8 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 
+import com.oso.gameconsolehome.core.SstType;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Random;
@@ -94,14 +96,14 @@ final class Boot {
     private final Dust navyDust, blurDust, roomDust;
     private final Dust.Light roomLight = this::lightAt;
 
-    Boot(AssetManager assets, Ps5Type type) {
+    Boot(AssetManager assets, SstType type) {
         logo = bitmap(assets, "ps5/boot/logo.png");
         room = bitmap(assets, "ps5/boot/room.png");
         roomSrc = new Rect(0, 0, room.getWidth(), room.getHeight());
         Bitmap soft = Dust.soft(64);
         disc = Dust.disc(256, 0.18f);
         add.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
-        text = Ps5Type.style(type.light, 24, Color.WHITE);
+        text = SstType.style(type.light, 24, Color.WHITE);
         measureLight();
         // As measured at 8.15 s: fine dim white dust heaviest on the left, out-of-focus mauve motes and a few
         // bright peach ones in a column on the right
@@ -164,7 +166,7 @@ final class Boot {
         }
         if (t > WARN_IN && t < WARN_GONE) {
             float a = t < WARN_FULL ? (t - WARN_IN) / (WARN_FULL - WARN_IN) : t > WARN_OUT ? 1 - (t - WARN_OUT) / (WARN_GONE - WARN_OUT) : 1;
-            for (int i = 0; i < WARNING.length; i++) Ps5Type.text(c, WARNING[i], WARN_X, WARN_BASELINE + i * WARN_LEADING, text, a);
+            for (int i = 0; i < WARNING.length; i++) SstType.text(c, WARNING[i], WARN_X, WARN_BASELINE + i * WARN_LEADING, text, a);
         }
     }
 

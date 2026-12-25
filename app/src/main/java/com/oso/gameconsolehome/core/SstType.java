@@ -1,4 +1,4 @@
-package com.oso.gameconsolehome.themes.ps5;
+package com.oso.gameconsolehome.core;
 
 import android.content.res.AssetManager;
 import android.graphics.Canvas;
@@ -9,20 +9,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The PS5's typeface, SST (Sony's own, in the weights its interface uses), and the text styles built on it.
- * Sizes are in the theme's 1920 x 1080 layout, as measured from the console's 1080p picture.
+ * The PlayStation 4 and 5's typeface, SST (Sony's own, in the weights their interfaces use), and the text styles
+ * built on it. Sizes are in the themes' 1920 x 1080 layout, as measured from the consoles' 1080p picture.
  */
-final class Ps5Type {
-    final Typeface light, roman, medium;
+public final class SstType {
+    public final Typeface light, roman, medium;
 
-    Ps5Type(AssetManager assets) {
+    public SstType(AssetManager assets) {
         light = Typeface.createFromAsset(assets, "ps5/fonts/sst_light.ttf");
         roman = Typeface.createFromAsset(assets, "ps5/fonts/sst_roman.ttf");
         medium = Typeface.createFromAsset(assets, "ps5/fonts/sst_medium.ttf");
     }
 
     /** A text style: face, size and colour (alpha is the paint's, scaled by the alpha a draw passes). */
-    static Paint style(Typeface face, float size, int colour) {
+    public static Paint style(Typeface face, float size, int colour) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         // unhinted, as the console sets it: hinting rounds each letter's advance and shortens the line
         p.setHinting(Paint.HINTING_OFF);
@@ -33,14 +33,14 @@ final class Ps5Type {
     }
 
     /** The text cut to fit width, ending in an ellipsis if it had to be cut. */
-    static String fit(String s, Paint style, float width) {
+    public static String fit(String s, Paint style, float width) {
         if (style.measureText(s) <= width) return s;
         int n = style.breakText(s, true, width - style.measureText("\u2026"), null);
         return s.substring(0, Math.max(0, n)).trim() + "\u2026";
     }
 
     /** Text wrapped at spaces into at most maxLines lines of width, the last cut with an ellipsis if need be. */
-    static List<String> wrap(String s, Paint style, float width, int maxLines) {
+    public static List<String> wrap(String s, Paint style, float width, int maxLines) {
         List<String> out = new ArrayList<>();
         String rest = s.trim();
         while (!rest.isEmpty() && out.size() < maxLines) {
@@ -58,13 +58,13 @@ final class Ps5Type {
     }
 
     /** Lines a leading apart: the first line's baseline at y, or with bottomUp the last line's. */
-    static void lines(Canvas c, List<String> lines, float x, float y, float leading, Paint style, float alpha, boolean bottomUp) {
+    public static void lines(Canvas c, List<String> lines, float x, float y, float leading, Paint style, float alpha, boolean bottomUp) {
         float first = bottomUp ? y - (lines.size() - 1) * leading : y;
         for (int i = 0; i < lines.size(); i++) text(c, lines.get(i), x, first + i * leading, style, alpha);
     }
 
     /** Draws text with the style at an opacity (0 to 1) on top of the style's own. */
-    static void text(Canvas c, String s, float x, float baseline, Paint style, float alpha) {
+    public static void text(Canvas c, String s, float x, float baseline, Paint style, float alpha) {
         if (alpha <= 0) return;
         int a = style.getAlpha();
         style.setAlpha(Math.round(a * Math.min(1, alpha)));

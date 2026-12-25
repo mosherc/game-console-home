@@ -8,7 +8,11 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 
+import com.oso.gameconsolehome.core.HomeItem;
 import com.oso.gameconsolehome.core.IntroTime;
+import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.LauncherSettings;
+import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
 
@@ -57,14 +61,14 @@ final class Ps5View extends View {
     /** Black over everything: launching, coming back from an app, the screen saver. */
     final Tween curtain = new Tween();
 
-    Ps5View(Context c, Listener l, Home.Listener homeListener, Settings.Listener settingsListener, Library.Listener libraryListener,
+    Ps5View(Context c, Listener l, Home.Listener homeListener, LauncherSettings launcher, Settings.Listener settingsListener, Library.Listener libraryListener,
             ControlCenter.Listener controlListener, WatchNext watchNext) {
         super(c);
         listener = l;
-        Ps5Type type = new Ps5Type(c.getAssets());
+        SstType type = new SstType(c.getAssets());
         boot = new Boot(c.getAssets(), type);
         home = new Home(c, type, ui, worker, this::invalidate, homeListener, watchNext);
-        settings = new Settings(type, ui, settingsListener);
+        settings = new Settings(type, ui, launcher, settingsListener);
         library = new Library(type, ui, home.tiles(), libraryListener);
         controlCenter = new ControlCenter(type, ui, home.tiles(), controlListener);
         search = new Search(type, ui, home.tiles(), homeListener);
@@ -93,24 +97,16 @@ final class Ps5View extends View {
     }
 
     /** The row's own tiles without Explore and the library itself. */
-    private List<Ps5Model.Item> libraryItems() {
-        List<Ps5Model.Item> out = new ArrayList<>();
-        for (Ps5Model.Item it : gameLibrary ? model.games : model.media) if (it.opens()) out.add(it);
-        return out;
-    }
-
-    /** What was opened, the most recent first, for the Control Center's cards. */
-    private List<Ps5Model.Item> recent() {
-        List<Ps5Model.Item> out = new ArrayList<>();
-        for (Ps5Model.Item it : model.all) if (it.lastOpened > 0) out.add(it);
-        out.sort((a, b) -> Long.compare(b.lastOpened, a.lastOpened));
+    private List<HomeItem> libraryItems() {
+        List<HomeItem> out = new ArrayList<>();
+        for (HomeItem it : gameLibrary ? model.games : model.media) if (it.opens()) out.add(it);
         return out;
     }
 
     /** Everything that opens, the most recently opened first (the sort is stable, so the rest keep their order). */
-    private List<Ps5Model.Item> searchable() {
-        List<Ps5Model.Item> out = new ArrayList<>();
-        for (Ps5Model.Item it : model.all) if (it.opens()) out.add(it);
+    private List<HomeItem> searchable() {
+        List<HomeItem> out = new ArrayList<>();
+        for (HomeItem it : model.all) if (it.opens()) out.add(it);
         out.sort((a, b) -> Long.compare(b.lastOpened, a.lastOpened));
         return out;
     }
@@ -178,10 +174,10 @@ final class Ps5View extends View {
         if (rest.active()) return true;
         int k = e.getKeyCode();
         boolean used;
-        if (ControlCenter.guide(k)) {
+        if (Keys.guide(k)) {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && model != null) {
                 if (controlCenter.isOpen()) controlCenter.close(true);
-                else controlCenter.open(recent());
+                else controlCenter.open(HomeItem.recent(model.all));
             }
             used = true;
         } else if (controlCenter.isOpen()) used = controlCenter.key(e);

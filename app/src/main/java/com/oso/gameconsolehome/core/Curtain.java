@@ -52,6 +52,9 @@ public final class Curtain {
         to(0, ms, i);
     }
 
+    /** Down at once. */
+    public void drop() { to(1, 0, LINEAR); }
+
     /** Falls, then starts it; if it can't be opened, lifts again and runs missed. */
     public void launch(Intent intent, String fallbackPkg, Runnable missed) {
         if (launching) return;

@@ -9,6 +9,9 @@ import android.view.KeyEvent;
 import android.view.animation.LinearInterpolator;
 
 import com.oso.gameconsolehome.core.AppActions;
+import com.oso.gameconsolehome.core.HomeItem;
+import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
 
@@ -86,7 +89,7 @@ final class Home {
 
     Tiles tiles() { return tiles; }
 
-    Home(Context c, Ps5Type type, Ps5Ui ui, Executor worker, Runnable redraw, Listener listener, WatchNext watchNext) {
+    Home(Context c, SstType type, Ps5Ui ui, Executor worker, Runnable redraw, Listener listener, WatchNext watchNext) {
         this.ui = ui;
         this.listener = listener;
         this.watchNext = watchNext;
@@ -94,13 +97,13 @@ final class Home {
         tiles = new Tiles(ui, c.getAssets(), worker, redraw, watchNext);
         row = new TileRow(ui, tiles, redraw);
         bar = new TopBar(c, type, ui);
-        label = Ps5Type.style(type.light, 30, Color.WHITE);
-        badge = Ps5Type.style(type.medium, 18, BADGE_INK);
-        buttonText = Ps5Type.style(type.medium, 29, Color.WHITE);
+        label = SstType.style(type.light, 30, Color.WHITE);
+        badge = SstType.style(type.medium, 18, BADGE_INK);
+        buttonText = SstType.style(type.medium, 29, Color.WHITE);
         buttonText.setTextAlign(Paint.Align.CENTER);
         buttonFocused = new Paint(buttonText);
         buttonFocused.setColor(Color.BLACK);
-        chip = Ps5Type.style(type.medium, 20, Color.WHITE);
+        chip = SstType.style(type.medium, 20, Color.WHITE);
         menu = new Panel(type, ui);
         explore = new Explore(c, type, ui, tiles, listener);
         cards = new Cards(c, type, ui, tiles, watchNext);
@@ -113,12 +116,12 @@ final class Home {
         explore.set(m);
         cards.forget();
         for (int t = 0; t < 2; t++) {
-            List<Ps5Model.Item> items = items(t);
+            List<HomeItem> items = items(t);
             if (t == TopBar.MEDIA && !mediaMoved && !items.isEmpty()
-                    && items.get(0).kind == Ps5Model.Kind.WATCH_NEXT) {
+                    && items.get(0).kind == HomeItem.Kind.WATCH_NEXT) {
                 selection[t] = 0;
             } else {
-                int i = indexOf(items, selectedKey[t]);
+                int i = HomeItem.indexOf(items, selectedKey[t]);
                 selection[t] = i >= 0 ? i : Math.min(selection[t], items.size() - 1);
             }
             selectedKey[t] = items.get(selection[t]).key;
@@ -150,15 +153,9 @@ final class Home {
         toastAt = SystemClock.uptimeMillis();
     }
 
-    private List<Ps5Model.Item> items(int t) { return t == TopBar.GAMES ? model.games : model.media; }
+    private List<HomeItem> items(int t) { return t == TopBar.GAMES ? model.games : model.media; }
 
-    private static int indexOf(List<Ps5Model.Item> items, String key) {
-        if (key == null) return -1;
-        for (int i = 0; i < items.size(); i++) if (items.get(i).key.equals(key)) return i;
-        return -1;
-    }
-
-    private Ps5Model.Item selected() { return model == null ? null : items(tab).get(selection[tab]); }
+    private HomeItem selected() { return model == null ? null : items(tab).get(selection[tab]); }
 
     private void showTab() {
         row.set(items(tab), selection[tab]);
@@ -166,7 +163,7 @@ final class Home {
     }
 
     private void updateHero() {
-        Ps5Model.Item it = selected();
+        HomeItem it = selected();
         if (it == null) return;
         if (focus == Focus.CARDS) {
             WatchNext.Item wn = cards.watchNextAt(it, card);
@@ -175,7 +172,7 @@ final class Home {
                 return;
             }
         }
-        if (it.kind == Ps5Model.Kind.WATCH_NEXT && watchNext != null && !watchNext.isEmpty()) {
+        if (it.kind == HomeItem.Kind.WATCH_NEXT && watchNext != null && !watchNext.isEmpty()) {
             WatchNext.Item top = watchNext.all().get(0);
             hero.showWatchNext(top, watchNext.art(top));
         } else {
@@ -196,8 +193,8 @@ final class Home {
     void draw(Canvas c, long now, float t) {
         if (model == null) return;
         float heroA = phase(t, HERO_IN, HERO_SPAN), barA = phase(t, BAR_IN, BAR_SPAN);
-        Ps5Model.Item it = selected();
-        boolean exploring = it.kind == Ps5Model.Kind.EXPLORE;
+        HomeItem it = selected();
+        boolean exploring = it.kind == HomeItem.Kind.HUB;
         hero.draw(c, now);
         rowFade.step(now);
         lift.step(now);
@@ -211,7 +208,7 @@ final class Home {
         if (exploring) {
             explore.draw(c, now, heroA * rowFade.value);
         } else {
-            if (it.kind == Ps5Model.Kind.WATCH_NEXT) updateHero();
+            if (it.kind == HomeItem.Kind.WATCH_NEXT) updateHero();
             if (hasCards(it)) cards.draw(c, it, focus == Focus.CARDS ? card : -1, heroA);
             buttons(c, it, heroA);
             chips(c, it, heroA);
@@ -231,13 +228,13 @@ final class Home {
         return p * p * (3 - 2 * p);
     }
 
-    private void buttons(Canvas c, Ps5Model.Item it, float a) {
+    private void buttons(Canvas c, HomeItem it, float a) {
         if (a <= 0) return;
         boolean on = focus == Focus.BUTTONS;
         boolean main = on && button == 0;
         float h = BUTTON_B - BUTTON_T;
         ui.box(c, BUTTON_L, BUTTON_T, BUTTON_L + BUTTON_W, BUTTON_B, h / 2, main ? Ps5Ui.GLASS_FOCUS : Ps5Ui.GLASS, a);
-        Ps5Type.text(c, mainLabel(it), BUTTON_L + BUTTON_W / 2, BUTTON_BASELINE, main ? buttonFocused : buttonText, a);
+        SstType.text(c, mainLabel(it), BUTTON_L + BUTTON_W / 2, BUTTON_BASELINE, main ? buttonFocused : buttonText, a);
         if (!Options.has(it)) return;
         boolean dots = on && button == 1;
         float l = BUTTON_L + BUTTON_W + BUTTON_GAP;
@@ -245,16 +242,16 @@ final class Home {
         ui.dots(c, l + h / 2, (BUTTON_T + BUTTON_B) / 2, dots ? Color.BLACK : Color.WHITE, a);
     }
 
-    private boolean hasCards(Ps5Model.Item it) {
-        return it.opens() || (it.kind == Ps5Model.Kind.WATCH_NEXT && cards.count(it) > 0);
+    private boolean hasCards(HomeItem it) {
+        return it.opens() || (it.kind == HomeItem.Kind.WATCH_NEXT && cards.count(it) > 0);
     }
 
-    private static String mainLabel(Ps5Model.Item it) {
-        if (it.kind == Ps5Model.Kind.WATCH_NEXT) return "Resume";
-        return (it.kind == Ps5Model.Kind.APP || it.kind == Ps5Model.Kind.INPUT) && it.game ? "Play Game" : "Open";
+    private static String mainLabel(HomeItem it) {
+        if (it.kind == HomeItem.Kind.WATCH_NEXT) return "Resume";
+        return (it.kind == HomeItem.Kind.APP || it.kind == HomeItem.Kind.INPUT) && it.game ? "Play Game" : "Open";
     }
 
-    private void chips(Canvas c, Ps5Model.Item it, float a) {
+    private void chips(Canvas c, HomeItem it, float a) {
         if (a <= 0 || !it.opens() || it.lastOpened <= 0) return;
         float left = chip(c, CHIP_RIGHT, true, ago(System.currentTimeMillis() - it.lastOpened), a);
         chip(c, left - CHIP_GAP, false, String.valueOf(Math.max(1, it.opens)), a);
@@ -267,7 +264,7 @@ final class Home {
         float cx = left + CHIP_PAD + CHIP_ICON / 2, cy = (CHIP_T + CHIP_B) / 2;
         if (clock) ui.clock(c, cx, cy, CHIP_ICON, Color.WHITE, a);
         else ui.play(c, cx, cy, CHIP_ICON, Color.WHITE, a);
-        Ps5Type.text(c, text, left + CHIP_PAD + CHIP_ICON + CHIP_ICON_GAP, CHIP_BASELINE, chip, a);
+        SstType.text(c, text, left + CHIP_PAD + CHIP_ICON + CHIP_ICON_GAP, CHIP_BASELINE, chip, a);
         return left;
     }
 
@@ -281,16 +278,16 @@ final class Home {
         return m / (60 * 24 * 30) + "mo ago";
     }
 
-    private void label(Canvas c, Ps5Model.Item it, float a) {
+    private void label(Canvas c, HomeItem it, float a) {
         if (a <= 0) return;
         float x = row.labelX();
         if (it.badge != null) {
             float w = badge.measureText(it.badge) + BADGE_PAD * 2;
             ui.box(c, x, BADGE_T, x + w, BADGE_B, 4, Color.WHITE, a);
-            Ps5Type.text(c, it.badge, x + BADGE_PAD, BADGE_BASELINE, badge, a);
+            SstType.text(c, it.badge, x + BADGE_PAD, BADGE_BASELINE, badge, a);
             x += w + BADGE_GAP;
         }
-        Ps5Type.text(c, Ps5Type.fit(it.label, label, LABEL_MAX), x, LABEL_BASELINE, label, a);
+        SstType.text(c, SstType.fit(it.label, label, LABEL_MAX), x, LABEL_BASELINE, label, a);
     }
 
     /** The clock alone, for pages that dim the home but keep the time bright (the Control Center). */
@@ -333,14 +330,14 @@ final class Home {
             case BAR: return barKey(k);
             case CARDS: return cardKey(k);
             case WIDGETS:
-                if (back(k) || !explore.key(k, e.getRepeatCount() == 0)) lower(Focus.ROW);
+                if (Keys.back(k) || !explore.key(k, e.getRepeatCount() == 0)) lower(Focus.ROW);
                 return true;
             default: return rowKey(k);
         }
     }
 
     private boolean rowKey(int k) {
-        Ps5Model.Item it = selected();
+        HomeItem it = selected();
         int i = selection[tab], n = items(tab).size();
         if (k == KeyEvent.KEYCODE_DPAD_LEFT) {
             if (i > 0) select(i - 1);
@@ -350,32 +347,32 @@ final class Home {
             focus(Focus.BAR);
             barFocus = tab;
         } else if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
-            if (it.kind == Ps5Model.Kind.EXPLORE) raise(Focus.WIDGETS, Explore.LIFT);
+            if (it.kind == HomeItem.Kind.HUB) raise(Focus.WIDGETS, Explore.LIFT);
             else {
                 focus(Focus.BUTTONS);
                 button = 0;
             }
-        } else if (ok(k)) {
-            if (it.kind == Ps5Model.Kind.EXPLORE) raise(Focus.WIDGETS, Explore.LIFT);
-            else if (it.kind == Ps5Model.Kind.WATCH_NEXT && cards.count(it) > 0) raise(Focus.CARDS, Cards.LIFT);
+        } else if (Keys.ok(k)) {
+            if (it.kind == HomeItem.Kind.HUB) raise(Focus.WIDGETS, Explore.LIFT);
+            else if (it.kind == HomeItem.Kind.WATCH_NEXT && cards.count(it) > 0) raise(Focus.CARDS, Cards.LIFT);
             else open(it);
-        } else if (options(k)) {
+        } else if (Keys.options(k)) {
             if (Options.has(it)) openMenu(it, false);
         } else {
-            return back(k);
+            return Keys.back(k);
         }
         return true;
     }
 
     private boolean buttonKey(int k) {
-        Ps5Model.Item it = selected();
+        HomeItem it = selected();
         if (k == KeyEvent.KEYCODE_DPAD_LEFT && button == 1) moveButton(0);
         else if (k == KeyEvent.KEYCODE_DPAD_RIGHT && button == 0 && Options.has(it)) moveButton(1);
-        else if (k == KeyEvent.KEYCODE_DPAD_UP || back(k)) focus(Focus.ROW);
+        else if (k == KeyEvent.KEYCODE_DPAD_UP || Keys.back(k)) focus(Focus.ROW);
         else if (k == KeyEvent.KEYCODE_DPAD_DOWN && hasCards(it)) raise(Focus.CARDS, Cards.LIFT);
-        else if (ok(k)) {
+        else if (Keys.ok(k)) {
             if (button == 0) {
-                if (it.kind == Ps5Model.Kind.WATCH_NEXT && watchNext != null && !watchNext.isEmpty()) {
+                if (it.kind == HomeItem.Kind.WATCH_NEXT && watchNext != null && !watchNext.isEmpty()) {
                     listener.sound(Sound.SELECT);
                     listener.openWatchNext(watchNext.all().get(0));
                 } else {
@@ -383,7 +380,7 @@ final class Home {
                 }
             }
             else openMenu(it, true);
-        } else if (options(k)) {
+        } else if (Keys.options(k)) {
             if (Options.has(it)) openMenu(it, true);
         } else {
             return k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_DPAD_DOWN;
@@ -392,12 +389,12 @@ final class Home {
     }
 
     private boolean cardKey(int k) {
-        Ps5Model.Item it = selected();
+        HomeItem it = selected();
         int n = cards.count(it);
         if (k == KeyEvent.KEYCODE_DPAD_LEFT && card > 0) moveCard(card - 1);
         else if (k == KeyEvent.KEYCODE_DPAD_RIGHT && card < n - 1) moveCard(card + 1);
-        else if (k == KeyEvent.KEYCODE_DPAD_UP || back(k)) lower(Focus.BUTTONS);
-        else if (ok(k)) {
+        else if (k == KeyEvent.KEYCODE_DPAD_UP || Keys.back(k)) lower(Focus.BUTTONS);
+        else if (Keys.ok(k)) {
             WatchNext.Item wn = cards.watchNextAt(it, card);
             if (wn != null) {
                 listener.sound(Sound.SELECT);
@@ -423,8 +420,8 @@ final class Home {
     private boolean barKey(int k) {
         if (k == KeyEvent.KEYCODE_DPAD_LEFT && barFocus > 0) moveBar(barFocus - 1);
         else if (k == KeyEvent.KEYCODE_DPAD_RIGHT && barFocus < TopBar.COUNT - 1) moveBar(barFocus + 1);
-        else if (k == KeyEvent.KEYCODE_DPAD_DOWN || back(k)) focus(Focus.ROW);
-        else if (ok(k)) {
+        else if (k == KeyEvent.KEYCODE_DPAD_DOWN || Keys.back(k)) focus(Focus.ROW);
+        else if (Keys.ok(k)) {
             if (barFocus == TopBar.GAMES || barFocus == TopBar.MEDIA) focus(Focus.ROW);
             else {
                 listener.sound(Sound.SELECT);
@@ -498,25 +495,13 @@ final class Home {
         listener.sound(Sound.TAB);
     }
 
-    private void openMenu(Ps5Model.Item it, boolean fromButton) {
+    private void openMenu(HomeItem it, boolean fromButton) {
         if (fromButton) Options.open(menu, it, listener, BUTTON_L + BUTTON_W + BUTTON_GAP, BUTTON_T - MENU_OVER_BUTTON, true);
         else Options.open(menu, it, listener, row.labelX() - TileRow.SEL_GAP + MENU_GAP, TileRow.TOP, false);
     }
 
-    private void open(Ps5Model.Item it) {
+    private void open(HomeItem it) {
         listener.sound(Sound.SELECT);
         listener.open(it);
-    }
-
-    static boolean ok(int k) {
-        return k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
-                || k == KeyEvent.KEYCODE_NUMPAD_ENTER || k == KeyEvent.KEYCODE_BUTTON_A;
-    }
-
-    static boolean back(int k) { return k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_BUTTON_B; }
-
-    /** The Options button: the controller's Start, a remote's menu key, or X on a keyboard. */
-    static boolean options(int k) {
-        return k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_BUTTON_X;
     }
 }

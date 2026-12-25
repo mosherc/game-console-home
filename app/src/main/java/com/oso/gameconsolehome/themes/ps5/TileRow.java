@@ -2,6 +2,9 @@ package com.oso.gameconsolehome.themes.ps5;
 
 import android.graphics.Canvas;
 
+import com.oso.gameconsolehome.core.HomeItem;
+import com.oso.gameconsolehome.core.Spring;
+
 import java.util.List;
 
 /**
@@ -28,7 +31,7 @@ final class TileRow {
     private final Runnable redraw;
     /** The selection as a position along the row: fractional while gliding between tiles. */
     private final Spring scroll = new Spring(Spring.ROW);
-    private List<Ps5Model.Item> items;
+    private List<HomeItem> items;
     private int selected;
     private float[] x = new float[0], size = new float[0];
 
@@ -39,12 +42,12 @@ final class TileRow {
     }
 
     /** Shows these tiles with one selected, at once. */
-    void set(List<Ps5Model.Item> items, int selected) {
+    void set(List<HomeItem> items, int selected) {
         this.items = items;
         this.selected = selected;
         x = new float[items.size()];
         size = new float[items.size()];
-        for (Ps5Model.Item it : items) tiles.load(it);
+        for (HomeItem it : items) tiles.load(it.key);
         scroll.set(selected);
     }
 

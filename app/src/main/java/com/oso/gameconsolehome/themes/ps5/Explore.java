@@ -18,6 +18,10 @@ import android.view.InputDevice;
 import android.view.KeyEvent;
 
 import com.oso.gameconsolehome.core.Catalog;
+import com.oso.gameconsolehome.core.HomeItem;
+import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.Spring;
+import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.xbox.Gamer;
 
 import java.util.ArrayList;
@@ -35,7 +39,7 @@ final class Explore {
     interface Listener {
         void sound(Home.Sound s);
 
-        void open(Ps5Model.Item it);
+        void open(HomeItem it);
 
         /** A bar element's page: TopBar.SETTINGS, TopBar.PROFILE. */
         void bar(int element);
@@ -86,31 +90,31 @@ final class Explore {
     private final Matrix place = new Matrix();
     /** The grid's sideways scroll, in columns. */
     private final Spring scroll = new Spring(Spring.ROW);
-    private Ps5Model.Item last, previous, favourite, newest;
-    private List<Ps5Model.Item> played = new ArrayList<>();
+    private HomeItem last, previous, favourite, newest;
+    private List<HomeItem> played = new ArrayList<>();
     private int focus = -1;
     /** Read when the widgets are entered, so they're current without being polled. */
     private String controllerName = "", storageFree = "", storageUsed = "", storageTotal = "";
     private float storageShare, battery = -1;
     private boolean controller;
 
-    Explore(Context context, Ps5Type type, Ps5Ui ui, Tiles tiles, Listener listener) {
+    Explore(Context context, SstType type, Ps5Ui ui, Tiles tiles, Listener listener) {
         this.context = context;
         this.ui = ui;
         this.tiles = tiles;
         this.listener = listener;
-        welcome = Ps5Type.style(type.light, 34, Color.WHITE);
-        stat = Ps5Type.style(type.medium, 24, Color.WHITE);
-        body = Ps5Type.style(type.light, 24, Color.WHITE);
-        bodyDim = Ps5Type.style(type.light, 21, Color.argb(215, 255, 255, 255));
-        title = Ps5Type.style(type.medium, 25, Color.WHITE);
-        titleBig = Ps5Type.style(type.medium, 28, Color.WHITE);
-        small = Ps5Type.style(type.light, 22, Color.WHITE);
-        centre = Ps5Type.style(type.medium, 21, Color.WHITE);
+        welcome = SstType.style(type.light, 34, Color.WHITE);
+        stat = SstType.style(type.medium, 24, Color.WHITE);
+        body = SstType.style(type.light, 24, Color.WHITE);
+        bodyDim = SstType.style(type.light, 21, Color.argb(215, 255, 255, 255));
+        title = SstType.style(type.medium, 25, Color.WHITE);
+        titleBig = SstType.style(type.medium, 28, Color.WHITE);
+        small = SstType.style(type.light, 22, Color.WHITE);
+        centre = SstType.style(type.medium, 21, Color.WHITE);
         centre.setTextAlign(Paint.Align.CENTER);
-        centreSmall = Ps5Type.style(type.medium, 17, Color.WHITE);
+        centreSmall = SstType.style(type.medium, 17, Color.WHITE);
         centreSmall.setTextAlign(Paint.Align.CENTER);
-        onWhite = Ps5Type.style(type.medium, 17, Color.rgb(24, 24, 27));
+        onWhite = SstType.style(type.medium, 17, Color.rgb(24, 24, 27));
         ringPaint.setStyle(Paint.Style.STROKE);
         ringPaint.setStrokeCap(Paint.Cap.BUTT);
     }
@@ -118,15 +122,15 @@ final class Explore {
     /** New contents: the last two opened, the most opened, and the app installed last. */
     void set(Ps5Model m) {
         played = m.played;
-        List<Ps5Model.Item> opened = new ArrayList<>();
+        List<HomeItem> opened = new ArrayList<>();
         favourite = null;
         newest = null;
         long newestAt = 0;
         PackageManager pm = context.getPackageManager();
-        for (Ps5Model.Item it : m.all) {
+        for (HomeItem it : m.all) {
             if (it.lastOpened > 0) opened.add(it);
             if (it.opens > 0 && (favourite == null || it.opens > favourite.opens)) favourite = it;
-            if (it.kind != Ps5Model.Kind.APP || it.pkg == null) continue;
+            if (it.kind != HomeItem.Kind.APP || it.pkg == null) continue;
             try {
                 long at = pm.getPackageInfo(Catalog.realPackage(it.pkg), 0).firstInstallTime;
                 if (at > newestAt) {
@@ -190,7 +194,7 @@ final class Explore {
     void draw(Canvas c, long now, float a) {
         if (a <= 0) return;
         scroll.step(now);
-        Ps5Type.text(c, "Welcome back, " + Gamer.tag(), LEFT, WELCOME_BASELINE, welcome, a);
+        SstType.text(c, "Welcome back, " + Gamer.tag(), LEFT, WELCOME_BASELINE, welcome, a);
         float dx = -scroll.value * COL_PITCH;
         for (int i = 0; i < GRID.length; i++) {
             Widget w = GRID[i];
@@ -227,22 +231,22 @@ final class Explore {
     private void trophies(Canvas c, float l, float t, float rr, float b, float a) {
         panel(c, l, t, rr, b, a);
         ui.trophy(c, l + 36, t + 43, 26, Ps5Ui.GOLD, a);
-        Ps5Type.text(c, String.valueOf(Gamer.achievements()), l + 60, t + 52, stat, a);
+        SstType.text(c, String.valueOf(Gamer.achievements()), l + 60, t + 52, stat, a);
         float x = l + 60 + stat.measureText(String.valueOf(Gamer.achievements())) + 44;
         ui.box(c, x - 12, t + 31, x + 12, t + 55, 12, Color.WHITE, a);
-        Ps5Type.text(c, "G", x - 7, t + 49, onWhite, a);
-        Ps5Type.text(c, Gamer.score(), x + 22, t + 52, stat, a);
+        SstType.text(c, "G", x - 7, t + 49, onWhite, a);
+        SstType.text(c, Gamer.score(), x + 22, t + 52, stat, a);
         // the games are this TV's own: the latest played where the console has its next trophy level
         ui.star(c, l + 30, t + 96, 24, Ps5Ui.GOLD, a);
-        Ps5Type.text(c, played.size() + (played.size() == 1 ? " game played" : " games played"), l + 50, t + 104, stat, a);
+        SstType.text(c, played.size() + (played.size() == 1 ? " game played" : " games played"), l + 50, t + 104, stat, a);
         if (played.isEmpty()) {
-            Ps5Type.text(c, "Nothing played on this TV yet", l + 16, t + 133, body, a);
+            SstType.text(c, "Nothing played on this TV yet", l + 16, t + 133, body, a);
             return;
         }
-        Ps5Model.Item g = played.get(0);
+        HomeItem g = played.get(0);
         String ago = Home.ago(System.currentTimeMillis() - g.lastOpened);
-        Ps5Type.text(c, ago, rr - 16 - bodyDim.measureText(ago), t + 133, bodyDim, a);
-        Ps5Type.text(c, Ps5Type.fit(g.label, body, rr - l - 48 - bodyDim.measureText(ago)), l + 16, t + 133, body, a);
+        SstType.text(c, ago, rr - 16 - bodyDim.measureText(ago), t + 133, bodyDim, a);
+        SstType.text(c, SstType.fit(g.label, body, rr - l - 48 - bodyDim.measureText(ago)), l + 16, t + 133, body, a);
     }
 
     private void controller(Canvas c, float l, float t, float rr, float b, float a) {
@@ -254,20 +258,20 @@ final class Explore {
         c.drawCircle(cx, cy, 51, ringPaint);
         ui.box(c, cx - 46, cy - 46, cx + 46, cy + 46, 46, Color.rgb(40, 44, 52), a);
         if (controller) {
-            Ps5Type.text(c, "1", cx, t + 66, centre, a);
+            SstType.text(c, "1", cx, t + 66, centre, a);
             ui.controller(c, cx, cy + 12, 40, Color.WHITE, a);
         } else {
             ui.tv(c, cx, cy + 2, 44, Color.WHITE, a);
         }
-        Ps5Type.text(c, Ps5Type.fit(controllerName, small, rr - l - 160), l + 144, t + 68, small, a);
+        SstType.text(c, SstType.fit(controllerName, small, rr - l - 160), l + 144, t + 68, small, a);
         if (controller) ui.battery(c, l + 158, t + 90, 22, battery, Color.WHITE, a);
-        else Ps5Type.text(c, "No controller connected", l + 144, t + 100, bodyDim, a);
+        else SstType.text(c, "No controller connected", l + 144, t + 100, bodyDim, a);
     }
 
     private void storage(Canvas c, float l, float t, float rr, float b, float a) {
         panel(c, l, t, rr, b, a);
         ui.drive(c, l + 36, t + 36, 26, Color.WHITE, a);
-        Ps5Type.text(c, "Console Storage", l + 60, t + 44, title, a);
+        SstType.text(c, "Console Storage", l + 60, t + 44, title, a);
         legend(c, l, t + 80, USED, "Used  " + storageUsed, a);
         legend(c, l, t + 110, TRACK, "Total  " + storageTotal, a);
         float cx = l + 428, cy = t + 77, rad = 56;
@@ -279,22 +283,22 @@ final class Explore {
         ringPaint.setColor(USED);
         ringPaint.setAlpha(Math.round(255 * a));
         c.drawArc(r, -90, 360 * storageShare, false, ringPaint);
-        Ps5Type.text(c, storageFree, cx, t + 74, centre, a);
-        Ps5Type.text(c, "Free", cx, t + 98, centreSmall, a);
+        SstType.text(c, storageFree, cx, t + 74, centre, a);
+        SstType.text(c, "Free", cx, t + 98, centreSmall, a);
     }
 
     private void legend(Canvas c, float l, float baseline, int colour, String text, float a) {
         ui.box(c, l + 38, baseline - 13, l + 48, baseline - 3, 5, colour, a);
-        Ps5Type.text(c, text, l + 58, baseline, bodyDim, a);
+        SstType.text(c, text, l + 58, baseline, bodyDim, a);
     }
 
     /**
      * A picture widget: the item's art filling it, darkened at the foot under its text, with a header at the
      * top when given.
      */
-    private void picture(Canvas c, Ps5Model.Item it, float l, float t, float rr, float b, float a, String header, String name, String sub) {
+    private void picture(Canvas c, HomeItem it, float l, float t, float rr, float b, float a, String header, String name, String sub) {
         r.set(l, t, rr, b);
-        Bitmap pic = it == null ? null : tiles.backdrop(it);
+        Bitmap pic = it == null ? null : tiles.backdrop(it.key);
         if (pic == null && it != null) pic = it.banner;
         if (pic != null) {
             tiles.picture(c, pic, r, RADIUS, a, 0.72f);
@@ -307,13 +311,13 @@ final class Explore {
         if (header != null) {
             shade(c, head, l, t, 1, 110);
             ui.plus(c, l + 34, t + 36, 26, PLUS, a);
-            Ps5Type.text(c, header, l + 60, t + 44, title, a);
+            SstType.text(c, header, l + 60, t + 44, title, a);
         }
         if (sub != null) {
-            Ps5Type.text(c, Ps5Type.fit(name, titleBig, rr - l - 32), l + 16, b - 55, titleBig, a);
-            Ps5Type.text(c, sub, l + 16, b - 23, body, a);
+            SstType.text(c, SstType.fit(name, titleBig, rr - l - 32), l + 16, b - 55, titleBig, a);
+            SstType.text(c, sub, l + 16, b - 23, body, a);
         } else {
-            Ps5Type.text(c, Ps5Type.fit(name, titleBig, rr - l - 32), l + 16, b - 28, titleBig, a);
+            SstType.text(c, SstType.fit(name, titleBig, rr - l - 32), l + 16, b - 28, titleBig, a);
         }
     }
 
@@ -330,16 +334,16 @@ final class Explore {
     private void favourite(Canvas c, float l, float t, float rr, float b, float a) {
         panel(c, l, t, rr, b, a);
         ui.heart(c, l + 36, t + 36, 26, Color.WHITE, a);
-        Ps5Type.text(c, "Your Favourite", l + 60, t + 44, title, a);
+        SstType.text(c, "Your Favourite", l + 60, t + 44, title, a);
         if (favourite == null) {
-            Ps5Type.text(c, "Open something a few times", l + 16, t + 96, body, a);
+            SstType.text(c, "Open something a few times", l + 16, t + 96, body, a);
             return;
         }
         float thumb = 120;
         tiles.draw(c, favourite, rr - 16 - thumb, t + 16, thumb, a);
-        Ps5Type.text(c, Ps5Type.fit(favourite.label, body, rr - l - thumb - 48), l + 16, t + 96, body, a);
+        SstType.text(c, SstType.fit(favourite.label, body, rr - l - thumb - 48), l + 16, t + 96, body, a);
         ui.play(c, l + 28, t + 123, 18, PLUS, a);
-        Ps5Type.text(c, "Opened " + favourite.opens + (favourite.opens == 1 ? " time" : " times"), l + 46, t + 130, stat, a);
+        SstType.text(c, "Opened " + favourite.opens + (favourite.opens == 1 ? " time" : " times"), l + 46, t + 130, stat, a);
     }
 
     private void news(Canvas c, float l, float t, float rr, float b, float a) {
@@ -350,8 +354,8 @@ final class Explore {
         blue.setLocalMatrix(place);
         news.setShader(blue);
         c.drawRoundRect(r, RADIUS, RADIUS, news);
-        Ps5Type.text(c, "What's New", l + 16, t + 98, titleBig, a);
-        Ps5Type.text(c, "Switch themes in Settings", l + 16, t + 130, body, a);
+        SstType.text(c, "What's New", l + 16, t + 98, titleBig, a);
+        SstType.text(c, "Switch themes in Settings", l + 16, t + 130, body, a);
     }
 
     private void friends(Canvas c, float l, float t, float rr, float b, float a) {
@@ -362,12 +366,12 @@ final class Explore {
             tiles.circle(c, all.get(i).picture(), x, t + 36, 21, a);
         }
         if (all.isEmpty()) ui.people(c, l + 36, t + 36, 30, Color.WHITE, a);
-        Ps5Type.text(c, "Friends", l + 16, t + 98, title, a);
+        SstType.text(c, "Friends", l + 16, t + 98, title, a);
         int online = Gamer.friendsOnline();
         String who = online == 0 ? "No friends online"
                 : firstOnline(all) + (online > 1 ? " + " + (online - 1) + " others online" : " is online");
         if (online > 0) ui.box(c, l + 18, t + 119, l + 28, t + 129, 5, Ps5Ui.ONLINE, a);
-        Ps5Type.text(c, Ps5Type.fit(who, small, rr - l - 60), l + (online > 0 ? 36 : 16), t + 130, small, a);
+        SstType.text(c, SstType.fit(who, small, rr - l - 60), l + (online > 0 ? 36 : 16), t + 130, small, a);
     }
 
     private static String firstOnline(List<Gamer.Friend> all) {
@@ -378,17 +382,17 @@ final class Explore {
     private void activity(Canvas c, float l, float t, float rr, float b, float a) {
         panel(c, l, t, rr, b, a);
         ui.people(c, l + 36, t + 36, 26, Color.WHITE, a);
-        Ps5Type.text(c, "Friends Activity", l + 60, t + 44, title, a);
+        SstType.text(c, "Friends Activity", l + 60, t + 44, title, a);
         Gamer.Friend f = Gamer.friends().isEmpty() ? null : Gamer.friends().get(0);
         if (f == null) {
-            Ps5Type.text(c, "Nothing to show yet", l + 16, b - 28, body, a);
+            SstType.text(c, "Nothing to show yet", l + 16, b - 28, body, a);
             return;
         }
         tiles.circle(c, f.picture(), l + 76, t + 160, 56, a);
         if (f.online) ui.box(c, l + 112, t + 196, l + 132, t + 216, 10, Ps5Ui.ONLINE, a);
-        Ps5Type.text(c, f.tag, l + 16, b - 78, titleBig, a);
-        Ps5Type.text(c, f.online ? "Online" : "Offline", l + 16, b - 52, bodyDim, a);
-        Ps5Type.text(c, Ps5Type.fit(f.presence, body, rr - l - 32), l + 16, b - 22, body, a);
+        SstType.text(c, f.tag, l + 16, b - 78, titleBig, a);
+        SstType.text(c, f.online ? "Online" : "Offline", l + 16, b - 52, bodyDim, a);
+        SstType.text(c, SstType.fit(f.presence, body, rr - l - 32), l + 16, b - 22, body, a);
     }
 
     // ---------------------------------------------------------------- keys
@@ -405,7 +409,7 @@ final class Explore {
             if (w.col > 0) move(find(w.col - 1, w.row));
         } else if (k == KeyEvent.KEYCODE_DPAD_RIGHT) {
             if (w.col < COLUMNS - 1) move(find(w.col + 1, w.row));
-        } else if (Home.ok(k) && first) {
+        } else if (Keys.ok(k) && first) {
             choose(w.kind);
         }
         return true;
@@ -428,7 +432,7 @@ final class Explore {
     }
 
     private void choose(Kind k) {
-        Ps5Model.Item it = k == Kind.LAST ? last : k == Kind.PREVIOUS ? previous : k == Kind.FAVOURITE ? favourite
+        HomeItem it = k == Kind.LAST ? last : k == Kind.PREVIOUS ? previous : k == Kind.FAVOURITE ? favourite
                 : k == Kind.NEWEST ? newest : null;
         if (it != null) {
             listener.sound(Home.Sound.SELECT);

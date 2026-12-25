@@ -1,6 +1,7 @@
 package com.oso.gameconsolehome.themes.ps5;
 
 import com.oso.gameconsolehome.core.AppActions;
+import com.oso.gameconsolehome.core.HomeItem;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,16 +12,16 @@ final class Options {
         void sound(Home.Sound s);
 
         /** One of AppActions' choices, made for this item. */
-        void act(Ps5Model.Item it, String choice);
+        void act(HomeItem it, String choice);
     }
 
     private Options() {}
 
     /** Only apps have options; the inputs, Live TV and the theme's own pages don't. */
-    static boolean has(Ps5Model.Item it) { return it.kind == Ps5Model.Kind.APP; }
+    static boolean has(HomeItem it) { return it.kind == HomeItem.Kind.APP; }
 
     /** Opens the menu for it with its top-left at (left, y), or with above, its bottom-left there. */
-    static void open(Panel menu, Ps5Model.Item it, Actor actor, float left, float y, boolean above) {
+    static void open(Panel menu, HomeItem it, Actor actor, float left, float y, boolean above) {
         // Delete first as the console lists it; Hide set apart at the end, where the console keeps its toggle
         List<String> choices = new ArrayList<>();
         if (it.removable) choices.add(AppActions.DELETE);

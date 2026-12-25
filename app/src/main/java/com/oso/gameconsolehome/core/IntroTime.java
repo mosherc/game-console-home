@@ -12,4 +12,7 @@ public final class IntroTime {
         String held = System.getProperty(HELD_AT);
         return held != null ? Float.parseFloat(held) : t;
     }
+
+    /** Whether a snapshot is holding it, so an intro mustn't end. */
+    public static boolean held() { return System.getProperty(HELD_AT) != null; }
 }

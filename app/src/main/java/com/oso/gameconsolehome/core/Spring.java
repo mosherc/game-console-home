@@ -1,37 +1,37 @@
-package com.oso.gameconsolehome.themes.ps5;
+package com.oso.gameconsolehome.core;
 
 import android.os.SystemClock;
 
 /**
- * The PS5 interface's motion: a critically damped spring, quick to start and settling softly without
- * overshoot. Fitted to the console's own picture, where its tiles move at a stiffness of about 12 per second.
+ * The PlayStation 4 and 5 interfaces' motion: a critically damped spring, quick to start and settling softly without
+ * overshoot. Fitted to the PS5's own picture, where its tiles move at a stiffness of about 12 per second.
  * Retargeting mid-flight keeps the velocity, so a held direction glides instead of restarting each step.
  */
-final class Spring {
-    /** How the console's tiles move. */
-    static final float ROW = 12;
+public final class Spring {
+    /** How the PS5's tiles move. */
+    public static final float ROW = 12;
     private static final float REST = 0.002f;
 
     private final float w;
-    float value, target, velocity;
+    public float value, target, velocity;
     private long last;
 
-    Spring(float w) { this.w = w; }
+    public Spring(float w) { this.w = w; }
 
-    void set(float v) {
+    public void set(float v) {
         value = target = v;
         velocity = 0;
     }
 
-    void to(float t) {
+    public void to(float t) {
         if (!moving()) last = SystemClock.uptimeMillis();
         target = t;
     }
 
-    boolean moving() { return Math.abs(value - target) > REST || Math.abs(velocity) > REST * w; }
+    public boolean moving() { return Math.abs(value - target) > REST || Math.abs(velocity) > REST * w; }
 
     /** Advances to now; true while still moving. */
-    boolean step(long now) {
+    public boolean step(long now) {
         if (!moving()) {
             value = target;
             velocity = 0;
@@ -48,7 +48,7 @@ final class Spring {
     }
 
     /** How far a spring released from rest has come (0 to 1), t seconds after its release. */
-    static float fromRest(float t, float w) {
+    public static float fromRest(float t, float w) {
         if (t <= 0) return 0;
         return 1 - (1 + w * t) * (float) Math.exp(-w * t);
     }

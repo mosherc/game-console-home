@@ -17,6 +17,9 @@ import android.util.LruCache;
 import android.view.animation.Interpolator;
 import android.view.animation.LinearInterpolator;
 
+import com.oso.gameconsolehome.core.ArtPack;
+import com.oso.gameconsolehome.core.HomeItem;
+import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
 
@@ -33,7 +36,6 @@ import java.util.concurrent.Executor;
  * moves; pictures are decoded off the main thread.
  */
 final class Hero {
-    static final String ART = "ps5/art/";
     /** The crossfade between one tile's art and the next. */
     private static final long FADE_MS = 350;
     /** The blurred banner is dimmed at least this much, and further until its mean brightness is about this. */
@@ -77,13 +79,13 @@ final class Hero {
     private String wanted;
     private final LinearGradient left, top, bottom;
 
-    Hero(AssetManager assets, Ps5Type type, Ps5Ui ui, Executor worker, Runnable redraw) {
+    Hero(AssetManager assets, SstType type, Ps5Ui ui, Executor worker, Runnable redraw) {
         this.assets = assets;
         this.worker = worker;
         this.ui = ui;
         this.redraw = redraw;
-        name = Ps5Type.style(type.medium, 76, Color.WHITE);
-        desc = Ps5Type.style(type.light, 30, Color.WHITE);
+        name = SstType.style(type.medium, 76, Color.WHITE);
+        desc = SstType.style(type.light, 30, Color.WHITE);
         // the PS5's shading over the art, so the row, the text and the buttons read on any picture
         left = new LinearGradient(0, 0, 1250, 0, Color.argb(150, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP);
         top = new LinearGradient(0, 0, 0, 330, Color.argb(120, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP);
@@ -112,7 +114,7 @@ final class Hero {
     }
 
     /** Shows this item's art, crossfading from what was shown. */
-    void show(Ps5Model.Item item) {
+    void show(HomeItem item) {
         String key = item.key;
         if (key.equals(wanted)) return;
         wanted = key;
@@ -123,7 +125,7 @@ final class Hero {
         }
         Bitmap banner = item.banner != null ? item.banner : item.icon;
         // Explore's page has its own words over its picture, not the tile's name
-        String label = item.kind == Ps5Model.Kind.EXPLORE ? null : item.label;
+        String label = item.kind == HomeItem.Kind.HUB ? null : item.label;
         worker.execute(() -> {
             Art art = load(key, banner, label);
             main.post(() -> {
@@ -195,8 +197,8 @@ final class Hero {
         }
         float logoBottom = LOGO_ALONE;
         if (a.desc != null) {
-            if (a.descLines == null) a.descLines = Ps5Type.wrap(a.desc, desc, DESC_W, DESC_LINES);
-            Ps5Type.lines(c, a.descLines, LOGO_X, DESC_BASELINE, DESC_LEADING, desc, alpha, true);
+            if (a.descLines == null) a.descLines = SstType.wrap(a.desc, desc, DESC_W, DESC_LINES);
+            SstType.lines(c, a.descLines, LOGO_X, DESC_BASELINE, DESC_LEADING, desc, alpha, true);
             logoBottom = DESC_BASELINE - (a.descLines.size() - 1) * DESC_LEADING - LOGO_GAP;
         }
         if (a.logo != null) {
@@ -207,8 +209,8 @@ final class Hero {
             c.drawBitmap(a.logo, null, dst, image);
             image.setAlpha(255);
         } else if (a.name != null) {
-            if (a.nameLines == null) a.nameLines = Ps5Type.wrap(a.name, name, LOGO_W, 2);
-            Ps5Type.lines(c, a.nameLines, LOGO_X, logoBottom - 14, NAME_LEADING, name, alpha, true);
+            if (a.nameLines == null) a.nameLines = SstType.wrap(a.name, name, LOGO_W, 2);
+            SstType.lines(c, a.nameLines, LOGO_X, logoBottom - 14, NAME_LEADING, name, alpha, true);
         }
     }
 
@@ -236,7 +238,7 @@ final class Hero {
 
     private Art load(String key, Bitmap banner, String label) {
         Art a = new Art();
-        String dir = ART + safe(key) + "/";
+        String dir = ArtPack.dir(key);
         a.bg = decode(dir + "bg.jpg", Bitmap.Config.RGB_565);
         a.logo = decode(dir + "logo.png", Bitmap.Config.ARGB_8888);
         if (a.bg == null && banner != null) {
@@ -249,9 +251,6 @@ final class Hero {
         a.desc = text(dir + "desc.txt");
         return a;
     }
-
-    /** A file name for a key: inputs' ids carry slashes and colons. */
-    static String safe(String key) { return key.replaceAll("[^A-Za-z0-9._-]", "_"); }
 
     private String text(String path) {
         try (InputStream in = assets.open(path)) {

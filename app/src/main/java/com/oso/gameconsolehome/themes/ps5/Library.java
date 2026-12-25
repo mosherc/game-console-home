@@ -10,6 +10,10 @@ import android.graphics.Shader;
 import android.view.KeyEvent;
 import android.view.animation.LinearInterpolator;
 
+import com.oso.gameconsolehome.core.HomeItem;
+import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.Spring;
+import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
 
 import java.util.ArrayList;
@@ -21,7 +25,7 @@ import java.util.List;
  */
 final class Library {
     interface Listener extends Options.Actor {
-        void open(Ps5Model.Item it);
+        void open(HomeItem it);
 
         void search();
 
@@ -48,22 +52,22 @@ final class Library {
     private final Tween fade = new Tween();
     /** The grid's scroll, in rows. */
     private final Spring scroll = new Spring(Spring.ROW);
-    private List<Ps5Model.Item> items = new ArrayList<>();
+    private List<HomeItem> items = new ArrayList<>();
     private String heading = "";
     private String sortLabel = "";
     private boolean open, side;
     private int index, sideIndex;
 
-    Library(Ps5Type type, Ps5Ui ui, Tiles tiles, Listener listener) {
+    Library(SstType type, Ps5Ui ui, Tiles tiles, Listener listener) {
         this.ui = ui;
         this.tiles = tiles;
         this.listener = listener;
         menu = new Panel(type, ui);
-        title = Ps5Type.style(type.medium, 36, Color.WHITE);
-        tab = Ps5Type.style(type.medium, 33, Color.WHITE);
-        count = Ps5Type.style(type.medium, 24, Color.WHITE);
-        name = Ps5Type.style(type.medium, 25, Color.WHITE);
-        state = Ps5Type.style(type.medium, 20, Color.WHITE);
+        title = SstType.style(type.medium, 36, Color.WHITE);
+        tab = SstType.style(type.medium, 33, Color.WHITE);
+        count = SstType.style(type.medium, 24, Color.WHITE);
+        name = SstType.style(type.medium, 25, Color.WHITE);
+        state = SstType.style(type.medium, 20, Color.WHITE);
         state.setShadowLayer(4, 0, 1, Color.argb(160, 0, 0, 0));
         glow.setShader(new RadialGradient(1500, 120, 1000, Color.argb(46, 120, 132, 165), Color.TRANSPARENT, Shader.TileMode.CLAMP));
     }
@@ -73,7 +77,7 @@ final class Library {
     boolean animating() { return fade.value != fade.to || scroll.moving() || menu.animating(); }
 
     /** Opens on its first tile, or on Sort when it's empty. */
-    void open(String heading, List<Ps5Model.Item> items, String sortLabel) {
+    void open(String heading, List<HomeItem> items, String sortLabel) {
         this.heading = heading;
         open = true;
         index = 0;
@@ -86,7 +90,7 @@ final class Library {
     }
 
     /** New contents while open (an app came or went, or the sort changed): the same tile stays selected. */
-    void set(List<Ps5Model.Item> items, String sortLabel) {
+    void set(List<HomeItem> items, String sortLabel) {
         String key = index < this.items.size() ? this.items.get(index).key : null;
         this.items = items;
         this.sortLabel = sortLabel;
@@ -128,11 +132,11 @@ final class Library {
     private void header(Canvas c, float a) {
         ui.box(c, ICON_L, ICON_T, ICON_L + ICON_SIZE, ICON_T + ICON_SIZE, ICON_RADIUS, BUTTON, a);
         ui.library(c, ICON_L + ICON_SIZE / 2, ICON_T + ICON_SIZE / 2, 0.82f, Color.WHITE, a);
-        Ps5Type.text(c, heading, TITLE_X, TITLE_BASELINE, title, a);
-        Ps5Type.text(c, INSTALLED, TITLE_X + 3, TAB_BASELINE, tab, a);
-        Ps5Type.text(c, "All: " + items.size(), TITLE_X + 5, COUNT_BASELINE, count, a);
+        SstType.text(c, heading, TITLE_X, TITLE_BASELINE, title, a);
+        SstType.text(c, INSTALLED, TITLE_X + 3, TAB_BASELINE, tab, a);
+        SstType.text(c, "All: " + items.size(), TITLE_X + 5, COUNT_BASELINE, count, a);
         String sort = "Sort by: " + sortLabel;
-        Ps5Type.text(c, sort, RIGHT - count.measureText(sort), COUNT_BASELINE, count, a);
+        SstType.text(c, sort, RIGHT - count.measureText(sort), COUNT_BASELINE, count, a);
         for (int i = 0; i < SIDE; i++) {
             float y = SIDE_Y + i * SIDE_PITCH;
             boolean f = side && sideIndex == i;
@@ -143,7 +147,7 @@ final class Library {
         }
     }
 
-    private void tile(Canvas c, Ps5Model.Item it, float left, float top, boolean selected, float a) {
+    private void tile(Canvas c, HomeItem it, float left, float top, boolean selected, float a) {
         float s = TILE;
         if (selected) {
             left -= GROW;
@@ -152,24 +156,24 @@ final class Library {
         }
         tiles.draw(c, it, left, top, s, a);
         float bottom = top + s;
-        String what = it.kind == Ps5Model.Kind.APP ? INSTALLED : it.badge;
+        String what = it.kind == HomeItem.Kind.APP ? INSTALLED : it.badge;
         if (selected) {
             // the selected tile names itself over a shade rising from its foot
             shade.setShader(new LinearGradient(0, bottom - s * 0.45f, 0, bottom, Color.TRANSPARENT, Color.argb(200, 0, 0, 0), Shader.TileMode.CLAMP));
             shade.setAlpha(Math.round(255 * a));
             r.set(left, top, left + s, bottom);
             c.drawRoundRect(r, s * Tiles.RADIUS, s * Tiles.RADIUS, shade);
-            Ps5Type.text(c, Ps5Type.fit(it.label, name, s - 2 * NAME_INSET), left + NAME_INSET, bottom - NAME_UP, name, a);
+            SstType.text(c, SstType.fit(it.label, name, s - 2 * NAME_INSET), left + NAME_INSET, bottom - NAME_UP, name, a);
             ui.ring(c, left, top, left + s, bottom, s * Tiles.RADIUS, a);
         }
-        if (what != null) Ps5Type.text(c, what, left + NAME_INSET, bottom - STATE_UP, state, a);
+        if (what != null) SstType.text(c, what, left + NAME_INSET, bottom - STATE_UP, state, a);
     }
 
     boolean key(KeyEvent e) {
         if (menu.isOpen()) return menu.key(e);
         if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
         int k = e.getKeyCode();
-        if (Home.back(k)) {
+        if (Keys.back(k)) {
             if (e.getRepeatCount() == 0) {
                 listener.sound(Home.Sound.BACK);
                 hide();
@@ -185,7 +189,7 @@ final class Library {
         if (k == KeyEvent.KEYCODE_DPAD_UP && sideIndex > 0) move(() -> sideIndex--);
         else if (k == KeyEvent.KEYCODE_DPAD_DOWN && sideIndex < SIDE - 1) move(() -> sideIndex++);
         else if (k == KeyEvent.KEYCODE_DPAD_RIGHT && !items.isEmpty()) move(() -> side = false);
-        else if (Home.ok(k) && first) {
+        else if (Keys.ok(k) && first) {
             listener.sound(Home.Sound.SELECT);
             if (sideIndex == SEARCH) listener.search();
             else listener.cycleSort();
@@ -204,16 +208,16 @@ final class Library {
         } else if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
             // down from a row with fewer below lands on the last tile, as the console's grid does
             if (index / COLUMNS < (n - 1) / COLUMNS) select(Math.min(n - 1, index + COLUMNS));
-        } else if (Home.ok(k) && n > 0) {
+        } else if (Keys.ok(k) && n > 0) {
             listener.sound(Home.Sound.SELECT);
             listener.open(items.get(index));
-        } else if (Home.options(k) && n > 0 && Options.has(items.get(index))) {
+        } else if (Keys.options(k) && n > 0 && Options.has(items.get(index))) {
             openMenu(items.get(index));
         }
     }
 
     /** The menu beside the tile, on its right unless that runs off the screen. */
-    private void openMenu(Ps5Model.Item it) {
+    private void openMenu(HomeItem it) {
         float left = GRID_LEFT + (index % COLUMNS) * PITCH, top = GRID_TOP + (index / COLUMNS) * PITCH - scroll.target * PITCH;
         float x = left + TILE + 26;
         if (x + Panel.WIDTH_PLAIN > Ps5View.W - 40) x = left - 26 - Panel.WIDTH_PLAIN;

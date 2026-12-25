@@ -8,6 +8,10 @@ import android.graphics.Shader;
 import android.view.KeyEvent;
 import android.view.animation.LinearInterpolator;
 
+import com.oso.gameconsolehome.core.HomeItem;
+import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.Spring;
+import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
 
 import java.util.ArrayList;
@@ -22,7 +26,7 @@ final class Search {
     interface Listener {
         void sound(Home.Sound s);
 
-        void open(Ps5Model.Item it);
+        void open(HomeItem it);
     }
 
     private static final float LEFT = 172, RIGHT = 1748;
@@ -46,23 +50,23 @@ final class Search {
     private final Tween fade = new Tween();
     private final Spring scroll = new Spring(Spring.ROW);
     private final StringBuilder query = new StringBuilder();
-    private List<Ps5Model.Item> all = new ArrayList<>(), results = new ArrayList<>();
+    private List<HomeItem> all = new ArrayList<>(), results = new ArrayList<>();
     private boolean open, inResults, recent;
     private int row = 1, col, result;
 
-    Search(Ps5Type type, Ps5Ui ui, Tiles tiles, Listener listener) {
+    Search(SstType type, Ps5Ui ui, Tiles tiles, Listener listener) {
         this.ui = ui;
         this.tiles = tiles;
         this.listener = listener;
-        field = Ps5Type.style(type.light, 36, Color.WHITE);
-        placeholder = Ps5Type.style(type.light, 36, Ps5Ui.DIM);
-        heading = Ps5Type.style(type.medium, 28, Color.WHITE);
-        name = Ps5Type.style(type.light, 26, Color.WHITE);
-        key = Ps5Type.style(type.light, 34, Color.WHITE);
+        field = SstType.style(type.light, 36, Color.WHITE);
+        placeholder = SstType.style(type.light, 36, Ps5Ui.DIM);
+        heading = SstType.style(type.medium, 28, Color.WHITE);
+        name = SstType.style(type.light, 26, Color.WHITE);
+        key = SstType.style(type.light, 34, Color.WHITE);
         key.setTextAlign(Paint.Align.CENTER);
         keyFocused = new Paint(key);
         keyFocused.setColor(INK);
-        small = Ps5Type.style(type.light, 27, Color.WHITE);
+        small = SstType.style(type.light, 27, Color.WHITE);
         small.setTextAlign(Paint.Align.CENTER);
         smallFocused = new Paint(small);
         smallFocused.setColor(INK);
@@ -74,7 +78,7 @@ final class Search {
     boolean animating() { return fade.value != fade.to || scroll.moving(); }
 
     /** Opens empty, on the keyboard's q; items are everything that can be opened, the most recent first. */
-    void open(List<Ps5Model.Item> items) {
+    void open(List<HomeItem> items) {
         all = items;
         query.setLength(0);
         open = true;
@@ -87,7 +91,7 @@ final class Search {
     }
 
     /** New contents while open: the same query runs again over them. */
-    void set(List<Ps5Model.Item> items) {
+    void set(List<HomeItem> items) {
         all = items;
         if (open) filter();
     }
@@ -99,9 +103,9 @@ final class Search {
 
     private void filter() {
         String q = query.toString().trim().toLowerCase(Locale.ROOT);
-        List<Ps5Model.Item> starts = new ArrayList<>(), contains = new ArrayList<>();
+        List<HomeItem> starts = new ArrayList<>(), contains = new ArrayList<>();
         recent = q.isEmpty() && !all.isEmpty() && all.get(0).lastOpened > 0;
-        for (Ps5Model.Item it : all) {
+        for (HomeItem it : all) {
             // nothing typed: what was opened, which leads the list, else everything
             if (recent && it.lastOpened <= 0) break;
             String label = it.label.toLowerCase(Locale.ROOT);
@@ -135,10 +139,10 @@ final class Search {
         ui.box(c, LEFT, FIELD_T, RIGHT, FIELD_B, h / 2, FIELD, a);
         ui.search(c, LEFT + 42, (FIELD_T + FIELD_B) / 2 + 2, Color.WHITE, a);
         if (query.length() == 0) {
-            Ps5Type.text(c, "Search for games and apps", FIELD_TEXT_X, FIELD_BASELINE, placeholder, a);
+            SstType.text(c, "Search for games and apps", FIELD_TEXT_X, FIELD_BASELINE, placeholder, a);
         } else {
             String q = query.toString();
-            Ps5Type.text(c, q, FIELD_TEXT_X, FIELD_BASELINE, field, a);
+            SstType.text(c, q, FIELD_TEXT_X, FIELD_BASELINE, field, a);
             // the caret, while the keyboard has focus
             if (!inResults) {
                 float x = FIELD_TEXT_X + field.measureText(q) + 4;
@@ -149,17 +153,17 @@ final class Search {
 
     private void results(Canvas c, float a) {
         String title = recent ? "Recently opened" : results.isEmpty() ? "No results" : "Games and Apps";
-        Ps5Type.text(c, title, LEFT, HEADING_BASELINE, heading, a);
+        SstType.text(c, title, LEFT, HEADING_BASELINE, heading, a);
         c.save();
         c.translate(-scroll.value * TILE_PITCH, 0);
         for (int i = 0; i < results.size(); i++) {
             float l = LEFT + i * TILE_PITCH;
             if (l - scroll.value * TILE_PITCH > Ps5View.W) break;
-            Ps5Model.Item it = results.get(i);
+            HomeItem it = results.get(i);
             tiles.draw(c, it, l, TILE_T, TILE, a);
             if (inResults && i == result) {
                 ui.ring(c, l, TILE_T, l + TILE, TILE_T + TILE, TILE * Tiles.RADIUS, a);
-                Ps5Type.text(c, Ps5Type.fit(it.label, name, TILE_PITCH * 2), l, TILE_T + TILE + NAME_GAP, name, a);
+                SstType.text(c, SstType.fit(it.label, name, TILE_PITCH * 2), l, TILE_T + TILE + NAME_GAP, name, a);
             }
         }
         c.restore();
@@ -179,9 +183,9 @@ final class Search {
                 ui.box(c, l, t, rr, t + KEY_H, KEY_RADIUS, f ? Color.WHITE : KEY, a);
                 float cx = (l + rr) / 2;
                 if (r < ROWS.length) {
-                    Ps5Type.text(c, String.valueOf(ROWS[r].charAt(k)), cx, t + KEY_H / 2 + 12, f ? keyFocused : key, a);
+                    SstType.text(c, String.valueOf(ROWS[r].charAt(k)), cx, t + KEY_H / 2 + 12, f ? keyFocused : key, a);
                 } else {
-                    Ps5Type.text(c, BOTTOM[k], cx, t + KEY_H / 2 + 10, f ? smallFocused : small, a);
+                    SstType.text(c, BOTTOM[k], cx, t + KEY_H / 2 + 10, f ? smallFocused : small, a);
                 }
                 column += span;
             }
@@ -196,7 +200,7 @@ final class Search {
         if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
         int k = e.getKeyCode();
         boolean first = e.getRepeatCount() == 0;
-        if (Home.back(k)) {
+        if (Keys.back(k)) {
             if (first) {
                 listener.sound(Home.Sound.BACK);
                 hide();
@@ -213,7 +217,7 @@ final class Search {
         if (k == KeyEvent.KEYCODE_DPAD_LEFT && result > 0) selectResult(result - 1);
         else if (k == KeyEvent.KEYCODE_DPAD_RIGHT && result < results.size() - 1) selectResult(result + 1);
         else if (k == KeyEvent.KEYCODE_DPAD_DOWN) move(() -> inResults = false);
-        else if (Home.ok(k) && first) {
+        else if (Keys.ok(k) && first) {
             listener.sound(Home.Sound.SELECT);
             listener.open(results.get(result));
         }
@@ -235,7 +239,7 @@ final class Search {
             move(() -> col--);
         } else if (k == KeyEvent.KEYCODE_DPAD_RIGHT && col < keysIn(row) - 1) {
             move(() -> col++);
-        } else if (Home.ok(k)) {
+        } else if (Keys.ok(k)) {
             press(first);
         }
     }

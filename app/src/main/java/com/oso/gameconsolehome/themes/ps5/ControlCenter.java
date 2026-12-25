@@ -11,6 +11,10 @@ import android.view.KeyEvent;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 
+import com.oso.gameconsolehome.core.HomeItem;
+import com.oso.gameconsolehome.core.Keys;
+import com.oso.gameconsolehome.core.Music;
+import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.core.Tween;
 
 import java.util.ArrayList;
@@ -26,7 +30,7 @@ final class ControlCenter {
     interface Listener {
         void sound(Home.Sound s);
 
-        void open(Ps5Model.Item it);
+        void open(HomeItem it);
 
         /** One of the strip's controls other than Power: HOME, MUSIC, SOUND or ACCESSORIES. */
         void use(int control);
@@ -71,19 +75,19 @@ final class ControlCenter {
     private final Tween fade = new Tween();
     private final Tween[] grow = {new Tween(), new Tween()};
     private final List<Panel.Row> powerRows;
-    private List<Ps5Model.Item> recent = new ArrayList<>();
+    private List<HomeItem> recent = new ArrayList<>();
     private boolean open, onCards;
     private int control, cardIndex;
 
-    ControlCenter(Ps5Type type, Ps5Ui ui, Tiles tiles, Listener listener) {
+    ControlCenter(SstType type, Ps5Ui ui, Tiles tiles, Listener listener) {
         this.ui = ui;
         this.tiles = tiles;
         this.listener = listener;
         power = new Panel(type, ui);
-        label = Ps5Type.style(type.light, 22, Color.WHITE);
+        label = SstType.style(type.light, 22, Color.WHITE);
         label.setTextAlign(Paint.Align.CENTER);
-        sub = Ps5Type.style(type.light, 24, Color.argb(200, 255, 255, 255));
-        title = Ps5Type.style(type.medium, 28.5f, Color.WHITE);
+        sub = SstType.style(type.light, 24, Color.argb(200, 255, 255, 255));
+        title = SstType.style(type.medium, 28.5f, Color.WHITE);
         // the home behind dims most at the top and foot, least over the middle (measured against the home)
         dim.setShader(new LinearGradient(0, 0, 0, Ps5View.H,
                 new int[] {black(0.82f), black(0.84f), black(0.7f), black(0.56f), black(0.55f), black(0.66f), black(0.93f), black(1)},
@@ -100,11 +104,6 @@ final class ControlCenter {
 
     private static int black(float a) { return Color.argb(Math.round(255 * a), 0, 0, 0); }
 
-    /** The PS button, as a controller, a remote or a keyboard's G sends it. */
-    static boolean guide(int k) {
-        return k == KeyEvent.KEYCODE_BUTTON_MODE || k == KeyEvent.KEYCODE_GUIDE || k == KeyEvent.KEYCODE_PROG_YELLOW;
-    }
-
     boolean isOpen() { return open; }
 
     /** How far open, 0 to 1, as it fades in and out. */
@@ -115,7 +114,7 @@ final class ControlCenter {
     }
 
     /** Opens on the first card, or on Home with nothing played yet. */
-    void open(List<Ps5Model.Item> recent) {
+    void open(List<HomeItem> recent) {
         this.recent = recent.subList(0, Math.min(CARDS, recent.size()));
         open = true;
         onCards = !this.recent.isEmpty();
@@ -164,10 +163,10 @@ final class ControlCenter {
         c.restore();
     }
 
-    private void card(Canvas c, Ps5Model.Item it, float l, float t, float w, float h, boolean focused, float a) {
+    private void card(Canvas c, HomeItem it, float l, float t, float w, float h, boolean focused, float a) {
         float rr = l + w, b = t + h;
         r.set(l, t, rr, b);
-        Bitmap picture = tiles.backdrop(it);
+        Bitmap picture = tiles.backdrop(it.key);
         if (picture != null) {
             // a picture fills the card, darkened at its foot under the text
             tiles.picture(c, picture, r, CARD_RADIUS, a, ART_FOCUS);
@@ -191,8 +190,8 @@ final class ControlCenter {
         float bx = l + BADGE_IN + BADGE / 2, by = t + BADGE_IN + BADGE / 2;
         if (it.game) ui.controller(c, bx, by + 1, 30, INK, a);
         else ui.play(c, bx + 2, by, 22, INK, a);
-        Ps5Type.text(c, "Recently played", l + TEXT_X, b - SUB_UP, sub, a);
-        Ps5Type.text(c, Ps5Type.fit(it.label, title, w - 2 * TEXT_X), l + TEXT_X, b - TITLE_UP, title, a);
+        SstType.text(c, "Recently played", l + TEXT_X, b - SUB_UP, sub, a);
+        SstType.text(c, SstType.fit(it.label, title, w - 2 * TEXT_X), l + TEXT_X, b - TITLE_UP, title, a);
         if (focused) ui.ring(c, l, t, rr, b, CARD_RADIUS, a);
     }
 
@@ -206,7 +205,7 @@ final class ControlCenter {
             if (disc > 0) {
                 ui.box(c, x - DISC_R, STRIP_Y - DISC_R, x + DISC_R, STRIP_Y + DISC_R, DISC_R, Color.WHITE, a * disc);
                 ui.outline(c, x - HALO_R, STRIP_Y - HALO_R, x + HALO_R, STRIP_Y + HALO_R, HALO_R, HALO_W, HALO, a * disc);
-                Ps5Type.text(c, LABELS[i], x, LABEL_BASELINE, label, a * disc);
+                SstType.text(c, LABELS[i], x, LABEL_BASELINE, label, a * disc);
             }
             int ink = disc > 0.5f ? INK : Color.WHITE;
             glyph(c, i, x, ink, ia);
@@ -243,7 +242,7 @@ final class ControlCenter {
         if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
         int k = e.getKeyCode();
         boolean first = e.getRepeatCount() == 0;
-        if (Home.back(k)) {
+        if (Keys.back(k)) {
             if (first) close(true);
         } else if (onCards) {
             if (k == KeyEvent.KEYCODE_DPAD_LEFT && cardIndex > 0) focusCard(cardIndex - 1);
@@ -252,8 +251,8 @@ final class ControlCenter {
                 onCards = false;
                 grow[cardIndex].to(0, 180, Tween.EASE);
                 listener.sound(Home.Sound.MOVE);
-            } else if (Home.ok(k) && first) {
-                Ps5Model.Item it = recent.get(cardIndex);
+            } else if (Keys.ok(k) && first) {
+                HomeItem it = recent.get(cardIndex);
                 close(false);
                 listener.sound(Home.Sound.SELECT);
                 listener.open(it);
@@ -268,7 +267,7 @@ final class ControlCenter {
             onCards = true;
             grow[cardIndex].to(1, 180, Tween.EASE);
             listener.sound(Home.Sound.MOVE);
-        } else if (Home.ok(k) && first) {
+        } else if (Keys.ok(k) && first) {
             choose();
         }
         return true;

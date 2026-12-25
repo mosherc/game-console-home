@@ -1,27 +1,25 @@
 package com.oso.gameconsolehome.themes.ps5;
 
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
 
-import com.oso.gameconsolehome.R;
 import com.oso.gameconsolehome.core.AppActions;
 import com.oso.gameconsolehome.core.AppHistory;
 import com.oso.gameconsolehome.core.Curtain;
+import com.oso.gameconsolehome.core.HomeItem;
+import com.oso.gameconsolehome.core.LauncherSettings;
 import com.oso.gameconsolehome.core.Music;
 import com.oso.gameconsolehome.core.Sfx;
+import com.oso.gameconsolehome.core.Standby;
 import com.oso.gameconsolehome.core.Theme;
-import com.oso.gameconsolehome.core.Tween;
 import com.oso.gameconsolehome.core.WatchNext;
-
-import java.util.List;
+import com.oso.gameconsolehome.R;
 
 /**
  * PlayStation 5: the console's boot, then its home screen with the TV's apps and inputs as the games and media,
@@ -34,8 +32,6 @@ public final class Ps5Theme implements Theme {
     /** The system music sits well under the menu sounds, as on the console. */
     private static final float MUSIC_VOLUME = 0.3f, BOOT_VOLUME = 0.3f;
     private static final String PREFS = "ps5", MUSIC_ON = "music";
-    /** How long a restart stays dark before the boot. */
-    private static final long RESTART_MS = 2500;
 
     private Host host;
     private Ps5View view;
@@ -45,10 +41,10 @@ public final class Ps5Theme implements Theme {
     private AppHistory history;
     private SharedPreferences prefs;
     private int tabSound, toastSound, menuOpenSound, menuCloseSound, ccOpenSound, ccCloseSound;
-    /** The screen is dark after the power menu: what a key does then (null while awake). */
-    private Runnable asleep;
-    private final Runnable powerOnLater = this::powerOn, stopBootLater = () -> sfx.stopBoot();
+    private final Runnable stopBootLater = () -> sfx.stopBoot();
     private Curtain curtain;
+    private Standby standby;
+    private LauncherSettings launcher;
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean shown, inIntro;
 
@@ -71,8 +67,10 @@ public final class Ps5Theme implements Theme {
         music = new Music(c, MUSIC_VOLUME, 2500);
         music.setEnabled(prefs.getBoolean(MUSIC_ON, true));
         history = new AppHistory(c);
-        view = new Ps5View(c, this::endIntro, homeListener, settingsListener, libraryListener, controlListener, host.watchNext());
-        curtain = new Curtain(host, view, view.curtain, 450, 300, () -> inIntro || asleep != null);
+        launcher = new LauncherSettings(host, ID, feedback);
+        view = new Ps5View(c, this::endIntro, homeListener, launcher, this::sound, libraryListener, controlListener, host.watchNext());
+        curtain = new Curtain(host, view, view.curtain, 450, 300, () -> inIntro || standby.asleep());
+        standby = new Standby(host, curtain, music, this::playIntro);
         rebuild();
         return view;
     }
@@ -100,9 +98,9 @@ public final class Ps5Theme implements Theme {
         @Override public void sound(Home.Sound s) { Ps5Theme.this.sound(s); }
 
         @Override
-        public void open(Ps5Model.Item it) {
+        public void open(HomeItem it) {
             if (it.opens()) launch(it);
-            else if (it.kind == Ps5Model.Kind.LIBRARY) view.openLibrary(it.key.equals(Ps5Model.GAME_LIBRARY));
+            else if (it.kind == HomeItem.Kind.LIBRARY) view.openLibrary(it.key.equals(Ps5Model.GAME_LIBRARY));
         }
 
         @Override
@@ -112,7 +110,7 @@ public final class Ps5Theme implements Theme {
         }
 
         @Override
-        public void act(Ps5Model.Item it, String choice) {
+        public void act(HomeItem it, String choice) {
             if (it.pkg != null) AppActions.run(choice, it.pkg, it.label, host, feedback);
         }
 
@@ -124,61 +122,22 @@ public final class Ps5Theme implements Theme {
         }
     };
 
-    private final Ps5Settings settingsListener = new Ps5Settings();
-
     private final Library.Listener libraryListener = new Library.Listener() {
         @Override public void sound(Home.Sound s) { Ps5Theme.this.sound(s); }
 
-        @Override public void act(Ps5Model.Item it, String choice) { homeListener.act(it, choice); }
+        @Override public void act(HomeItem it, String choice) { homeListener.act(it, choice); }
 
-        @Override public void open(Ps5Model.Item it) { launch(it); }
+        @Override public void open(HomeItem it) { launch(it); }
 
         @Override public void search() { homeListener.bar(TopBar.SEARCH); }
 
-        @Override public void cycleSort() { settingsListener.cycleSort(); }
+        @Override public void cycleSort() { launcher.cycleSort(); }
     };
-
-    /** The settings panel's link to the launcher. */
-    private final class Ps5Settings implements com.oso.gameconsolehome.themes.ps5.Settings.Listener {
-        @Override public void sound(Home.Sound s) { Ps5Theme.this.sound(s); }
-
-        @Override public void back() { sfx.back(); }
-
-        @Override public List<String[]> themes() { return host.themes(); }
-
-        @Override public String activeThemeId() { return ID; }
-
-        @Override public void switchTheme(String id) { host.switchTheme(id); }
-
-        @Override public AppHistory.SortMode appSort() { return host.appSort(); }
-
-        @Override public void cycleSort() { host.setAppSort(host.appSort().next()); }
-
-        @Override public int hiddenApps() { return host.hiddenApps().count(); }
-
-        @Override
-        public void showHiddenApps() {
-            if (host.hiddenApps().count() == 0) {
-                say("No apps are hidden.");
-                return;
-            }
-            host.hiddenApps().showAll();
-            rebuild();
-            say("Hidden apps are shown again.");
-        }
-
-        @Override public void openTvSettings() { setting(Settings.ACTION_SETTINGS, ".MainSettings", "TV Settings"); }
-    }
-
-    private void setting(String action, String activity, String name) {
-        Intent i = host.catalog().setting(action, activity);
-        if (i == null || !host.launch(i, null)) say(name + " aren't available.");
-    }
 
     private final ControlCenter.Listener controlListener = new ControlCenter.Listener() {
         @Override public void sound(Home.Sound s) { Ps5Theme.this.sound(s); }
 
-        @Override public void open(Ps5Model.Item it) { launch(it); }
+        @Override public void open(HomeItem it) { launch(it); }
 
         @Override public boolean musicOn() { return music.enabled(); }
 
@@ -193,58 +152,24 @@ public final class Ps5Theme implements Theme {
                     say(on ? "Music is on." : "Music is off.");
                     break;
                 }
-                case ControlCenter.SOUND: setting(Settings.ACTION_SOUND_SETTINGS, ".SoundActivity", "Sound settings"); break;
-                default: setting(Settings.ACTION_BLUETOOTH_SETTINGS, null, "Accessory settings");
+                case ControlCenter.SOUND: launcher.openSound(); break;
+                default: launcher.openAccessories();
             }
         }
 
         @Override
         public void power(int choice) {
-            music.pause();
             view.goHome();
             switch (choice) {
                 case ControlCenter.REST:
-                    asleep = () -> { };
-                    view.rest(Ps5Theme.this::screenSaver);
+                    standby.rest();
+                    view.rest(standby::screenSaver);
                     break;
-                case ControlCenter.TURN_OFF:
-                    asleep = Ps5Theme.this::powerOn;
-                    curtain.to(1, 500, Tween.EASE);
-                    break;
-                default:
-                    asleep = () -> { };
-                    curtain.to(1, 500, Tween.EASE);
-                    main.postDelayed(powerOnLater, RESTART_MS);
+                case ControlCenter.TURN_OFF: standby.turnOff(); break;
+                default: standby.restart();
             }
         }
     };
-
-    /** Rest mode has faded out: the TV's screen saver takes over, or without one the screen stays dark. */
-    private void screenSaver() {
-        view.curtain.set(1);
-        Intent dream = new Intent(Intent.ACTION_MAIN).setComponent(
-                new ComponentName("com.android.systemui", "com.android.systemui.Somnambulator"));
-        if (host.launch(dream, null)) asleep = null;
-        else asleep = this::wake;
-    }
-
-    /** Back from rest mode with no screen saver: the home as it was. */
-    private void wake() {
-        asleep = null;
-        curtain.touch();
-        music.resume();
-        curtain.to(0, 700, new LinearInterpolator());
-    }
-
-    /** On again after turning off or restarting: the boot, then the home. */
-    private void powerOn() {
-        asleep = null;
-        main.removeCallbacks(powerOnLater);
-        // silence first, so resuming starts no track before the boot's sound
-        music.play(0);
-        music.resume();
-        playIntro();
-    }
 
     private final AppActions.Feedback feedback = new AppActions.Feedback() {
         @Override public void say(String text) { Ps5Theme.this.say(text); }
@@ -261,10 +186,10 @@ public final class Ps5Theme implements Theme {
     // ---------------------------------------------------------------- launching
 
     /** The screen goes to black, then it starts. */
-    private void launch(Ps5Model.Item it) {
+    private void launch(HomeItem it) {
         if (curtain.launching() || it.intent == null) return;
         // the launcher records the apps it opens; inputs and Live TV are this theme's to remember
-        if (it.kind == Ps5Model.Kind.INPUT || it.kind == Ps5Model.Kind.LIVE_TV) history.opened(it.key);
+        if (it.ownHistory()) history.opened(it.key);
         launchIntent(it.intent, it.pkg, it.label);
     }
 
@@ -277,8 +202,7 @@ public final class Ps5Theme implements Theme {
     @Override
     public void onShown(boolean fromApp) {
         shown = true;
-        // back from the screen saver, an app or the TV's own standby: awake again
-        asleep = null;
+        standby.shown();
         if (fromApp) rebuild();
         curtain.shown(fromApp, 600, new LinearInterpolator());
         if (!inIntro) {
@@ -291,7 +215,7 @@ public final class Ps5Theme implements Theme {
     public void onHidden() {
         shown = false;
         curtain.hidden();
-        main.removeCallbacks(powerOnLater);
+        standby.hidden();
         music.pause();
         if (inIntro) {
             sfx.stopBoot();
@@ -302,6 +226,7 @@ public final class Ps5Theme implements Theme {
     @Override
     public void onDestroy() {
         curtain.destroy();
+        standby.hidden();
         main.removeCallbacksAndMessages(null);
         if (view != null) view.release();
         music.release();
@@ -328,7 +253,7 @@ public final class Ps5Theme implements Theme {
 
     @Override
     public void onScreenOn() {
-        if (shown && !inIntro && asleep == null) {
+        if (shown && !inIntro && !standby.asleep()) {
             curtain.lift(700, new LinearInterpolator());
         }
     }
@@ -336,11 +261,7 @@ public final class Ps5Theme implements Theme {
     @Override
     public boolean dispatchKey(KeyEvent e) {
         if (inIntro) return view.key(e);
-        if (asleep != null) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) asleep.run();
-            return true;
-        }
-        if (curtain.takes(e)) return true;
+        if (standby.takes(e) || curtain.takes(e)) return true;
         return view.key(e);
     }
 

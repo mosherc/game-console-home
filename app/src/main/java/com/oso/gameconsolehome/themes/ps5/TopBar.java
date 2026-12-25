@@ -10,6 +10,7 @@ import android.graphics.Paint;
 import android.graphics.Shader;
 import android.text.format.DateFormat;
 
+import com.oso.gameconsolehome.core.SstType;
 import com.oso.gameconsolehome.xbox.Gamer;
 
 import java.util.Date;
@@ -36,14 +37,14 @@ final class TopBar {
     private Bitmap picture;
     private BitmapShader pictureShader;
 
-    TopBar(Context context, Ps5Type type, Ps5Ui ui) {
+    TopBar(Context context, SstType type, Ps5Ui ui) {
         this.context = context;
         this.ui = ui;
-        on = Ps5Type.style(type.medium, 34.5f, Color.WHITE);
-        off = Ps5Type.style(type.light, 34.5f, Ps5Ui.DIM);
-        clock = Ps5Type.style(type.light, 36, Color.WHITE);
+        on = SstType.style(type.medium, 34.5f, Color.WHITE);
+        off = SstType.style(type.light, 34.5f, Ps5Ui.DIM);
+        clock = SstType.style(type.light, 36, Color.WHITE);
         clock.setTextAlign(Paint.Align.RIGHT);
-        toast = Ps5Type.style(type.light, 29.5f, Color.WHITE);
+        toast = SstType.style(type.light, 29.5f, Color.WHITE);
     }
 
     /**
@@ -61,7 +62,7 @@ final class TopBar {
     }
 
     void clock(Canvas c, float alpha) {
-        Ps5Type.text(c, DateFormat.getTimeFormat(context).format(new Date()), CLOCK_RIGHT, BASELINE, clock, alpha);
+        SstType.text(c, DateFormat.getTimeFormat(context).format(new Date()), CLOCK_RIGHT, BASELINE, clock, alpha);
     }
 
     private void tab(Canvas c, String name, float x, boolean open, boolean focused, float alpha) {
@@ -70,7 +71,7 @@ final class TopBar {
             float w = p.measureText(name);
             ui.box(c, x - 18, BASELINE - 44, x + w + 18, BASELINE + 16, 30, Ps5Ui.GLASS_FOCUS, alpha * 0.18f);
         }
-        Ps5Type.text(c, name, x, BASELINE, p, alpha);
+        SstType.text(c, name, x, BASELINE, p, alpha);
     }
 
     private void icon(Canvas c, int which, float x, int focus, float alpha) {
@@ -104,6 +105,6 @@ final class TopBar {
     void toast(Canvas c, String text, float alpha) {
         if (alpha <= 0) return;
         ui.box(c, TOAST_L, TOAST_T, TOAST_R, TOAST_B, 14, TOAST_FILL, alpha);
-        Ps5Type.text(c, Ps5Type.fit(text, toast, TOAST_R - TOAST_X - 24), TOAST_X, TOAST_BASELINE, toast, alpha);
+        SstType.text(c, SstType.fit(text, toast, TOAST_R - TOAST_X - 24), TOAST_X, TOAST_BASELINE, toast, alpha);
     }
 }
