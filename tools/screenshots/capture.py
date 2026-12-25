@@ -43,6 +43,14 @@ SHOTS = {
         "library": ("BUTTON_R1,ENTER,RIGHT", 3, None),
         "quick-menu": ("GUIDE", 3, None),
     }),
+    # Basic Black, the theme's own default; the last shot leaves it in Basic White
+    "switch2": ("switch2", False, {
+        "home": ("RIGHT", 3, None),
+        "startup": ("", 1, 1.234),
+        "settings": ("SETTINGS,RIGHT,DOWN", 3, None),
+        "sleep-mode": ("DOWN" + ",RIGHT" * 9 + ",ENTER", 3, None),
+        "news": ("SETTINGS,RIGHT,ENTER,BACK,BACK,DOWN,RIGHT,RIGHT,ENTER,RIGHT", 3, None),
+    }),
     "ps3": ("xmb", True, {
         "home": (XMB_GAME, 3, None),
         "video": (XMB_GAME + ",LEFT,LEFT,DOWN", 3, None),
@@ -90,7 +98,7 @@ SHOTS = {
     }),
 }
 # drawn on the GPU, for blurs and recorded layers software drawing leaves out
-GPU = {"ps5", "ps4", "ps2", "ps1", "gba", "gbc"}
+GPU = {"ps5", "ps4", "switch2", "ps2", "ps1", "gba", "gbc"}
 # without the CRT glass, whose scanlines only make a small picture dark
 BARE = {"ps2", "ps1"}
 

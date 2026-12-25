@@ -148,6 +148,23 @@ licence.
 - **TeX Gyre Adventor** by the GUST e-foundry (GUST Font License), after URW Gothic L: Gran Turismo's lettering.
 - **Source Sans Pro** by Adobe (SIL Open Font License 1.1): Quick Arcade's lettering.
 
+## Nintendo Switch 2 theme
+
+Private, non-commercial fan recreation. Nintendo Switch is a trademark of Nintendo; this project isn't affiliated with
+or endorsed by Nintendo. Nintendo's logo and sounds, and the app icons and logos below, are used for private use only
+and aren't covered by this project's licence.
+
+- **Reference footage**: the startup in Basic Black ([3yUNwN9-geM](https://www.youtube.com/watch?v=3yUNwN9-geM)), whose
+  logo's motion is measured frame by frame and whose lettering is cut from it (`assets/switch2/*.png`); and a tour of
+  the menus ([sftDuqNAkYE](https://www.youtube.com/watch?v=sftDuqNAkYE)), which the layout, colours and motion are
+  measured from, and the cursor, OK, back and Switch Online sounds are cut from.
+- **Nintendo Switch 2 System Sounds (gamerip)**
+  ([khinsider](https://downloads.khinsider.com/game-soundtracks/album/nintendo-switch-2-system-sounds-switch-2-gamerip-2025)):
+  the startup's tune and the other sounds (`res/raw/sw2_*`).
+- **Murecho** ([Google Fonts](https://fonts.google.com/specimen/Murecho), SIL Open Font License 1.1, in
+  `assets/switch2/fonts/OFL.txt`): the theme's lettering, cut to Latin.
+- **Art pack**: shared with the PlayStation 3, 4 and 5 themes.
+
 ## PlayStation 4 theme
 
 Private, non-commercial fan recreation. PlayStation is a trademark of Sony Interactive Entertainment; this
