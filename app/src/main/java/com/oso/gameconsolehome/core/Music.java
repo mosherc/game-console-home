@@ -22,9 +22,10 @@ public final class Music {
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
     private MediaPlayer player;
+    private final Runnable start = this::start;
     /** Tracks on their way out: still playing, so release() has to stop them too. */
     private final Set<MediaPlayer> fading = new HashSet<>();
-    private int playing;
+    private int playing, startMs;
     private final float volume;
     private final long fadeInMs;
     /** How loud the current track is now: below volume while it fades in. */
@@ -41,15 +42,26 @@ public final class Music {
     }
 
     /** Plays res (0 for silence); the same track keeps playing. */
-    public void play(int res) {
+    public void play(int res) { play(res, 0); }
+
+    /** Plays res from a moment in it, for a track that keeps time with the picture. */
+    public void play(int res, int fromMs) {
         if (res == playing && (player != null || res == 0)) return;
         playing = res;
+        startMs = fromMs;
         fadeOut(player);
         player = null;
-        if (res == 0 || !enabled || paused) return;
-        MediaPlayer p = MediaPlayer.create(context, res, ATTRS, AudioManager.AUDIO_SESSION_ID_GENERATE);
+        main.removeCallbacks(start);
+        // a theme is shown, asking for its menu's music, just before its intro asks for silence: start only what's
+        // still wanted after both, or a moment of the menu's music sounds first
+        if (res != 0 && enabled && !paused) main.post(start);
+    }
+
+    private void start() {
+        MediaPlayer p = MediaPlayer.create(context, playing, ATTRS, AudioManager.AUDIO_SESSION_ID_GENERATE);
         if (p == null) return;
         p.setLooping(true);
+        if (startMs > 0) p.seekTo(startMs);
         level = fadeInMs > 0 ? 0 : volume;
         p.setVolume(level, level);
         p.start();
@@ -99,6 +111,7 @@ public final class Music {
         playing = -1;
         if (on) play(res);
         else {
+            main.removeCallbacks(start);
             fadeOut(player);
             player = null;
             playing = res;
@@ -110,6 +123,7 @@ public final class Music {
     /** The menu left the screen (an app opened). */
     public void pause() {
         paused = true;
+        main.removeCallbacks(start);
         if (player != null) {
             player.release();
             player = null;

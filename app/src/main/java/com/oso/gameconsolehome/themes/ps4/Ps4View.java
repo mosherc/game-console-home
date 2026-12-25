@@ -32,11 +32,14 @@ final class Ps4View extends View {
     private static final float NEARER = 1.13f, FARTHER = 0.6f;
 
     interface Listener {
-        /** The welcome screen's music is due. */
-        void welcome();
+        /** The welcome screen's music is due, or was due lateMs ago when a key has hurried the boot past it. */
+        void welcome(int lateMs);
 
         /** The PS button, on the welcome screen. */
         void pressed();
+
+        /** The welcome screen has gone, and its music goes with it. */
+        void leftWelcome();
 
         /** The home's tiles are coming in. */
         void entering();
@@ -68,7 +71,7 @@ final class Ps4View extends View {
     private final long shownAt = SystemClock.uptimeMillis();
     /** When the boot began, and when the PS button was pressed on the welcome screen; -1 when not. */
     private long bootAt = -1, pressedAt = -1;
-    private boolean welcomed, entered;
+    private boolean welcomed, hushed, entered;
 
     /** Black over everything: launching, coming back from an app, the screen saver. */
     final Tween curtain = new Tween();
@@ -149,7 +152,7 @@ final class Ps4View extends View {
         goHome();
         bootAt = SystemClock.uptimeMillis();
         pressedAt = -1;
-        welcomed = entered = false;
+        welcomed = hushed = entered = false;
         invalidate();
     }
 
@@ -264,7 +267,11 @@ final class Ps4View extends View {
     private void cues(float t, float in) {
         if (!welcomed && t >= Boot.MUSIC && in < 0) {
             welcomed = true;
-            listener.welcome();
+            listener.welcome(Math.round((t - Boot.MUSIC) * 1000));
+        }
+        if (!hushed && in >= Home.HUSH) {
+            hushed = true;
+            listener.leftWelcome();
         }
         if (!entered && in >= Home.SOUND) {
             entered = true;

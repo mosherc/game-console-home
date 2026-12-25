@@ -27,6 +27,8 @@ final class Home {
     private static final float ZOOM_FROM = 1.88f, ZOOM = 0.3f, GROW_FROM = 2.55f, GROW = 0.25f, NAME_FROM = 2.7f;
     /** When its chord sounds, and when it's over: the sign-in notice has gone. */
     static final float SOUND = 1.4f, ENTRANCE = 4;
+    /** The welcome music leaves as the icons come in; the home's own starts this long after the chord on the console. */
+    static final float HUSH = ICONS_IN, MUSIC = SOUND + 6.01f;
 
     private static final float CLOCK_RIGHT = 1822, CLOCK_BASELINE = 114, NAME_X = 640, NAME_BASELINE = 597, NAME_W = 1180;
     /** The old name stays as the row starts to move; the new one comes up into place once it's nearly there (ms). */

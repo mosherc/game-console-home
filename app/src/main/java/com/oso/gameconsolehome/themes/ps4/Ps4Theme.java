@@ -31,8 +31,8 @@ public final class Ps4Theme implements Theme {
     /** The sources keep the console's own levels, its music as quiet against its menu sounds as it should be. */
     private static final float MUSIC_VOLUME = 1;
     private static final String PREFS = "ps4", MUSIC_ON = "music";
-    /** The home's music waits for the entrance's chord to die away. */
-    private static final long MUSIC_AFTER_MS = 4500;
+    /** From the end of the entrance to the home's music. */
+    private static final long MUSIC_AFTER_MS = Math.round((Home.MUSIC - Home.ENTRANCE) * 1000);
 
     private Host host;
     private Ps4View view;
@@ -197,13 +197,11 @@ public final class Ps4Theme implements Theme {
     }
 
     private final Ps4View.Listener introListener = new Ps4View.Listener() {
-        @Override public void welcome() { music.play(R.raw.ps4_login); }
+        @Override public void welcome(int lateMs) { music.play(R.raw.ps4_login, lateMs); }
 
-        @Override
-        public void pressed() {
-            music.play(0);
-            sfx.select();
-        }
+        @Override public void leftWelcome() { music.play(0); }
+
+        @Override public void pressed() { sfx.select(); }
 
         @Override public void entering() { sfx.play(enterSound); }
 
