@@ -40,6 +40,7 @@ import com.oso.gameconsolehome.themes.ps4.Ps4Theme;
 import com.oso.gameconsolehome.themes.ps5.Ps5Theme;
 import com.oso.gameconsolehome.themes.ps2.Ps2Theme;
 import com.oso.gameconsolehome.themes.switch2.Switch2Theme;
+import com.oso.gameconsolehome.themes.wii.WiiTheme;
 import com.oso.gameconsolehome.themes.xmb.XmbTheme;
 
 import java.util.ArrayList;
@@ -78,6 +79,7 @@ public class MainActivity extends Activity implements Theme.Host {
             new Entry(MetroTheme.ID, MetroTheme.TITLE, MetroTheme::new),
             new Entry(GbcTheme.ID, GbcTheme.TITLE, GbcTheme::new),
             new Entry(GbaTheme.ID, GbaTheme.TITLE, GbaTheme::new),
+            new Entry(WiiTheme.ID, WiiTheme.TITLE, WiiTheme::new),
             new Entry(Switch2Theme.ID, Switch2Theme.TITLE, Switch2Theme::new));
     private static final List<String[]> THEMES = new ArrayList<>();
     static {

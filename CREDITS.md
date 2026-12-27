@@ -148,6 +148,27 @@ licence.
 - **TeX Gyre Adventor** by the GUST e-foundry (GUST Font License), after URW Gothic L: Gran Turismo's lettering.
 - **Source Sans Pro** by Adobe (SIL Open Font License 1.1): Quick Arcade's lettering.
 
+## Nintendo Wii theme
+
+Private, non-commercial fan recreation. Wii is a trademark of Nintendo; this project isn't affiliated with or endorsed
+by Nintendo. Nintendo's music and sounds, and the app icons and logos below, are used for private use only and aren't
+covered by this project's licence.
+
+- **Reference footage**: the whole menu ([vwHQDVvelKA](https://www.youtube.com/watch?v=vwHQDVvelKA)), which the layout,
+  colours and motion are measured from; and a console's setup and menu
+  ([KzORmt_gWDA](https://www.youtube.com/watch?v=KzORmt_gWDA)), which the sounds were matched against. The HOME Menu is
+  measured from [a capture on the Wii Wiki](https://wii.fandom.com/wiki/HOME_Menu). None of their picture or sound is
+  used.
+- **Wii System Menu soundtrack**
+  ([khinsider](https://downloads.khinsider.com/game-soundtracks/album/wii-system-menu)): the menu's music
+  (`res/raw/wii_menu.m4a`).
+- **Menu sounds** (the other `res/raw/wii_*`): from
+  [1nhp/godot-wii-system-menu-recreation](https://github.com/1nhp/godot-wii-system-menu-recreation) and
+  [WiiDesk/WiiDesk-Demo](https://github.com/WiiDesk/WiiDesk-Demo).
+- **Zen Kaku Gothic New** and **Shippori Mincho** ([Google Fonts](https://fonts.google.com), SIL Open Font License 1.1,
+  in `assets/wii/fonts/OFL-*.txt`): the theme's lettering, cut to Latin.
+- **Art pack**: shared with the PlayStation 3, 4 and 5 themes.
+
 ## Nintendo Switch 2 theme
 
 Private, non-commercial fan recreation. Nintendo Switch is a trademark of Nintendo; this project isn't affiliated with

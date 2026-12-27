@@ -1,8 +1,8 @@
 # Game Console Home
 
-[![Eleven console home screens side by side, cut by slashes](docs/splash.webp)](#the-themes)
+[![Twelve console home screens side by side, cut by slashes](docs/splash.webp)](#the-themes)
 
-An Android TV home screen that becomes a different games console every time the TV turns on. Eleven themes, from
+An Android TV home screen that becomes a different games console every time the TV turns on. Twelve themes, from
 the first PlayStation to the Switch 2, each with its console's own startup, menus and sounds, and each
 filled with what's really on your TV: its apps, HDMI inputs, live TV, Watch Next and settings.
 
@@ -23,6 +23,7 @@ where, and its controls.
 | [Xbox 360 (Metro)](app/src/main/java/com/oso/gameconsolehome/themes/metro/README.md) | The 2011 dashboard's pages of tiles |
 | [Game Boy Color](app/src/main/java/com/oso/gameconsolehome/themes/gbc/README.md) | Pokemon Crystal's Goldenrod City, to walk around |
 | [Game Boy Advance](app/src/main/java/com/oso/gameconsolehome/themes/gba/README.md) | Pokemon Emerald's Slateport City, to walk around |
+| [Nintendo Wii](app/src/main/java/com/oso/gameconsolehome/themes/wii/README.md) | The Wii Menu's channels, with their banners, the Message Board and the HOME Menu |
 | [Nintendo Switch 2](app/src/main/java/com/oso/gameconsolehome/themes/switch2/README.md) | The HOME Menu's row of software over its dock, in Basic Black or Basic White |
 
 ## How it works

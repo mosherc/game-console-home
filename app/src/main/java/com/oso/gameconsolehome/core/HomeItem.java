@@ -46,17 +46,7 @@ public final class HomeItem {
         List<HomeItem> out = new ArrayList<>();
         for (Catalog.App a : cat.apps) {
             if (hidden.contains(a.pkg)) continue;
-            HomeItem it = new HomeItem(Kind.APP, a.pkg, a.label);
-            it.game = a.game || a.kind == Catalog.Kind.GAME;
-            it.badge = it.game ? "GAME" : "APP";
-            it.icon = a.icon;
-            it.banner = a.banner;
-            it.intent = a.intent;
-            it.pkg = a.pkg;
-            it.removable = a.removable;
-            it.lastOpened = a.lastOpened;
-            it.opens = a.openCount;
-            out.add(it);
+            out.add(app(a));
         }
         for (Catalog.Input in : cat.inputs) {
             HomeItem it = new HomeItem(Kind.INPUT, in.id, in.title);
@@ -76,6 +66,28 @@ public final class HomeItem {
             it.opens = history.openCount(LIVE_TV_KEY);
             out.add(it);
         }
+        out.sort(order(sort));
+        return out;
+    }
+
+    private static HomeItem app(Catalog.App a) {
+        HomeItem it = new HomeItem(Kind.APP, a.pkg, a.label);
+        it.game = a.game || a.kind == Catalog.Kind.GAME;
+        it.badge = it.game ? "GAME" : "APP";
+        it.icon = a.icon;
+        it.banner = a.banner;
+        it.intent = a.intent;
+        it.pkg = a.pkg;
+        it.removable = a.removable;
+        it.lastOpened = a.lastOpened;
+        it.opens = a.openCount;
+        return it;
+    }
+
+    /** The apps hidden from Home, for a theme that shows where they went. */
+    public static List<HomeItem> hidden(Catalog cat, HiddenApps hidden, AppHistory.SortMode sort) {
+        List<HomeItem> out = new ArrayList<>();
+        for (Catalog.App a : cat.apps) if (hidden.contains(a.pkg)) out.add(app(a));
         out.sort(order(sort));
         return out;
     }

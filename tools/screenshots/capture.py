@@ -88,6 +88,13 @@ SHOTS = {
         "start-menu": ("MENU", 3, None),
         "apps": ("MENU,DPAD_DOWN,DPAD_DOWN,ENTER", 3, None),
     }),
+    "wii": ("wii", False, {
+        "home": ("DPAD_RIGHT", 3, None),
+        "channel": ("ENTER", 4, None),
+        "message-board": ("DPAD_RIGHT,DPAD_RIGHT,DPAD_DOWN,DPAD_DOWN,DPAD_DOWN,ENTER", 3, None),
+        "settings": ("SETTINGS,DPAD_DOWN", 3, None),
+        "home-menu": ("GUIDE", 3, None),
+    }),
     # Basic Black, the theme's own default; the last shot leaves it in Basic White
     "switch2": ("switch2", False, {
         "home": ("RIGHT", 3, None),
@@ -98,7 +105,7 @@ SHOTS = {
     }),
 }
 # drawn on the GPU, for blurs and recorded layers software drawing leaves out
-GPU = {"ps5", "ps4", "switch2", "ps2", "ps1", "gba", "gbc"}
+GPU = {"ps5", "ps4", "switch2", "wii", "ps2", "ps1", "gba", "gbc"}
 # without the CRT glass, whose scanlines only make a small picture dark
 BARE = {"ps2", "ps1"}
 

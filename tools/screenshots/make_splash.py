@@ -26,6 +26,7 @@ SLICES = [
     ("metro", "home", 0.30, 1.0),
     ("gbc", "world", 0.50, 1.0),
     ("gba", "world", 0.50, 1.0),
+    ("wii", "home", 0.33, 1.0),
     ("switch2", "home", 0.30, 1.0),
 ]
 
