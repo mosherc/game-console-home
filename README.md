@@ -148,8 +148,8 @@ On a keyboard, press **H** to see the controls:
 
 ## Credits
 
-This grew out of XMB Home by amachador. Everyone whose work it uses, and where each console's artwork and sounds
-come from, is in [CREDITS.md](CREDITS.md). It's a private, non-commercial fan project, not affiliated with Sony,
+This grew out of XMB Home by amachador. The other code and recreations it uses are in
+[CREDITS.md](CREDITS.md). It's a private, non-commercial fan project, not affiliated with Sony,
 Microsoft or Nintendo, whose trademarks and artwork remain theirs.
 
 The code is [MIT licensed](LICENSE).
