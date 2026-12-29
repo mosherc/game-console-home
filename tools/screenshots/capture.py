@@ -78,6 +78,10 @@ SHOTS = {
         "social": ("BUTTON_R1,BUTTON_R1", 3, None),
         "guide": ("BUTTON_MODE", 3, None),
     }),
+    "n64": ("n64", True, {
+        "castle": ("", 3, None),
+        "pause": ("BUTTON_START", 2, None),
+    }),
     "gbc": ("gbc", False, {
         "world": ("", 5, None),
         "start-menu": ("MENU", 3, None),

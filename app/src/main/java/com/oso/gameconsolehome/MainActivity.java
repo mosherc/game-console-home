@@ -34,6 +34,7 @@ import com.oso.gameconsolehome.xbox.XboxLive;
 import com.oso.gameconsolehome.themes.gba.GbaTheme;
 import com.oso.gameconsolehome.themes.gbc.GbcTheme;
 import com.oso.gameconsolehome.themes.metro.MetroTheme;
+import com.oso.gameconsolehome.themes.n64.N64Theme;
 import com.oso.gameconsolehome.themes.nxe.NxeTheme;
 import com.oso.gameconsolehome.themes.ps1.Ps1Theme;
 import com.oso.gameconsolehome.themes.ps4.Ps4Theme;
@@ -77,6 +78,7 @@ public class MainActivity extends Activity implements Theme.Host {
             new Entry(BladesTheme.ID, BladesTheme.TITLE, BladesTheme::new),
             new Entry(NxeTheme.ID, NxeTheme.TITLE, NxeTheme::new),
             new Entry(MetroTheme.ID, MetroTheme.TITLE, MetroTheme::new),
+            new Entry(N64Theme.ID, N64Theme.TITLE, N64Theme::new),
             new Entry(GbcTheme.ID, GbcTheme.TITLE, GbcTheme::new),
             new Entry(GbaTheme.ID, GbaTheme.TITLE, GbaTheme::new),
             new Entry(WiiTheme.ID, WiiTheme.TITLE, WiiTheme::new),

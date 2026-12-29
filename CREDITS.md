@@ -28,6 +28,13 @@ trademarks belong to Sony, Microsoft and Nintendo, who have nothing to do with t
 - **360sona** by **Ezra Kruger** ([360sona.com](https://360sona.com)): a clean-room rebuild of the Xbox 360 avatar
   editor, which the avatar in Metro and NXE was exported from.
 
+## Nintendo 64 theme
+
+- **n64decomp/sm64** ([github.com/n64decomp/sm64](https://github.com/n64decomp/sm64)): the castle's collision
+  geometry, the title screen's Mario head, and the pause screen's layout.
+- **zeldaret/oot** ([github.com/zeldaret/oot](https://github.com/zeldaret/oot)): the startup logo's camera angle,
+  lighting, rotation, fade and sheen (`z_title.c`).
+
 ## Game Boy Color theme
 
 - **pret/pokecrystal** ([github.com/pret/pokecrystal](https://github.com/pret/pokecrystal)): Goldenrod City's block

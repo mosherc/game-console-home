@@ -2,7 +2,7 @@
 
 [![Twelve console home screens side by side, cut by slashes](docs/splash.webp)](#the-themes)
 
-An Android TV home screen that becomes a different games console every time the TV turns on. Twelve themes, from
+An Android TV home screen that becomes a different games console every time the TV turns on. Thirteen themes, from
 the first PlayStation to the Switch 2, each with its console's own startup, menus and sounds, and each
 filled with what's really on your TV: its apps, HDMI inputs, live TV, Watch Next and settings.
 
@@ -21,6 +21,7 @@ where, and its controls.
 | [Xbox 360 (Blades)](app/src/main/java/com/oso/gameconsolehome/themes/blades/README.md) | The 2005 dashboard's five blades |
 | [Xbox 360 (NXE)](app/src/main/java/com/oso/gameconsolehome/themes/nxe/README.md) | The 2008 New Xbox Experience: channels of receding panes |
 | [Xbox 360 (Metro)](app/src/main/java/com/oso/gameconsolehome/themes/metro/README.md) | The 2011 dashboard's pages of tiles |
+| [Nintendo 64](app/src/main/java/com/oso/gameconsolehome/themes/n64/README.md) | Super Mario 64's Peach's Castle in 3D, where each painting is an app you jump into |
 | [Game Boy Color](app/src/main/java/com/oso/gameconsolehome/themes/gbc/README.md) | Pokemon Crystal's Goldenrod City, to walk around |
 | [Game Boy Advance](app/src/main/java/com/oso/gameconsolehome/themes/gba/README.md) | Pokemon Emerald's Slateport City, to walk around |
 | [Nintendo Wii](app/src/main/java/com/oso/gameconsolehome/themes/wii/README.md) | The Wii Menu's channels, with their banners, the Message Board and the HOME Menu |
@@ -140,7 +141,7 @@ On a keyboard, press **H** to see the controls:
   adb shell am start -n com.oso.gameconsolehome/.MainActivity --es theme ps2
   ```
 
-  The ids are `ps5`, `ps3`, `ps2`, `ps1`, `x360blades`, `x360nxe`, `x360metro`, `gba` and `gbc`.
+  The ids are `ps5`, `ps4`, `ps3`, `ps2`, `ps1`, `x360blades`, `x360nxe`, `x360metro`, `n64`, `gbc`, `gba`, `wii` and `switch2`.
 - **The pictures in these pages** come from an emulator, through
   [`tools/screenshots`](tools/screenshots): `demo_apps.py` installs stand-in apps, `capture.py` takes the
   screenshots and `make_splash.py` cuts the splash.

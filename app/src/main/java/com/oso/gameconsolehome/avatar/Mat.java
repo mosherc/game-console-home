@@ -1,11 +1,11 @@
 package com.oso.gameconsolehome.avatar;
 
-/** Column-major 4x4 helpers for the avatar renderer, filling gaps in {@link android.opengl.Matrix}. */
-final class Mat {
+/** Column-major 4x4 helpers for GLES3 renderers, filling gaps in {@link android.opengl.Matrix}. */
+public final class Mat {
     private Mat() { }
 
     /** Compose translation, rotation (quaternion x,y,z,w) and scale into a column-major 4x4. */
-    static void trs(float[] m, float[] t, float[] q, float[] s) {
+    public static void trs(float[] m, float[] t, float[] q, float[] s) {
         float x = q[0], y = q[1], z = q[2], w = q[3];
         float x2 = x + x, y2 = y + y, z2 = z + z;
         float xx = x * x2, xy = x * y2, xz = x * z2;
@@ -30,7 +30,7 @@ final class Mat {
     }
 
     /** A rough TRS decomposition (used only if a node is given as a matrix). */
-    static void decompose(float[] m, float[] t, float[] q, float[] s) {
+    public static void decompose(float[] m, float[] t, float[] q, float[] s) {
         t[0] = m[12];
         t[1] = m[13];
         t[2] = m[14];
@@ -67,14 +67,14 @@ final class Mat {
         }
     }
 
-    static void lerp3(float[] out, float[] a, int ai, float[] b, int bi, float u) {
+    public static void lerp3(float[] out, float[] a, int ai, float[] b, int bi, float u) {
         out[0] = a[ai] + (b[bi] - a[ai]) * u;
         out[1] = a[ai + 1] + (b[bi + 1] - a[ai + 1]) * u;
         out[2] = a[ai + 2] + (b[bi + 2] - a[ai + 2]) * u;
     }
 
     /** Normalised quaternion lerp (shortest path), good enough at animation frame rates. */
-    static void nlerpQuat(float[] out, float[] a, int ai, float[] b, int bi, float u) {
+    public static void nlerpQuat(float[] out, float[] a, int ai, float[] b, int bi, float u) {
         float ax = a[ai], ay = a[ai + 1], az = a[ai + 2], aw = a[ai + 3];
         float bx = b[bi], by = b[bi + 1], bz = b[bi + 2], bw = b[bi + 3];
         if (ax * bx + ay * by + az * bz + aw * bw < 0) {
